@@ -25,7 +25,8 @@
               <TextBlock Classes="PageTitle HomePageTitle"
                          Text="项目首页"
                          VerticalAlignment="Center" />
-              <TextBox Grid.Column="1"
+              <TextBox x:Name="ProjectSearchBox"
+                       Grid.Column="1"
                        Classes="ToolbarSearchBox HomeSearchBox"
                        AutomationProperties.Name="搜索项目名称或备注"
                        PlaceholderText="搜索项目名称或备注"
@@ -82,11 +83,12 @@
                   <TextBlock Classes="HomeEmptyTitle HomeEmptySearchTitle"
                              Text="没有找到匹配项目" />
                   <TextBlock Classes="CaptionText HomeBodyEmptyDescription"
-                             Text="可以换一个关键词继续搜索，或者直接新建一个项目。"
+                             Text="试试其他关键词，或清除搜索查看所有项目。"
                              TextWrapping="Wrap" />
                   <Button Classes="SecondaryButton HomeCreateProjectButton HomeEmptyAction"
-                          Content="新建项目"
-                          Command="{Binding OpenCreateProjectDialogCommand}" />
+                          Content="清除搜索"
+                          Command="{Binding ProjectPanel.ClearSearchCommand}"
+                          Click="OnClearProjectSearchClicked" />
                 </StackPanel>
               </Border>
             </Border>

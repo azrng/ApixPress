@@ -53,7 +53,10 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private bool isLoading;
 
     [ObservableProperty]
-    private string loadingText = "正在发送请求...";
+    private string placeholderTitle = "尚未发送请求";
+
+    [ObservableProperty]
+    private string loadingText = "等待服务器响应";
 
     [ObservableProperty]
     private string statusText = string.Empty;
@@ -331,6 +334,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
         IsLoading = false;
         HasResponse = false;
         ShowPlaceholder = true;
+        PlaceholderTitle = "尚未发送请求";
         StatusText = string.Empty;
         DurationText = string.Empty;
         SizeText = string.Empty;
@@ -347,9 +351,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     public void BeginLoading(string? loadingText = null)
     {
         CancelPendingBodyFormat();
-        LoadingText = string.IsNullOrWhiteSpace(loadingText)
-            ? "正在发送请求..."
-            : loadingText.Trim();
+        LoadingText = string.IsNullOrWhiteSpace(loadingText) ? "等待服务器响应" : loadingText.Trim();
         IsLoading = true;
         // 正在发送时收起重试入口，避免叠加重复请求；结果到达后由 ApplyResult 重新定状态
         CanRetryRequest = false;
@@ -360,12 +362,13 @@ public partial class ResponseSectionViewModel : ViewModelBase
         }
     }
 
-    public void EndLoading()
+    public void EndLoading(bool wasCancelled = false)
     {
         IsLoading = false;
 
         if (!HasResponse)
         {
+            PlaceholderTitle = wasCancelled ? "请求已取消" : "尚未发送请求";
             ShowPlaceholder = true;
         }
     }

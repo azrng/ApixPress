@@ -53,6 +53,10 @@ public partial class ProjectPanelViewModel : ViewModelBase
     public bool HasProjects => FilteredProjects.Count > 0;
     public bool HasAnyProjects => Projects.Count > 0;
 
+    /// <summary>清除首页关键词并恢复完整项目列表。</summary>
+    [RelayCommand]
+    private void ClearSearch() => SearchText = string.Empty;
+
     protected override void DisposeManaged()
     {
         CancellationTokenSourceHelper.CancelAndDispose(ref _loadProjectsCancellationTokenSource);
@@ -323,6 +327,14 @@ public partial class ProjectPanelViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(CanReorderProjects));
         SortErrorMessage = string.Empty;
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            CancellationTokenSourceHelper.CancelAndDispose(ref _searchDebounceCancellationTokenSource);
+            RefreshFilteredProjects();
+            OnPropertyChanged(nameof(HasProjects));
+            return;
+        }
+
         _ = DebounceSearchAsync();
     }
 

@@ -110,7 +110,7 @@
             <option value="https://echo.apifox.com/delay/2"></option>
             <option value="https://echo.apifox.com/status/404"></option>
           </datalist>
-          <button class="btn btn-primary" id="sendBtn">发送<kbd class="btn-kbd">Ctrl+Enter</kbd></button>
+          <button class="btn btn-primary" id="sendBtn" data-request-input="urlInput" data-empty-message="请先输入 http 或 https 起始的完整 URL" data-response-duration="88 ms">发送<kbd class="btn-kbd">Ctrl+Enter</kbd></button>
           <button class="btn btn-ghost" data-open="#saveQuickModal">保存</button>
           <button class="btn btn-ghost" data-toast="已保存为 HTTP 接口（演示）">保存为接口</button>
         </div>
@@ -175,10 +175,24 @@
           <span class="sub-tab" data-v="Headers">Headers</span>
         </div>
         <div class="rp on" data-tabs-panel="resp" data-v="Body">
-          <div class="resp-placeholder" id="respEmpty">
-            <span class="picon"><i class="ri-rocket-line"></i></span>
-            <span class="ptext">点击"发送"按钮获取返回结果</span>
+          <div class="resp-placeholder" data-request-response="idle">
+            <span class="picon" aria-hidden="true"><i class="ri-rocket-line"></i></span>
+            <strong>尚未发送请求</strong>
+            <span class="ptext">填写完整 URL 后点击「发送」，响应结果会显示在这里。</span>
           </div>
+          <div class="resp-loading" data-request-response="loading" hidden>
+            <span class="spinner violet big-spinner" aria-hidden="true"></span>
+            <div class="ld-title" role="status">等待服务器响应</div>
+            <button class="btn btn-ghost" id="cancelRequestBtn">取消请求</button>
+          </div>
+          <div class="resp-placeholder" data-request-response="cancelled" hidden>
+            <strong role="status">请求已取消</strong>
+            <span class="ptext">可以通过「发送」重新发起请求。</span>
+          </div>
+          <pre class="resp-body" data-request-response="success" hidden>{
+  <span class="j-key">"success"</span>: <span class="j-num">true</span>,
+  <span class="j-key">"message"</span>: <span class="j-str">"操作成功"</span>
+}</pre>
         </div>
         <div class="rp" data-tabs-panel="resp" data-v="Headers">
           <div class="cell-empty" style="margin-top:10px;">尚无响应 Headers。</div>
@@ -215,33 +229,8 @@
 </div>
 
 <script src="shared.js"></script>
+<script src="assets/request-response-preview.js"></script>
 <script>
-  // 发送：URL 为空给校验提示；进行中按钮变「取消」，点击取消请求（同标签并发保护，其他标签可继续发送）
-  var sendBtn = document.getElementById("sendBtn");
-  var sendHTML = sendBtn.innerHTML;
-  var sendTimer = null;
-  sendBtn.addEventListener("click", function () {
-    if (sendBtn.classList.contains("loading")) {
-      clearTimeout(sendTimer); sendTimer = null;
-      sendBtn.classList.remove("loading");
-      sendBtn.innerHTML = sendHTML;
-      protoToast("请求已取消（演示：不写入历史）");
-      return;
-    }
-    var url = document.getElementById("urlInput").value.trim();
-    if (!url) { protoToast("请先输入 http 或 https 起始的完整 URL"); return; }
-    sendBtn.classList.add("loading");
-    sendBtn.innerHTML = '<span class="spinner"></span>取消';
-    sendTimer = setTimeout(function () {
-      sendTimer = null;
-      sendBtn.classList.remove("loading");
-      sendBtn.innerHTML = sendHTML;
-      document.getElementById("respEmpty").innerHTML =
-        '<div class="resp-body" style="flex:1; margin-top:0;"><span class="j-punc">{</span> <span class="j-punc">"success":</span> <span class="j-num">true</span><span class="j-punc">,</span> <span class="j-punc">"message":</span> <span class="j-str">"操作成功"</span> <span class="j-punc">}</span></div>';
-      protoToast("HTTP 200 · 88 ms（演示响应）");
-    }, 2500);
-  });
-
   // 添加参数行 / 删除行
   var table = document.getElementById("paramTable");
   document.getElementById("addParam").addEventListener("click", function () {

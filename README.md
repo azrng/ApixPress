@@ -5,6 +5,16 @@ API 协作平台需求文档
 项目名称：API协作平台
 项目目标：开发一个基础的API调试和管理工具，类似ApixPress风格，支持创建项目，Swagger导入、HTTP请求调试和用例保存
 
+## 界面预览
+
+### 请求调试
+
+![ApixPress 快捷请求工作台，展示 HTTP 200、响应耗时和格式化 JSON](doc/screenshots/request-workbench.png)
+
+### 导入 OpenAPI
+
+![ApixPress 导入窗口，已选择 OpenAPI JSON 文件，底部可开始导入](doc/screenshots/import-openapi.png)
+
 二、核心功能需求
 
 2.1 Swagger导入功能

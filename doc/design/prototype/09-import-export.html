@@ -143,7 +143,7 @@
         <button class="drawer-close" data-close>✕</button>
       </div>
       <div class="modal-body">
-        <span class="import-dialog-note">自动识别 OpenAPI、Swagger 与 Postman Collection JSON 文档，同名接口导入前会先确认。</span>
+        <span class="import-dialog-note">支持 OpenAPI、Swagger 和 Postman。覆盖同路径接口前会请你确认。</span>
         <div class="mode-bar import-mode-bar" data-tabs="imp">
           <button class="mode-btn checked" data-v="file">上传文件</button>
           <button class="mode-btn" data-v="url">URL 导入</button>
@@ -151,11 +151,11 @@
 
         <!-- 文件模式：空态拖放区 → 选中后切换为文件行 -->
         <div data-tabs-panel="imp" data-v="file" class="on">
-          <div class="drop-zone" id="dropZone" title="点击选择文件">
+          <button type="button" class="drop-zone" id="dropZone" aria-describedby="importFileError">
             <span class="dz-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></svg></span>
             <span class="dz-title">拖拽文件到此处，或 <span class="dz-link">点击选择</span></span>
-            <span class="dz-sub">支持 .json / .yaml / .yml 的 OpenAPI、Swagger、Postman 文档</span>
-          </div>
+            <span class="dz-sub">支持 OpenAPI、Swagger 和 Postman 的 .json 文件</span>
+          </button>
           <div class="file-row" id="fileRow" style="display:none;">
             <span class="f-icon"><i class="ri-file-text-line"></i></span>
             <div style="min-width:0; flex:1;">
@@ -163,21 +163,22 @@
               <div class="f-meta">24.6 KB · OpenAPI 3.0</div>
             </div>
             <div class="f-ops">
-              <button class="btn btn-ghost" style="height:26px;min-width:auto;padding:0 10px;font-size:12px;" id="repickFile" data-toast="重新选择文件（演示）">重新选择</button>
-              <span class="f-clear" id="clearFile" title="移除文件">✕</span>
+              <button class="btn btn-ghost" style="height:26px;min-width:auto;padding:0 10px;font-size:12px;" id="repickFile">重新选择</button>
+              <button type="button" class="f-clear" id="clearFile" title="移除文件" aria-label="移除文件">✕</button>
             </div>
           </div>
+          <p class="import-source-error" id="importFileError" role="alert" hidden></p>
         </div>
 
         <!-- URL 模式：单行输入 + 历史，导入动作统一走底栏 -->
         <div data-tabs-panel="imp" data-v="url">
           <div class="import-url-row">
-            <input class="form-input" id="importUrlInput" placeholder="https://example.com/swagger/v1/swagger.json">
+            <input type="url" class="form-input" id="importUrlInput" placeholder="https://example.com/swagger/v1/swagger.json" aria-label="文档 URL" aria-describedby="importUrlError">
             <button class="url-history-btn" title="选择之前成功导入的 URL" data-toast="历史：http://localhost:5050/swagger/v1/swagger.json（演示）">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
             </button>
           </div>
-          <span class="form-hint" style="display:block; margin-top:6px;">从运行中的服务直接拉取 OpenAPI / Swagger 文档，适合联调阶段快速同步接口。</span>
+          <p class="import-source-error" id="importUrlError" role="alert" hidden></p>
         </div>
       </div>
       <div class="modal-foot" style="justify-content:space-between;">
@@ -220,8 +221,8 @@
           </div>
         </div>
         <div class="notice warning" id="overwriteWarning" style="margin-top:0;">
-          <span class="n-title">覆盖后无法自动恢复</span>
-          <span class="n-text">被覆盖接口的本地修改（参数说明、用例关联）将丢失，建议先导出备份。</span>
+          <span class="n-title">覆盖会更新接口定义</span>
+          <span class="n-text">同路径接口的定义以导入文档为准，已保存的请求用例会保留。</span>
         </div>
       </div>
       <div class="modal-foot">
@@ -271,27 +272,62 @@
   var importGoBtn = document.getElementById("importGoBtn");
   var dropZone = document.getElementById("dropZone");
   var fileRow = document.getElementById("fileRow");
+  var repickFile = document.getElementById("repickFile");
+  var importFileError = document.getElementById("importFileError");
   var importUrlInput = document.getElementById("importUrlInput");
-  function importFileReady() { return fileRow.style.display !== "none"; }
-  function importUrlReady() { return importUrlInput.value.trim().length > 0; }
+  var importUrlError = document.getElementById("importUrlError");
+  var importDialog = document.getElementById("importDialog");
+  var filePanel = document.querySelector('[data-tabs-panel="imp"][data-v="file"]');
+  var previewFile = { name: "swagger.json", size: 25190 };
+  var checking = false;
+
+  function showSourceError(element, message) {
+    element.textContent = message;
+    element.hidden = !message;
+  }
+
   function refreshImportGo() {
-    var isFile = document.querySelector('[data-tabs-panel="imp"][data-v="file"]').classList.contains("on");
-    var ready = isFile ? importFileReady() : importUrlReady();
-    importGoBtn.disabled = !ready;
+    var isFile = filePanel.classList.contains("on");
+    var ready = isFile ? fileRow.style.display !== "none" : Boolean(importUrlInput.value.trim());
+    importGoBtn.disabled = checking || !ready;
+    if (checking) return;
     importGoBtn.textContent = isFile ? "开始导入" : "拉取并导入";
   }
-  dropZone.addEventListener("click", function () {
+
+  function selectFile(file) {
+    if (!/\.json$/i.test(file.name)) {
+      showSourceError(importFileError, "请选择 .json 格式的文档。");
+      return;
+    }
+    showSourceError(importFileError, "");
+    fileRow.querySelector(".f-name").textContent = file.name;
+    fileRow.querySelector(".f-meta").textContent = (file.size / 1024).toFixed(1) + " KB";
     dropZone.style.display = "none";
     fileRow.style.display = "flex";
     refreshImportGo();
-    protoToast("已选择 swagger.json · 24.6 KB（演示）");
+    repickFile.focus();
+  }
+
+  // 点击使用示例文件，拖放仅使用文件名和大小预览。
+  dropZone.addEventListener("click", function () { selectFile(previewFile); });
+  repickFile.addEventListener("click", function () { selectFile(previewFile); });
+  dropZone.addEventListener("dragover", function (event) { event.preventDefault(); });
+  dropZone.addEventListener("drop", function (event) {
+    event.preventDefault();
+    var file = event.dataTransfer.files[0];
+    if (file) selectFile(file);
   });
   document.getElementById("clearFile").addEventListener("click", function () {
     fileRow.style.display = "none";
     dropZone.style.display = "flex";
     refreshImportGo();
+    dropZone.focus();
   });
-  importUrlInput.addEventListener("input", refreshImportGo);
+  importUrlInput.addEventListener("input", function () {
+    showSourceError(importUrlError, "");
+    importUrlInput.removeAttribute("aria-invalid");
+    refreshImportGo();
+  });
   // shared.js 在 document 层委托切换面板，按钮自身的监听先于面板切换执行；推迟一拍保证读到切换后的模式
   document.querySelectorAll(".import-mode-bar .mode-btn").forEach(function (btn) {
     btn.addEventListener("click", function () { setTimeout(refreshImportGo, 0); });
@@ -299,12 +335,22 @@
   // 底栏主按钮：先模拟预检查 loading，再打开覆盖确认弹窗
   importGoBtn.addEventListener("click", function () {
     if (importGoBtn.disabled) return;
-    var label = importGoBtn.textContent;
+    if (!filePanel.classList.contains("on")) {
+      var value = importUrlInput.value.trim();
+      if (!/^https?:\/\//i.test(value) || !importUrlInput.validity.valid) {
+        showSourceError(importUrlError, "请输入以 http:// 或 https:// 开头的完整文档地址。");
+        importUrlInput.setAttribute("aria-invalid", "true");
+        importUrlInput.focus();
+        return;
+      }
+    }
+    checking = true;
     importGoBtn.disabled = true;
     importGoBtn.innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:2px;"></span> 正在预检查…';
     setTimeout(function () {
-      importGoBtn.textContent = label;
+      checking = false;
       refreshImportGo();
+      if (!importDialog.classList.contains("open")) return;
       document.getElementById("overwriteModal").classList.add("open");
       protoToast("预检查通过：检测到 2 个同名接口（演示）");
     }, 700);

@@ -234,8 +234,8 @@
     <Setter Property="MaxWidth" Value="640" />
   </Style>
 
-  <Style Selector="StackPanel.WorkspaceLandingChoicePanel">
-    <Setter Property="Spacing" Value="{StaticResource Space.4}" />
+  <Style Selector="Grid.WorkspaceLandingChoicePanel">
+    <Setter Property="ColumnSpacing" Value="{StaticResource Space.4}" />
   </Style>
 
   <Style Selector="StackPanel.WorkspaceLandingHeader">
@@ -248,14 +248,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="TextAlignment" Value="Center" />
-  </Style>
-
-  <Style Selector="TextBlock.WorkspaceLandingSubtitle">
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <Style Selector="TextBlock.WorkspaceLandingChoiceDescription">
@@ -286,24 +278,6 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
-  </Style>
-
-  <!-- 「更多功能 ∨」轻量切换（对齐原型 create-more） -->
-  <Style Selector="ToggleButton.WorkspaceLandingMoreToggle">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="8,4" />
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-  </Style>
-
-  <Style Selector="ToggleButton.WorkspaceLandingMoreToggle:pointerover">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-  </Style>
-
-  <Style Selector="ToggleButton.WorkspaceLandingMoreToggle:checked">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="Button.WorkspaceLandingChoiceButton:pointerover">

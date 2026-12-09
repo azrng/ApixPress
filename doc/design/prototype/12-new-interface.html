@@ -110,7 +110,7 @@
             <span class="base-chip" style="color:var(--text-tertiary);">{{BaseUrl}}</span>
             <input class="path-input" id="pathInput" placeholder="接口路径，以 / 起始">
           </div>
-          <button class="btn btn-primary" id="sendBtn">发送</button>
+          <button class="btn btn-primary" id="sendBtn" data-request-input="pathInput" data-empty-message="请先填写接口路径（以 / 起始）" data-response-duration="42 ms">发送</button>
           <button class="btn btn-ghost" data-toast="接口已保存至默认目录（演示）">保存</button>
         </div>
 
@@ -172,10 +172,24 @@
           <span class="sub-tab" data-v="Headers">Headers</span>
         </div>
         <div class="rp on" data-tabs-panel="resp" data-v="Body">
-          <div class="resp-placeholder" id="respEmpty">
-            <span class="picon"><i class="ri-rocket-line"></i></span>
-            <span class="ptext">点击"发送"按钮获取返回结果</span>
+          <div class="resp-placeholder" data-request-response="idle">
+            <span class="picon" aria-hidden="true"><i class="ri-rocket-line"></i></span>
+            <strong>尚未发送请求</strong>
+            <span class="ptext">填写接口路径后点击「发送」，响应结果会显示在这里。</span>
           </div>
+          <div class="resp-loading" data-request-response="loading" hidden>
+            <span class="spinner violet big-spinner" aria-hidden="true"></span>
+            <div class="ld-title" role="status">等待服务器响应</div>
+            <button class="btn btn-ghost" id="cancelRequestBtn">取消请求</button>
+          </div>
+          <div class="resp-placeholder" data-request-response="cancelled" hidden>
+            <strong role="status">请求已取消</strong>
+            <span class="ptext">可以通过「发送」重新发起请求。</span>
+          </div>
+          <pre class="resp-body" data-request-response="success" hidden>{
+  <span class="j-key">"success"</span>: <span class="j-num">true</span>,
+  <span class="j-key">"message"</span>: <span class="j-str">"操作成功"</span>
+}</pre>
         </div>
         <div class="rp" data-tabs-panel="resp" data-v="Headers">
           <div class="cell-empty" style="margin-top:10px;">尚无响应 Headers。</div>
@@ -186,25 +200,8 @@
 </div>
 
 <script src="shared.js"></script>
+<script src="assets/request-response-preview.js"></script>
 <script>
-  // 发送：路径为空给校验提示；有路径则模拟请求
-  var sendBtn = document.getElementById("sendBtn");
-  var sendHTML = sendBtn.innerHTML;
-  sendBtn.addEventListener("click", function () {
-    if (sendBtn.classList.contains("loading")) return;
-    var path = document.getElementById("pathInput").value.trim();
-    if (!path) { protoToast("请先填写接口路径（以 / 起始）"); return; }
-    sendBtn.classList.add("loading");
-    sendBtn.innerHTML = '<span class="spinner"></span>发送中…';
-    setTimeout(function () {
-      sendBtn.classList.remove("loading");
-      sendBtn.innerHTML = sendHTML;
-      var empty = document.getElementById("respEmpty");
-      empty.innerHTML = '<div class="resp-body" style="flex:1; margin-top:0;"><span class="j-punc">{</span> <span class="j-punc">"success":</span> <span class="j-num">true</span><span class="j-punc">,</span> <span class="j-punc">"message":</span> <span class="j-str">"操作成功"</span> <span class="j-punc">}</span></div>';
-      protoToast("HTTP 200 · 42 ms（演示响应）");
-    }, 900);
-  });
-
   // 添加参数行 / 删除行
   var table = document.getElementById("paramTable");
   document.getElementById("addParam").addEventListener("click", function () {

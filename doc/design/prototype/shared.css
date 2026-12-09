@@ -1019,7 +1019,7 @@ body[data-home-state="no-match"] #homeSearchEmpty { display: flex; }
 .import-mode-bar .mode-btn { flex: 1; }
 /* 拖放区：虚线框 + hover 品牌高亮，整区可点（空态） */
 .drop-zone {
-  margin-top: 12px; min-height: 148px; padding: 18px 14px;
+  width: 100%; margin-top: 12px; min-height: 148px; padding: 18px 14px;
   border: 1.5px dashed var(--border-strong); border-radius: var(--r-lg); background: var(--bg-app);
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
   cursor: pointer; text-align: center;
@@ -1049,12 +1049,14 @@ body[data-home-state="no-match"] #homeSearchEmpty { display: flex; }
 .file-row .f-ops { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
 .file-row .f-clear {
   width: 24px; height: 24px; border-radius: var(--r-sm); cursor: pointer; flex: none;
+  border: 0; background: transparent;
   color: var(--text-tertiary); display: inline-flex; align-items: center; justify-content: center; font-size: 12px;
 }
 .file-row .f-clear:hover { color: var(--err); background: rgba(248,113,113,.08); }
 /* URL 行：输入框 + 历史按钮 */
 .import-url-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
 .import-url-row .form-input { flex: 1; }
+.import-source-error { margin: 6px 0 0; color: var(--err); font-size: 12px; }
 .url-history-btn {
   width: 34px; height: 34px; flex: none; border-radius: var(--r-md); cursor: pointer;
   background: transparent; border: 1px solid var(--border-default); color: var(--text-secondary);
@@ -1242,7 +1244,8 @@ button.loading .btn-kbd { display: none; }
 
 /* ===== 新建标签页：快捷创建卡片 ===== */
 .create-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
-.create-cards { display: flex; gap: 16px; }
+.create-title { margin: 0; font-size: 20px; }
+.create-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
 .create-card {
   width: 170px; height: 170px; border-radius: var(--r-xl); cursor: pointer;
   background: var(--bg-surface); border: 1px solid var(--border-subtle);
@@ -1258,12 +1261,8 @@ button.loading .btn-kbd { display: none; }
 }
 .create-card .t { font-size: 13px; color: var(--text-secondary); transition: color .16s ease; }
 .create-card:hover .t { color: var(--text-primary); }
-.create-more {
-  border: none; background: none; color: var(--text-tertiary); font-size: 12px;
-  cursor: pointer; font-family: var(--font);
-  transition: color .16s ease;
-}
-.create-more:hover { color: var(--text-secondary); }
+.create-card-secondary .cicon { color: var(--accent); background: var(--bg-subtle); }
+.create-card-hint { font-size: 11px; color: var(--text-secondary); text-align: center; }
 
 /* ===== 空响应占位（新建接口 / 快捷请求首次打开） ===== */
 .resp-placeholder {
@@ -1277,6 +1276,7 @@ button.loading .btn-kbd { display: none; }
   font-size: 22px; color: var(--text-tertiary);
 }
 .resp-placeholder .ptext { font-size: 12px; color: var(--text-tertiary); }
+[data-request-response][hidden], .resp-tabs[hidden], .resp-search[hidden] { display: none; }
 
 /* 新建接口/快捷请求的参数表（无启用列）与「添加参数」行 */
 .table-row.pn { grid-template-columns: 2.2fr 2.6fr 1.2fr 2.2fr 40px; }

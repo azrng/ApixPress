@@ -322,6 +322,35 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Fact]
+    public async Task ImportSelectedSourceCommand_ShouldFollowTheCurrentModeAndRejectInvalidUrl()
+    {
+        var apiWorkspaceService = new FakeApiWorkspaceService();
+        using var viewModel = CreateViewModel(apiWorkspaceService);
+        var import = viewModel.Import;
+
+        Assert.False(import.ImportSelectedSourceCommand.CanExecute(null));
+        import.SelectImportFile("demo.yaml");
+        Assert.True(import.ShowImportStatusError);
+        Assert.False(import.ImportSelectedSourceCommand.CanExecute(null));
+        import.SelectImportFile("demo.JSON");
+        Assert.True(import.ImportSelectedSourceCommand.CanExecute(null));
+
+        import.ShowImportUrlModeCommand.Execute(null);
+        Assert.False(import.ImportSelectedSourceCommand.CanExecute(null));
+        import.ImportUrl = "ftp://demo.local/swagger.json";
+        Assert.True(import.ImportSelectedSourceCommand.CanExecute(null));
+        await import.ImportSelectedSourceCommand.ExecuteAsync(null);
+        Assert.True(import.ShowImportStatusError);
+
+        import.ImportUrl = "https://demo.local/swagger.json";
+        Assert.False(import.ShowProjectImportDialogStatus);
+        import.ShowImportFileModeCommand.Execute(null);
+        import.RemoveImportFileCommand.Execute(null);
+        Assert.False(import.ImportSelectedSourceCommand.CanExecute(null));
+        Assert.False(import.HasSelectedImportFile);
+    }
+
+    [Fact]
     public async Task ImportSwaggerUrlCommand_ShouldShowBusyOverlayStateWhileLoading()
     {
         var apiWorkspaceService = new FakeApiWorkspaceService
@@ -1893,7 +1922,7 @@ public sealed partial class ProjectTabViewModelTests
             () => requestExecutionService.SendCallCount == 1 && viewModel.ResponseSection.IsLoading,
             TimeSpan.FromSeconds(1)));
         Assert.False(viewModel.ResponseSection.ShowPlaceholder);
-        Assert.Contains("快捷请求", viewModel.ResponseSection.LoadingText);
+        Assert.Equal("等待服务器响应", viewModel.ResponseSection.LoadingText);
 
         requestExecutionService.PendingSendResult.SetResult(ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
         {
@@ -1930,6 +1959,7 @@ public sealed partial class ProjectTabViewModelTests
 
         Assert.False(viewModel.ResponseSection.IsLoading);
         Assert.False(viewModel.ResponseSection.HasResponse);
+        Assert.Equal("请求已取消", viewModel.ResponseSection.PlaceholderTitle);
         Assert.Equal("已取消当前请求。", viewModel.StatusMessage);
     }
 

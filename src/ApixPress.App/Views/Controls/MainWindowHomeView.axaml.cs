@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using ApixPress.App.ViewModels;
 
 namespace ApixPress.App.Views.Controls;
@@ -13,6 +14,8 @@ public partial class MainWindowHomeView : UserControl
     {
         InitializeComponent();
     }
+
+    private void OnClearProjectSearchClicked(object? sender, RoutedEventArgs e) => ProjectSearchBox.Focus();
 
     private async void OnProjectDragHandlePointerPressed(object? sender, PointerPressedEventArgs e)
     {

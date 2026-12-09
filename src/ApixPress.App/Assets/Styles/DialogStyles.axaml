@@ -234,29 +234,25 @@
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
   </Style>
 
-  <Style Selector="ToggleButton.ProjectImportModeButton">
-    <Setter Property="HorizontalContentAlignment" Value="Center" />
-  </Style>
-
   <Style Selector="Border.ProjectImportTabStrip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Background.Input}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
-    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="Padding" Value="{StaticResource Pad.1}" />
   </Style>
 
   <Style Selector="ToggleButton.ProjectImportModeTab">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0,0,0,2" />
-    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
-    <Setter Property="MinHeight" Value="52" />
-    <Setter Property="Padding" Value="0,0,0,2" />
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.BodyLarge}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Padding" Value="{StaticResource Pad.2}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
   </Style>
 
   <Style Selector="ToggleButton.ProjectImportModeTab:pointerover">
@@ -264,14 +260,9 @@
   </Style>
 
   <Style Selector="ToggleButton.ProjectImportModeTab:checked">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Selection.Primary}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Selection.Primary}" />
-  </Style>
-
-  <Style Selector="ToggleButton.ProjectImportModeTab /template/ ContentPresenter">
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Foreground" Value="{DynamicResource Brush.Selection.Text}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <!-- 导出格式分段切换：统一底轨内用蓝紫色填充标识当前格式 -->
@@ -373,7 +364,7 @@
   </Style>
 
   <Style Selector="Border.ProjectImportDialogCard">
-    <Setter Property="Width" Value="860" />
+    <Setter Property="Width" Value="{StaticResource Size.Dialog.ProjectImport.Width}" />
   </Style>
 
   <Style Selector="Border.ProjectImportDialogHeaderCard">
@@ -384,29 +375,29 @@
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
-  <Style Selector="Border.ProjectImportDialogNoticeCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+  <Style Selector="Button.ProjectImportDropZone">
+    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
+    <Setter Property="Padding" Value="{StaticResource Pad.3}" />
+    <Setter Property="MinHeight" Value="{StaticResource Size.Dialog.ProjectImport.DropZoneMinHeight}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.ProjectImportFileRow">
+    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
-  <Style Selector="Border.ProjectImportDropZoneCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
+  <Style Selector="Border.ProjectImportFooter">
     <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
-    <Setter Property="Padding" Value="{StaticResource Pad.5}" />
-    <Setter Property="MinHeight" Value="300" />
-  </Style>
-
-  <Style Selector="Border.ProjectImportUrlCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
-    <Setter Property="Padding" Value="{StaticResource Pad.4}" />
+    <Setter Property="BorderThickness" Value="0,1,0,0" />
+    <Setter Property="Padding" Value="{StaticResource Pad.Top3}" />
   </Style>
 
   <Style Selector="AutoCompleteBox.ProjectImportUrlInput">

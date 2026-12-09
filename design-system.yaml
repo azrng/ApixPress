@@ -413,6 +413,8 @@ dialogs:
     sm: 420
     md: 640
     lg: 860
+    project_import: 520
+  project_import_drop_zone_min_height: 148
 
 forms:
   rules:

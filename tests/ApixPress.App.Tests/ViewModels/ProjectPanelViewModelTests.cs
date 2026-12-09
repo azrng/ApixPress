@@ -48,6 +48,22 @@ public sealed class ProjectPanelViewModelTests
     }
 
     [Fact]
+    public async Task ClearSearchCommand_ShouldImmediatelyRestoreAllProjects()
+    {
+        var service = new FakeProjectWorkspaceService();
+        service.SeedProjects([new("project-1", "订单服务", "", true)]);
+        using var viewModel = new ProjectPanelViewModel(service) { SearchText = "无匹配" };
+        await viewModel.LoadProjectsAsync();
+        Assert.Empty(viewModel.FilteredProjects);
+
+        viewModel.ClearSearchCommand.Execute(null);
+
+        Assert.Equal(string.Empty, viewModel.SearchText);
+        Assert.True(viewModel.HasProjects);
+        Assert.Single(viewModel.FilteredProjects);
+    }
+
+    [Fact]
     public async Task MoveProjectAsync_ShouldUpdateDisplayedAndPersistedOrder()
     {
         var service = new FakeProjectWorkspaceService();

@@ -114,9 +114,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         var cancellationToken = cancellationTokenSource.Token;
         _hostContext.Messenger.Send(new BusyStateChangedMessage(true));
         workspaceTab.UrlValidationMessage = string.Empty;
-        workspaceTab.ResponseSection.BeginLoading(workspaceTab.IsHttpInterfaceTab
-            ? "正在发送 HTTP 接口请求..."
-            : "正在发送快捷请求...");
+        workspaceTab.ResponseSection.BeginLoading();
         try
         {
             var snapshot = BuildRequestSnapshotForSend(workspaceTab);
@@ -146,8 +144,8 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         }
         finally
         {
-            workspaceTab.ResponseSection.EndLoading();
             var wasCancelled = cancellationToken.IsCancellationRequested;
+            workspaceTab.ResponseSection.EndLoading(wasCancelled);
 
             _requestCancellationByTab.TryRemove(workspaceTab, out _);
             cancellationTokenSource.Dispose();

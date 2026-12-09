@@ -146,11 +146,6 @@
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
   </Style>
 
-  <Style Selector="TextBlock.HttpResponseLoadingHint">
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="TextWrapping" Value="Wrap" />
-  </Style>
-
   <!-- 响应 Headers 只读键值表（对齐原型 kv-grid） -->
   <Style Selector="Border.HttpResponseKvGrid">
     <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />

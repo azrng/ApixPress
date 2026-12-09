@@ -109,8 +109,8 @@
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M15.6 15.6L20 20"/></svg>
         </div>
         <div class="home-empty-title">没有找到匹配项目</div>
-        <div class="home-empty-hint">可以换一个关键词继续搜索，或者直接新建一个项目。</div>
-        <button class="btn btn-ghost" data-open="#newProjectModal">新建项目</button>
+        <div class="home-empty-hint">试试其他关键词，或清除搜索查看所有项目。</div>
+        <button class="btn btn-ghost" id="clearHomeSearch">清除搜索</button>
       </div>
     </div>
   </div>
@@ -169,8 +169,17 @@
 
 <script src="shared.js"></script>
 <script>
-  // 搜索过滤：无匹配时复用靠上左对齐的空状态，继续输入可返回项目列表。
+  // 搜索过滤：无匹配时可修改关键词或清除搜索，恢复完整项目列表。
   var searchInput = document.getElementById("homeSearch");
+  var previewLinks = document.querySelectorAll("a[data-home-state]");
+
+  function setHomeState(state) {
+    document.body.setAttribute("data-home-state", state);
+    previewLinks.forEach(function (link) {
+      link.classList.toggle("current", link.dataset.homeState === state);
+    });
+  }
+
   searchInput.addEventListener("input", function () {
     if (document.body.getAttribute("data-home-state") === "no-projects") return;
     var kw = this.value.trim().toLowerCase();
@@ -181,22 +190,28 @@
       if (hit) visible++;
     });
     document.querySelector("#homeMetric b:nth-of-type(2)").textContent = visible;
-    document.body.setAttribute("data-home-state", kw && visible === 0 ? "no-match" : "projects");
+    setHomeState(kw && visible === 0 ? "no-match" : "projects");
+  });
+
+  document.getElementById("clearHomeSearch").addEventListener("click", function () {
+    searchInput.value = "";
+    searchInput.dispatchEvent(new Event("input"));
+    searchInput.focus();
   });
 
   // 空状态预览切换（原型演示）：projects / no-projects / no-match
-  document.querySelectorAll("[data-home-state]").forEach(function (link) {
+  previewLinks.forEach(function (link) {
     link.addEventListener("click", function () {
-      var state = this.getAttribute("data-home-state");
-      document.body.setAttribute("data-home-state", state);
-      document.querySelectorAll("[data-home-state]").forEach(function (a) {
-        a.classList.toggle("current", a === link);
-      });
-      var count = state === "projects" ? "3" : "0";
+      var state = this.dataset.homeState;
       var metricValues = document.querySelectorAll("#homeMetric b");
-      metricValues[0].textContent = count;
-      metricValues[1].textContent = count;
-      searchInput.value = "";
+      metricValues[0].textContent = state === "no-projects" ? "0" : document.querySelectorAll("#homeTiles .tile").length;
+      searchInput.value = state === "no-match" ? "无匹配的项目" : "";
+      setHomeState(state);
+      if (state === "no-projects") {
+        metricValues[1].textContent = "0";
+        return;
+      }
+      searchInput.dispatchEvent(new Event("input"));
     });
   });
 

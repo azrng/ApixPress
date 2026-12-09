@@ -75,16 +75,13 @@ internal static class ProjectSettingsTexts
 internal static class ImportTexts
 {
     public const string DialogTitle = "导入数据";
-    public const string DataSourceFormatLabel = "数据源格式";
-    public const string DataSourceFormatName = "OpenAPI / Swagger / Postman";
-    public const string DialogNotice = "自动识别 OpenAPI、Swagger 与 Postman Collection JSON 文档。";
+    public const string DialogNotice = "支持 OpenAPI、Swagger 和 Postman。覆盖同路径接口前会请你确认。";
     public const string FileModeTitle = "上传文件";
     public const string UrlModeTitle = "URL 导入";
     public const string PickFileButton = "选择文件";
     public const string StartImportButton = "开始导入";
-    public const string UrlDescription = "输入可直接访问的 OpenAPI / Swagger 文档地址。";
     public const string UrlWatermark = "https://example.com/swagger/v1/swagger.json";
-    public const string ImportUrlButton = "导入 URL";
+    public const string ImportUrlButton = "拉取并导入";
     public const string UrlHistoryTooltip = "选择之前成功导入的 URL";
     public const string BusyOverlayDescription = "导入期间会暂时锁定当前对话框，完成后会自动展示结果。";
     public const string BusyProcessing = "正在处理 Swagger 导入...";
@@ -98,14 +95,16 @@ internal static class ImportTexts
     public const string EmptyStateStatus = "当前项目还没有导入 API 文档，可先从文件或 URL 开始导入。";
     public const string EmptyRefreshStatus = "已刷新导入数据，当前项目还没有 API 文档。";
     public const string OpenDialogStatus = "请选择 OpenAPI、Swagger 或 Postman 导入方式。";
-    public const string CloseDialogStatus = "已返回导入数据页面。";
+    public const string CloseDialogStatus = "已关闭导入窗口。";
     public const string PickFileCancelledStatus = "未选择文件，当前保持原有导入配置。";
     public const string PickPackageCancelledStatus = "未选择项目数据包文件。";
     public const string ExportCancelledStatus = "已取消导出项目数据。";
     public const string MissingFileStatus = "请先选择要导入的 OpenAPI、Swagger 或 Postman JSON 文件。";
     public const string MissingFileShellStatus = "请先选择要导入的 API 文档文件。";
+    public const string InvalidFileStatus = "请选择一个本地 .json 文档。";
     public const string MissingUrlStatus = "请输入 Swagger/OpenAPI 文档 URL。";
     public const string MissingUrlShellStatus = "请输入 Swagger 文档 URL。";
+    public const string InvalidUrlStatus = "请输入以 http:// 或 https:// 开头的完整文档地址。";
     public const string PreviewFailureFallback = "Swagger 导入预检查失败，请检查文档格式后重试。";
     public const string ImportFailureFallback = "Swagger 导入失败，请检查文档格式后重试。";
     public const string UnexpectedFailureFallback = "Swagger 导入失败，应用已阻止异常继续扩散。";
@@ -125,7 +124,6 @@ internal static class ImportTexts
     public const string BaseUrlFallback = "未解析出 BaseUrl";
     public const string BaseUrlSyncedSuffix = "；已将文档 BaseUrl 同步到当前环境";
     public const string UnselectedFileName = "尚未选择 API 文档文件";
-    public const string UnselectedFileSummary = "请选择本地 OpenAPI、Swagger 或 Postman JSON 文件后再执行导入。";
     public const string PreviewLocalBusyText = "正在识别并校验本地 API 文档...";
     public const string ImportLocalBusyText = "正在导入本地 API 文档...";
     public const string PreviewUrlBusyText = "正在获取并校验 Swagger URL...";

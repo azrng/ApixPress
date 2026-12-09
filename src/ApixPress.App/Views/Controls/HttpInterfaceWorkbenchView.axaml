@@ -236,7 +236,7 @@
               </Border>
               <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="{StaticResource Space.1}">
                 <TextBlock Classes="HttpResponsePlaceholderTitle"
-                           Text="等待响应" />
+                           Text="{Binding ResponseSection.PlaceholderTitle}" />
                 <TextBlock Classes="HttpResponsePlaceholderText"
                            Text="填写接口路径后点击「发送」，响应结果会显示在这里。"
                            TextWrapping="Wrap" />
@@ -323,14 +323,9 @@
                     Width="28"
                     Height="28"
                     HorizontalAlignment="Center" />
-              <StackPanel Spacing="{StaticResource Space.1}">
-                <TextBlock Classes="HttpResponseLoadingText"
-                           HorizontalAlignment="Center"
-                           Text="{Binding ResponseSection.LoadingText}" />
-                <TextBlock Classes="CaptionText HttpResponseLoadingHint"
-                           HorizontalAlignment="Center"
-                           Text="等待服务器响应，可点击「取消」中止本次请求。" />
-              </StackPanel>
+              <TextBlock Classes="HttpResponseLoadingText"
+                         HorizontalAlignment="Center"
+                         Text="{Binding ResponseSection.LoadingText}" />
               <Button Classes="DialogSecondaryButton HttpResponseCancelButton"
                       HorizontalAlignment="Center"
                       Content="取消请求"

@@ -45,6 +45,7 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     private PendingImportRequest? _pendingImportRequest;
     private bool _hasLoadedImportedDocuments;
     private string _lastExportOutputDirectory = string.Empty;
+    private string _selectedImportFileSummary = string.Empty;
     private readonly HashSet<string> _skipPendingConflictKeys = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ImportOperationTextBundle SwaggerImportTextBundle = new(
         "Swagger 导入成功",
@@ -112,12 +113,10 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     public bool IsImportFileMode => SelectedImportDataMode == ImportDataModes.File;
     public bool IsImportUrlMode => SelectedImportDataMode == ImportDataModes.Url;
     public bool CanEditImportData => !IsImportDataBusy;
-    public bool ShowProjectImportDialogStatus => ShowImportStatusInfo || ShowImportStatusSuccess || ShowImportStatusError;
+    public bool ShowProjectImportDialogStatus => !string.IsNullOrWhiteSpace(ImportDataStatusText);
     public bool HasSelectedImportFile => !string.IsNullOrWhiteSpace(SelectedImportFilePath);
     public string SelectedImportFileName => HasSelectedImportFile ? Path.GetFileName(SelectedImportFilePath) : ImportTexts.UnselectedFileName;
-    public string SelectedImportFileSummary => HasSelectedImportFile
-        ? SelectedImportFilePath
-        : ImportTexts.UnselectedFileSummary;
+    public string SelectedImportFileSummary => _selectedImportFileSummary;
     public bool HasImportedApiDocuments => ImportedApiDocuments.Count > 0;
     public bool ShowImportedApiDocumentsEmptyState => !IsImportDataBusy && !HasImportedApiDocuments;
     public bool ShowImportStatusInfo => ImportDataStatusState == ImportStatusStates.Info;
@@ -177,26 +176,27 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     }
 
     public string DialogTitle => ImportTexts.DialogTitle;
-    public string DialogFormatLabel => ImportTexts.DataSourceFormatLabel;
-    public string DialogFormatName => ImportTexts.DataSourceFormatName;
     public string DialogNoticeText => ImportTexts.DialogNotice;
     public string FileModeTitle => ImportTexts.FileModeTitle;
     public string UrlModeTitle => ImportTexts.UrlModeTitle;
     public string PickFileButtonText => ImportTexts.PickFileButton;
-    public string StartImportButtonText => ImportTexts.StartImportButton;
-    public string UrlDescription => ImportTexts.UrlDescription;
+    public string ImportSelectedSourceButtonText => IsImportFileMode
+        ? ImportTexts.StartImportButton
+        : ImportTexts.ImportUrlButton;
     public string UrlWatermark => ImportTexts.UrlWatermark;
-    public string ImportUrlButtonText => ImportTexts.ImportUrlButton;
     public string ImportUrlHistoryTooltip => ImportTexts.UrlHistoryTooltip;
     public string BusyOverlayDescription => ImportTexts.BusyOverlayDescription;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImportSelectedSourceCommand))]
     private string selectedImportDataMode = ImportDataModes.File;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImportSelectedSourceCommand))]
     private string selectedImportFilePath = string.Empty;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImportSelectedSourceCommand))]
     private string importUrl = string.Empty;
 
     [ObservableProperty]
@@ -206,6 +206,7 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     private bool isImportUrlHistoryOpen;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ImportSelectedSourceCommand))]
     private bool isImportDataBusy;
 
     [ObservableProperty]
@@ -265,10 +266,11 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     [RelayCommand]
     private async Task OpenDialogAsync()
     {
+        await EnsureImportedDocumentsLoadedAsync();
         SelectedImportDataMode = ImportDataModes.File;
         ClearPendingImportConfirmation();
+        SetImportDataStatus(string.Empty, ImportStatusStates.Info);
         _messenger.Send(new StatusMessageRequest(ImportTexts.OpenDialogStatus));
-        // 标题随导入格式动态变化，打开时取当前值
         await _dialogService.ShowDialogAsync<Views.Controls.ProjectImportDialogView>(this, DialogTitle);
     }
 
@@ -312,15 +314,22 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     }
 
     [RelayCommand]
-    private void ShowImportFileMode()
-    {
-        SelectedImportDataMode = ImportDataModes.File;
-    }
+    private void ShowImportFileMode() => SelectImportMode(ImportDataModes.File);
 
     [RelayCommand]
-    private void ShowImportUrlMode()
+    private void ShowImportUrlMode() => SelectImportMode(ImportDataModes.Url);
+
+    private void SelectImportMode(string mode)
     {
-        SelectedImportDataMode = ImportDataModes.Url;
+        if (SelectedImportDataMode == mode)
+        {
+            // 重按当前分段时，复位 ToggleButton 在点击时更新的选中外观。
+            OnPropertyChanged(nameof(IsImportFileMode));
+            OnPropertyChanged(nameof(IsImportUrlMode));
+            return;
+        }
+
+        SelectedImportDataMode = mode;
     }
 
     [RelayCommand]
@@ -370,11 +379,43 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
             return;
         }
 
-        SelectedImportFilePath = filePath;
-        var selectedFileStatus = ImportTexts.FormatSelectedFileStatus(Path.GetFileName(filePath));
-        SetImportDataStatus(selectedFileStatus, ImportStatusStates.Info);
-        _messenger.Send(new StatusMessageRequest(selectedFileStatus));
+        SelectImportFile(filePath);
     }
+
+    /// <summary>将选择或拖入的本地 JSON 文档设为当前导入来源。</summary>
+    public void SelectImportFile(string? filePath)
+    {
+        if (IsImportDataBusy)
+        {
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(filePath) ||
+            !string.Equals(Path.GetExtension(filePath), ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            SetImportDataStatus(ImportTexts.InvalidFileStatus, ImportStatusStates.Error);
+            return;
+        }
+
+        SelectedImportFilePath = filePath;
+        SetImportDataStatus(string.Empty, ImportStatusStates.Info);
+        _messenger.Send(new StatusMessageRequest(ImportTexts.FormatSelectedFileStatus(SelectedImportFileName)));
+    }
+
+    /// <summary>移除当前选择，返回文件选择区。</summary>
+    [RelayCommand]
+    private void RemoveImportFile()
+    {
+        SelectedImportFilePath = string.Empty;
+        SetImportDataStatus(string.Empty, ImportStatusStates.Info);
+    }
+
+    private bool CanImportSelectedSource() => !IsImportDataBusy &&
+        (IsImportFileMode ? HasSelectedImportFile : !string.IsNullOrWhiteSpace(ImportUrl));
+
+    /// <summary>按当前选中的来源模式启动导入。</summary>
+    [RelayCommand(CanExecute = nameof(CanImportSelectedSource))]
+    private Task ImportSelectedSourceAsync() => IsImportFileMode ? ImportSwaggerFileAsync() : ImportSwaggerUrlAsync();
 
     [RelayCommand]
     private async Task ImportSwaggerFileAsync()
@@ -403,6 +444,13 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
         {
             SetImportDataStatus(ImportTexts.MissingUrlStatus, ImportStatusStates.Error);
             _messenger.Send(new StatusMessageRequest(ImportTexts.MissingUrlShellStatus));
+            return;
+        }
+
+        if (!Uri.TryCreate(importTargetUrl, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+        {
+            SetImportDataStatus(ImportTexts.InvalidUrlStatus, ImportStatusStates.Error);
             return;
         }
 
@@ -742,6 +790,8 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     {
         OnPropertyChanged(nameof(IsImportFileMode));
         OnPropertyChanged(nameof(IsImportUrlMode));
+        OnPropertyChanged(nameof(ImportSelectedSourceButtonText));
+        SetImportDataStatus(string.Empty, ImportStatusStates.Info);
     }
 
     partial void OnSelectedExportFormatChanged(string value)
@@ -760,17 +810,41 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
 
     partial void OnSelectedImportFilePathChanged(string value)
     {
+        _selectedImportFileSummary = string.Empty;
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            try
+            {
+                var bytes = new FileInfo(value).Length;
+                _selectedImportFileSummary = bytes < 1024 ? $"{bytes} B" : $"{bytes / 1024.0:N1} KB";
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                // 文件可能已被移动或当前不可访问，正式导入时会报告来源错误。
+            }
+        }
+
         OnPropertyChanged(nameof(HasSelectedImportFile));
         OnPropertyChanged(nameof(SelectedImportFileName));
         OnPropertyChanged(nameof(SelectedImportFileSummary));
     }
+
+    partial void OnImportUrlChanged(string value)
+    {
+        if (IsImportUrlMode && ShowImportStatusError)
+        {
+            SetImportDataStatus(string.Empty, ImportStatusStates.Info);
+        }
+    }
+
+    partial void OnImportDataStatusTextChanged(string value)
+        => OnPropertyChanged(nameof(ShowProjectImportDialogStatus));
 
     partial void OnImportDataStatusStateChanged(string value)
     {
         OnPropertyChanged(nameof(ShowImportStatusInfo));
         OnPropertyChanged(nameof(ShowImportStatusSuccess));
         OnPropertyChanged(nameof(ShowImportStatusError));
-        OnPropertyChanged(nameof(ShowProjectImportDialogStatus));
     }
 
     partial void OnPendingImportPreviewChanged(ApiImportPreviewDto? value)
