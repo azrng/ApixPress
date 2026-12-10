@@ -1392,6 +1392,31 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Fact]
+    public async Task EnvironmentChanges_ShouldUpdateWorkbenchBaseUrl()
+    {
+        var environmentService = new FakeEnvironmentVariableService();
+        var viewModel = CreateViewModel(new FakeApiWorkspaceService(), environmentService: environmentService);
+        await viewModel.InitializeAsync();
+        viewModel.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        viewModel.Editor.RequestUrl = "/orders";
+        Assert.Equal("https://api.demo.local", viewModel.Editor.CurrentEditorBaseUrlCaption);
+
+        await viewModel.EnvironmentPanel.AddEnvironmentCommand.ExecuteAsync(null);
+        var created = viewModel.EnvironmentPanel.SelectedEnvironment!;
+        Assert.Equal(created.Id, environmentService.LastActivatedEnvironmentId);
+        Assert.Equal("当前环境未配置 BaseUrl", viewModel.Editor.CurrentEditorBaseUrlCaption);
+
+        created.BaseUrl = "https://new.example.com";
+        Assert.Equal("https://new.example.com", viewModel.Editor.CurrentEditorBaseUrlCaption);
+        Assert.Contains("https://new.example.com/orders", viewModel.Editor.ResolvedRequestPreviewText);
+
+        viewModel.EnvironmentPanel.SelectEnvironmentCommand.Execute(viewModel.EnvironmentPanel.Environments[0]);
+        Assert.Equal("https://api.demo.local", viewModel.Editor.CurrentEditorBaseUrlCaption);
+        viewModel.EnvironmentPanel.SelectEnvironmentCommand.Execute(created);
+        Assert.Equal("https://new.example.com", viewModel.Editor.CurrentEditorBaseUrlCaption);
+    }
+
+    [Fact]
     public async Task SendRequestCommand_ShouldRecordEnvironmentInHistorySnapshot()
     {
         var requestExecutionService = new FakeRequestExecutionService();

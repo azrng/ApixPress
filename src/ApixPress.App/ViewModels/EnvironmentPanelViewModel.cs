@@ -23,6 +23,8 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
 
     public event Action<ProjectEnvironmentItemViewModel?>? SelectedEnvironmentChanged;
 
+    public event Action? SelectedBaseUrlChanged;
+
     public EnvironmentPanelViewModel(
         IEnvironmentVariableService environmentVariableService,
         IMessenger? messenger = null)
@@ -56,6 +58,7 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
         }
 
         SelectedEnvironmentChanged = null;
+        SelectedBaseUrlChanged = null;
     }
 
     public async Task LoadProjectAsync(string projectId, string? preferredEnvironmentId = null)
@@ -195,11 +198,7 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
         {
             var createdItem = CreateEnvironmentItem(result.Data);
             Environments.Add(createdItem);
-            UpdateActiveFlags(createdItem.Id);
-            _isUpdatingSelection = true;
             SelectedEnvironment = createdItem;
-            _isUpdatingSelection = false;
-            NotifySelectionState();
         }
     }
 
@@ -492,14 +491,20 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
 
     private void OnSelectedEnvironmentPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!ReferenceEquals(sender, SelectedEnvironment)
-            || e.PropertyName != nameof(ProjectEnvironmentItemViewModel.Name))
+        if (!ReferenceEquals(sender, SelectedEnvironment))
         {
             return;
         }
 
-        NotifySelectionState();
-        _messenger?.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
+        if (e.PropertyName == nameof(ProjectEnvironmentItemViewModel.BaseUrl))
+        {
+            SelectedBaseUrlChanged?.Invoke();
+        }
+        else if (e.PropertyName == nameof(ProjectEnvironmentItemViewModel.Name))
+        {
+            NotifySelectionState();
+            _messenger?.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
+        }
     }
 
     private void UpdateSelectionFlags(ProjectEnvironmentItemViewModel? selected)

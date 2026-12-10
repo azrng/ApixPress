@@ -451,6 +451,7 @@ internal sealed class ProjectTabComposition : DisposableObject
         _onEditorStateChanged = () => messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.EditorState));
         _project.PropertyChanged += OnProjectPropertyChanged;
         EnvironmentPanel.SelectedEnvironmentChanged += Lifecycle.OnSelectedEnvironmentChanged;
+        EnvironmentPanel.SelectedBaseUrlChanged += Editor.NotifyStateChanged;
         EnvironmentPanel.Environments.CollectionChanged += OnCollectionChanged;
         HistoryPanel.HistoryItems.CollectionChanged += OnCollectionChanged;
         Workspace.PropertyChanged += Lifecycle.OnWorkspacePropertyChanged;
@@ -477,6 +478,7 @@ internal sealed class ProjectTabComposition : DisposableObject
 
         _project.PropertyChanged -= OnProjectPropertyChanged;
         EnvironmentPanel.SelectedEnvironmentChanged -= Lifecycle.OnSelectedEnvironmentChanged;
+        EnvironmentPanel.SelectedBaseUrlChanged -= Editor.NotifyStateChanged;
         EnvironmentPanel.Environments.CollectionChanged -= OnCollectionChanged;
         HistoryPanel.HistoryItems.CollectionChanged -= OnCollectionChanged;
         Workspace.PropertyChanged -= Lifecycle.OnWorkspacePropertyChanged;
