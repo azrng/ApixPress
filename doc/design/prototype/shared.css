@@ -117,9 +117,9 @@ body {
 .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; }
 .logo-mark {
   width: 22px; height: 22px; border-radius: 6px; flex: none;
-  background: linear-gradient(135deg, #44E7D4, #22C7B8);
+  background: transparent url("../../../src/ApixPress.App/Assets/AppLogo.png") center / contain no-repeat;
   display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 13px; font-weight: 800;
+  font-size: 0;
 }
 .tb-tab {
   height: 32px; padding: 0 14px; border-radius: var(--r-md);
