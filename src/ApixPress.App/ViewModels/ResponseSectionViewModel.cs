@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using System.Diagnostics;
 using ApixPress.App.Helpers;
 using CommunityToolkit.Mvvm.Input;
 using ApixPress.App.Models.DTOs;
@@ -321,6 +322,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
             .Token;
 
         (string Text, bool IsTruncated) body;
+        var formatStopwatch = Stopwatch.StartNew();
         try
         {
             body = await Task.Run(() => BuildDisplayBody(response), cancellationToken);
@@ -331,7 +333,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
         }
         catch (Exception)
         {
-            // 后台格式化失败不能让正文卡在“正在格式化…”占位符：回退原始正文展示
+            // 后台格式化失败不能让正文卡在"正在格式化…"占位符：回退原始正文展示
             if (generation != _formatBodyGeneration || IsDisposed)
             {
                 return;
@@ -340,6 +342,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
             body = (WrapOverlongLines(LimitDisplayBody(response.Content)),
                 response.IsContentTruncated || response.Content.Length > MaxDisplayBodyCharacters);
         }
+        PerfLog.Log("响应·后台格式化正文", formatStopwatch.ElapsedMilliseconds, $"{response.Content.Length}chars");
 
         try
         {
@@ -735,7 +738,9 @@ public partial class ResponseSectionViewModel : ViewModelBase
         try
         {
             await Task.Delay(250, cancellationToken).ConfigureAwait(false);
+            var scanStopwatch = Stopwatch.StartNew();
             var matches = await Task.Run(() => FindBodySearchMatches(body, query, cancellationToken), cancellationToken).ConfigureAwait(false);
+            PerfLog.Log("响应·后台正文查找扫描", scanStopwatch.ElapsedMilliseconds, $"{body.Length}chars {matches.Count}处");
 
             void ApplyCurrentMatches()
             {

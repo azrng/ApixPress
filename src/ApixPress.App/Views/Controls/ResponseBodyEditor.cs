@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Xml;
 using ApixPress.App.Helpers;
 using ApixPress.App.ViewModels;
@@ -323,9 +324,11 @@ public class ResponseBodyEditor : TextEditor
 
     private async Task PrepareFoldingsAsync(string text, CancellationToken cancellationToken)
     {
+        var foldStopwatch = Stopwatch.StartNew();
         try
         {
             var foldings = await Task.Run(() => JsonFoldingStrategy.CreateFoldings(text, cancellationToken), cancellationToken).ConfigureAwait(false);
+            PerfLog.Log("响应·后台折叠扫描", foldStopwatch.ElapsedMilliseconds, $"{text.Length}chars {foldings.Count}段");
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!cancellationToken.IsCancellationRequested && ((ILogical)this).IsAttachedToLogicalTree)

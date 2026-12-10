@@ -71,6 +71,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     {
         ActualRequestSnapshotDto? actualRequest = null;
         ResponseSnapshotDto? responseHead = null;
+        var assemblyStopwatch = Stopwatch.StartNew();
         try
         {
             var shellSettingsResult = await _appShellSettingsService.LoadAsync(cancellationToken);
@@ -134,6 +135,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             }
 
             actualRequest = CaptureActualRequest(request, message, finalUrl, activeVariables);
+            PerfLog.Log("请求·组装(变量/URL/头部)", assemblyStopwatch.ElapsedMilliseconds, $"{request.Method.ToUpperInvariant()} {finalUrl}");
 
             var stopwatch = Stopwatch.StartNew();
             using var response = await httpClient.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -164,7 +166,10 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 await onHeadersReceived(responseHead);
             }
 
+            var contentReadStopwatch = Stopwatch.StartNew();
             var contentPreview = await ReadResponseContentPreviewAsync(response.Content, shouldCaptureBodyPreview, cancellationToken);
+            PerfLog.Log("请求·读取正文", contentReadStopwatch.ElapsedMilliseconds,
+                $"{contentPreview.SizeBytes}B{(contentPreview.IsTruncated ? " 截断" : string.Empty)}");
 
             return ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
             {

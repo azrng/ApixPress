@@ -104,12 +104,16 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
 
         try
         {
-            return request.Format switch
+            var exportStopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var exportResult = request.Format switch
             {
                 ProjectDataExportFormat.Html => await ExportHtmlAsync(request, cancellationToken),
                 ProjectDataExportFormat.Markdown => await ExportMarkdownAsync(request, cancellationToken),
                 _ => await ExportBackupAsync(request, cancellationToken)
             };
+            ApixPress.App.Helpers.PerfLog.Log($"导出·{request.Format}", exportStopwatch.ElapsedMilliseconds,
+                exportResult.IsSuccess ? "成功" : exportResult.Message);
+            return exportResult;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
