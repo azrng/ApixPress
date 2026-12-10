@@ -18,7 +18,7 @@
   <!-- 统一按钮键盘焦点（T123）：Semi 按钮无任何焦点视觉，全部按钮 :focus-visible 统一品牌色 1px 描边。
        经模板 ContentPresenter 的 TemplateBinding 转发生效，与既有 CTA :focus-visible 同机制。 -->
   <Style Selector="Button:focus-visible">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
 </Styles>

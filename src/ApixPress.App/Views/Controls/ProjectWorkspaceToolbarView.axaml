@@ -17,7 +17,7 @@
         <Ellipse Width="7"
                  Height="7"
                  VerticalAlignment="Center"
-                 Fill="{DynamicResource Brush.Status.Success.Text}" />
+                 Fill="{StaticResource Brush.Status.Success.Text}" />
         <TextBlock VerticalAlignment="Center"
                    Text="{Binding EnvironmentPanel.EnvironmentChipText}" />
         <TextBlock Classes="EnvChipCaret"

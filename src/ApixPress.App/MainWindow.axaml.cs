@@ -1,4 +1,5 @@
 ﻿using Avalonia.Controls;
+using Avalonia;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using ApixPress.App.Data.Context;
@@ -57,6 +58,20 @@ public partial class MainWindow : Window
         Closing += OnWindowClosing;
         // Tunnel 注册：焦点落在 AvaloniaEdit / 内嵌控件时仍先于它们拿到快捷键
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
+        // 空闲归还内存：任何输入重置计时；构建/启动后 30 秒无操作做一次压缩回收
+        AddHandler(PointerPressedEvent, (_, _) => MemoryPressureRelief.NotifyActivity(), RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, _) => MemoryPressureRelief.NotifyActivity(), RoutingStrategies.Tunnel);
+        MemoryPressureRelief.NotifyActivity();
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && change.GetNewValue<WindowState>() == WindowState.Minimized)
+        {
+            // 最小化即闲置：立即压缩回收，把 gen2 死亡对象占的提交页还给系统
+            MemoryPressureRelief.RequestReliefNow();
+        }
     }
 
     private void OnOpened(object? sender, System.EventArgs e)

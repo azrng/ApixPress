@@ -7,8 +7,8 @@ rem Usage : run package-framework.bat from the repo root
 rem Output: dist\apixpress-framework\           (runnable)
 rem         dist\ApixPress-framework-win-x64.zip
 rem About: framework-dependent = small package, requires
-rem        the .NET 10 Desktop Runtime on target machines
-rem        (https://dotnet.microsoft.com/download/dotnet/10.0).
+rem        the .NET 11 Desktop Runtime on target machines
+rem        (https://dotnet.microsoft.com/download/dotnet/11.0).
 rem Paired: package-selfcontained.bat bundles the runtime;
 rem         package-aot.bat is reserved for a future NativeAOT
 rem         build once Avalonia supports it better.

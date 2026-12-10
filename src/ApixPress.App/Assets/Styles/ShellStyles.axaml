@@ -1,8 +1,8 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:u="https://irihi.tech/ursa">  <Style Selector="Window">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="FontFamily" Value="{StaticResource Font.Default}" />
   </Style>
 
@@ -24,16 +24,16 @@
   </Style>
 
   <Style Selector="Border.PanelCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
   </Style>
 
   <Style Selector="Border.TopBarCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Chrome}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Chrome}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Chrome}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Chrome}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="12,3" />
   </Style>
@@ -42,13 +42,13 @@
     <Setter Property="Width" Value="16" />
     <Setter Property="Height" Value="16" />
     <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Stroke" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="StrokeThickness" Value="1.6" />
   </Style>
 
   <Style Selector="Border.EmptyStateCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Strong}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.6}" />
@@ -71,55 +71,55 @@
 
   <Style Selector="TextBlock.CaptionText">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="TextBlock.SubtleText">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="Button.PrimaryButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Brand.Primary}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnBrand}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Brand.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.OnBrand}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
   <Style Selector="Button.SecondaryButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
   </Style>
 
   <Style Selector="Button.TopActionButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <Style Selector="Button.TopActionButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
   </Style>
 
   <Style Selector="Button.ShellIconButton">
     <Setter Property="Width" Value="28" />
     <Setter Property="Height" Value="28" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
   </Style>
 
   <Style Selector="Button.ShellIconButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
   </Style>
 
   <!-- 标题栏「＋ 新建标签」（对齐原型 tb-plus：28x28 轻量按钮） -->
@@ -129,45 +129,45 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Button.TitleBarPlusButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <!-- 环境芯片（对齐原型 env-chip：subtle 底 + 描边 + 绿点 + 下拉） -->
   <Style Selector="Button.EnvChipButton">
     <Setter Property="Height" Value="30" />
     <Setter Property="Padding" Value="12,0" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
   </Style>
 
   <Style Selector="Button.EnvChipButton:pointerover">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Strong}" />
   </Style>
 
   <Style Selector="TextBlock.EnvChipCaret">
     <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
     <Setter Property="FontSize" Value="10" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
   </Style>
 
   <!-- 环境下拉菜单卡片（对齐原型 env-menu） -->
   <Style Selector="Border.EnvMenuCard">
     <Setter Property="Width" Value="224" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Elevated}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Elevated}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
   </Style>
@@ -178,21 +178,21 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="10,7" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="Button.EnvMenuItem:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
   </Style>
 
   <Style Selector="TextBlock.EnvMenuCheck">
     <Setter Property="Width" Value="14" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Brand.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Brand.Primary}" />
     <Setter Property="FontWeight" Value="Bold" />
   </Style>
 
   <Style Selector="Border.EnvMenuActiveChip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
     <Setter Property="Padding" Value="7,1" />
   </Style>
@@ -200,7 +200,7 @@
   <Style Selector="TextBlock.EnvMenuActiveChipText">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Brand.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Brand.Primary}" />
   </Style>
 
   <Style Selector="Button.EnvironmentCardActivationSurface">
@@ -213,16 +213,16 @@
 
   <!-- 环境卡容器（对齐原型 07：非激活卡深底下沉，激活卡选中底 + 品牌描边） -->
   <Style Selector="Border.EnvironmentCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
   <Style Selector="Border.EnvironmentCard.env-active">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
   </Style>
 
   <!-- 激活卡头部品牌圆点 -->
@@ -230,7 +230,7 @@
     <Setter Property="Width" Value="8" />
     <Setter Property="Height" Value="8" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Brand.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Brand.Primary}" />
   </Style>
 
   <!-- 环境名标题式输入框：透明底、hover 显边框、聚焦进入编辑 -->
@@ -238,7 +238,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
@@ -247,14 +247,14 @@
   </Style>
 
   <Style Selector="TextBox.EnvironmentNameInput:pointerover">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
   </Style>
   <!-- 焦点态走 Global.axaml 统一焦点环（T123），此处不再本地覆盖 -->
 
   <!-- 激活徽章：选中底 + 品牌描边胶囊（描边区别于环境卡自身的选中底） -->
   <Style Selector="Border.EnvCardActiveChip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
     <Setter Property="Padding" Value="7,1" />
@@ -263,8 +263,8 @@
   <!-- 卡内轻按钮（设为激活 / 新增变量 / 保存本环境）：透明底描边，hover 品牌反馈 -->
   <Style Selector="Button.EnvCardGhostButton">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Height" Value="26" />
@@ -273,9 +273,9 @@
   </Style>
 
   <Style Selector="Button.EnvCardGhostButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
   </Style>
 
   <!-- 变量行：行距走 Pad.Top2（8px 顶部距），与卡内 StackPanel 节奏一致 -->
@@ -284,7 +284,7 @@
   </Style>
 
   <Style Selector="Separator.EnvMenuSeparator">
-    <Setter Property="Background" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Border.Subtle}" />
   </Style>
 
   <Style Selector="Button.EnvMenuFootButton">
@@ -294,18 +294,18 @@
     <Setter Property="Padding" Value="10,7" />
     <Setter Property="Margin" Value="0,4,0,0" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Brand.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Brand.Primary}" />
   </Style>
 
   <Style Selector="Button.EnvMenuFootButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="Border.NotificationDot">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Warning.Text}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Warning.Text}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Background.Surface}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
 
@@ -319,18 +319,18 @@
   </Style>
 
   <Style Selector="Button.WindowControlButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
   </Style>
 
   <Style Selector="Button.WindowCloseButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Warning.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Warning.Background}" />
   </Style>
 
   <Style Selector="TextBlock.WindowControlGlyph">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.BodyLarge}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="Button.IconButton">
@@ -339,38 +339,38 @@
   </Style>
 
   <Style Selector="TextBox.SectionInput">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
   </Style>
 
   <Style Selector="ComboBox.SectionInput">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
   </Style>
 
   <Style Selector="Expander.SectionExpander">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
   </Style>
 
   <Style Selector="ListBox.FlatListBox">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <!-- 响应子标签对齐原型 resp-tabs：透明底 + 底部分隔线，选中保持主文字色 -->
   <Style Selector="TabControl.ResponseTabs">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="ClipToBounds" Value="True" />
@@ -379,43 +379,43 @@
   <Style Selector="TabControl.ResponseTabs TabItem">
     <Setter Property="Padding" Value="2,8,2,8" />
     <Setter Property="Margin" Value="0,0,16,0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="TabControl.ResponseTabs TabItem:selected">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Selection.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
     <Setter Property="BorderThickness" Value="0,0,0,2" />
   </Style>
 
   <Style Selector="Border.StatusInfo">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Info.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Info.Background}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
   <Style Selector="Border.StatusSuccess">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Success.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Success.Background}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
   <Style Selector="Border.StatusError">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Error.Background}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
   <Style Selector="Button.SendButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Border.Focus}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Inverse}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Border.Focus}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Inverse}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
   </Style>
 
   <Style Selector="Border.PlaceholderTab">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.6}" />
   </Style>
@@ -436,22 +436,22 @@
   </Style>
 
   <Style Selector="Border.StatusStrip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
   <Style Selector="Border.BrowserHeroCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.6}" />
   </Style>
 
   <Style Selector="Border.BrowserToolbarCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
@@ -459,14 +459,14 @@
   </Style>
 
   <Style Selector="Border.InfoPill">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
   <Style Selector="TextBox.ToolbarSearchBox">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
@@ -474,8 +474,8 @@
   </Style>
 
   <Style Selector="Border.SectionHeaderPill">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
@@ -483,14 +483,14 @@
 
   
   <Style Selector="Border.CreateProjectDialogBackdrop">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Overlay}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Overlay}" />
   </Style>
 
   <Style Selector="Border.NotificationFlyoutCard">
     <Setter Property="Width" Value="360" />
     <Setter Property="MaxHeight" Value="480" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
@@ -525,21 +525,21 @@
   </Style>
 
   <Style Selector="Border.NotificationItemCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
     <Setter Property="Margin" Value="0,0,0,8" />
   </Style>
 
   <Style Selector="Border.NotificationItemDot">
-    <Setter Property="Background" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Border.Focus}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="VerticalAlignment" Value="Top" />
     <Setter Property="Margin" Value="0,6,0,0" />
   </Style>
 
   <Style Selector="Border.SettingsDialogBackdrop">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Overlay}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Overlay}" />
   </Style>
 
   <Style Selector="Border.SettingsDialogCard">
@@ -548,8 +548,8 @@
   </Style>
 
   <Style Selector="Border.SettingsSidebar">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="0,0,1,0" />
     <Setter Property="Padding" Value="{StaticResource Pad.5}" />
     <Setter Property="CornerRadius" Value="16,0,0,16" />
@@ -562,16 +562,16 @@
     <Setter Property="Padding" Value="16,12" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="ToggleButton.SettingsNavButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
   </Style>
 
   <Style Selector="ToggleButton.SettingsNavButton:checked">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Selection.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
 
@@ -586,26 +586,26 @@
   </Style>
 
   <Style Selector="Button.AccentSwatchButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
   </Style>
 
   <Style Selector="Button.AccentSwatchButton.Active">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="1" />
   </Style>
 
   <Style Selector="Border.SettingsPageSection">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="CornerRadius" Value="0" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
   </Style>
 
   <Style Selector="Border.SettingsDangerSection">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Subtle.Background}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Danger.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Error.Subtle.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Danger.Subtle}" />
   </Style>
 
   <Style Selector="TextBlock.SettingsGroupTitle">
@@ -616,7 +616,7 @@
   <Style Selector="TextBlock.SettingsSubsectionTitle">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.BodyLarge}" />
     <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="NumericUpDown.SettingsNumberInput">
@@ -624,31 +624,31 @@
   </Style>
 
   <Style Selector="Button.DialogIconButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="10,6" />
   </Style>
 
   <Style Selector="Border.AboutHeroCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
   </Style>
 
   <Style Selector="Border.VersionTag">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Info.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Info.Background}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="10,6" />
   </Style>
 
   <Style Selector="Border.AboutVersionPanel">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
@@ -656,13 +656,13 @@
 
   <Style Selector="TextBlock.AboutMetaLabel">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="TextBlock.AboutMetaValue">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="Border.CreateProjectDialogCard">
@@ -680,19 +680,19 @@
   </Style>
 
   <Style Selector="TextBlock.DialogDangerText">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Danger}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Danger}" />
   </Style>
 
   <Style Selector="Border.CreateProjectDialogHeader">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
   </Style>
 
   <Style Selector="Border.CreateProjectDialogEyebrow">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Info.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Info.Background}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
   </Style>
@@ -700,14 +700,14 @@
   <Style Selector="TextBlock.CreateProjectDialogEyebrowText">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Border.Focus}" />
   </Style>
 
   <Style Selector="Border.CreateProjectDialogAccentCard">
     <Setter Property="Width" Value="56" />
     <Setter Property="Height" Value="56" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Info.Background}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Info.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="HorizontalAlignment" Value="Right" />
@@ -716,12 +716,12 @@
 
   <Style Selector="TextBlock.CreateProjectDialogSubtitle">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="Border.CreateProjectDialogFormCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.5}" />
@@ -730,22 +730,22 @@
   <Style Selector="TextBlock.CreateProjectDialogFieldLabel">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="TextBlock.CreateProjectDialogFieldHint">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="Border.CreateProjectDialogDivider">
     <Setter Property="Height" Value="1" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Border.Default}" />
   </Style>
 
   <Style Selector="Border.CreateProjectDialogFooter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
@@ -753,7 +753,7 @@
 
   <Style Selector="TextBlock.CreateProjectDialogFooterHint">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="TextBox.DialogInput">
@@ -761,16 +761,16 @@
   </Style>
 
   <Style Selector="Button.DialogSecondaryButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="Padding" Value="16,12" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="MinWidth" Value="92" />
   </Style>
 
   <Style Selector="Button.DialogPrimaryButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Brand.Primary}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnBrand}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Brand.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.OnBrand}" />
     <Setter Property="Padding" Value="16,12" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -778,8 +778,8 @@
   </Style>
 
   <Style Selector="Button.DialogDangerButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Danger.Button}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Inverse}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Danger.Button}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Inverse}" />
     <Setter Property="Padding" Value="16,12" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -787,13 +787,13 @@
   </Style>
 
   <Style Selector="Button.DialogDangerButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Danger.Button.Hover}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Danger.Button.Hover}" />
   </Style>
 
   <Style Selector="Button.DialogDangerOutlineButton">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Danger}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Danger}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Danger}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Danger}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="16,12" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
@@ -802,13 +802,13 @@
   </Style>
 
   <Style Selector="Button.DialogDangerOutlineButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Error.Background}" />
   </Style>
 
   <Style Selector="Border.SettingsDangerConfirmCard">
     <Setter Property="Width" Value="460" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Danger}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Danger}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.6}" />
@@ -825,8 +825,8 @@
   </Style>
 
   <Style Selector="Border.ProjectCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.5}" />
@@ -838,21 +838,21 @@
     <Setter Property="Height" Value="4" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Top" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Border.Focus}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Margin" Value="-20,-20,-20,0" />
   </Style>
 
   <Style Selector="Button.ProjectCardButton:pointerover Border.ProjectCard">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
     <Setter Property="BoxShadow" Value="{StaticResource Shadow.Brand}" />
   </Style>
 
   <Style Selector="Border.ProjectCardIcon">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Info.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Info.Background}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Background.Surface}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BoxShadow" Value="{StaticResource Shadow.Brand.Tight}" />
   </Style>
@@ -862,22 +862,22 @@
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Title}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Inverse}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Inverse}" />
   </Style>
 
   <!-- 底部状态栏：保存/校验/发送等操作反馈的常驻宿主（对齐原型 .proto-statusbar） -->
   <Style Selector="Border.MainStatusBar">
     <Setter Property="MinHeight" Value="26" />
     <Setter Property="Padding" Value="14,0" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
   </Style>
 
   <Style Selector="TextBlock.MainStatusBarText">
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
   <!-- 轻量颜色过渡用于操作反馈，不改变控件尺寸或列表排版。 -->
   <Style Selector="Button.PrimaryButton, Button.SecondaryButton, Button.DialogPrimaryButton, Button.DialogSecondaryButton, Button.HttpSendButton, Button.HttpSaveButton, Button.ProjectWorkspaceNavButton">
@@ -889,10 +889,10 @@
     </Setter>
   </Style>
   <Style Selector="Button.PrimaryButton:pointerover, Button.DialogPrimaryButton:pointerover, Button.HttpSendButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Brand.Hover}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Brand.Hover}" />
   </Style>
   <Style Selector="Button.PrimaryButton:pressed, Button.DialogPrimaryButton:pressed, Button.HttpSendButton:pressed">
-    <Setter Property="Background" Value="{DynamicResource Brush.Brand.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Brand.Primary}" />
   </Style>
   <!-- 键盘焦点描边由 Global.axaml 的 Button:focus-visible 统一提供（T123），CTA 不再单独覆盖 -->
   <Style Selector="Button.PrimaryButton:disabled, Button.DialogPrimaryButton:disabled, Button.HttpSendButton:disabled">

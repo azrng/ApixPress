@@ -10,8 +10,8 @@
   </Style>
 
   <Style Selector="Border.HttpEditorModeBar">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="0" />
@@ -20,7 +20,7 @@
   <!-- 上下文栏对齐原型 ctx-bar：完整圆角卡片，接口编辑与快捷请求共用 -->
   <Style Selector="Border.HttpEditorContextBar, Border.HttpQuickContextBar">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
@@ -28,8 +28,8 @@
 
   <!-- 模式上下文 chip：接口名右侧同行展示「接口模式 / 用例模式 · 用例名」，超长用例名省略 -->
   <Style Selector="Border.HttpEditorContextChip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="8,2" />
@@ -37,32 +37,32 @@
   </Style>
 
   <Style Selector="TextBlock.HttpEditorContextChipText">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
   <Style Selector="Border.HttpEditorSaveStateChip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Success.Background}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Success.Text}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Success.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Status.Success.Text}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
     <Setter Property="Padding" Value="8,2" />
   </Style>
 
   <Style Selector="Border.HttpEditorSaveStateChip.HttpEditorSaveStateDirty">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Warning.Background}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Status.Warning.Text}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Warning.Background}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Status.Warning.Text}" />
   </Style>
 
   <Style Selector="TextBlock.HttpEditorSaveStateChipText">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Success.Text}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Success.Text}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
   <Style Selector="Border.HttpEditorSaveStateChip.HttpEditorSaveStateDirty TextBlock.HttpEditorSaveStateChipText">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Warning.Text}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Warning.Text}" />
   </Style>
 
   <!-- 接口名输入对齐原型 name-input：撑满模式切换与代码按钮之间的空间 -->
@@ -75,18 +75,18 @@
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="9,3" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="ToggleButton.HttpEditorModeButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="ToggleButton.HttpEditorModeButton:checked">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Selection.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Selection.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Primary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
@@ -106,9 +106,9 @@
   </Style>
 
   <Style Selector="Button.HttpCodeIconButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="4,1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
@@ -117,9 +117,9 @@
   </Style>
 
   <Style Selector="Button.HttpCodeIconButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="TextBlock.HttpCodeIconGlyph">
@@ -138,14 +138,14 @@
   <Style Selector="Button.QuickRequestToolbarButton">
     <Setter Property="MinWidth" Value="78" />
     <Setter Property="Padding" Value="12,10" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <Style Selector="Border.QuickRequestConfigCard">
     <Setter Property="Padding" Value="0" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="MinHeight" Value="0" />
@@ -155,17 +155,17 @@
   <Style Selector="TabControl.QuickRequestInlineTabs TabItem">
     <Setter Property="Padding" Value="10,12" />
     <Setter Property="Margin" Value="0,0,12,0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="TabControl.QuickRequestInlineTabs TabItem:selected">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Selection.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
     <Setter Property="BorderThickness" Value="0,0,0,2" />
   </Style>
 
   <Style Selector="Border.QuickRequestPlaceholderCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
     <Setter Property="Margin" Value="{StaticResource Pad.3}" />
@@ -174,29 +174,29 @@
   <Style Selector="Button.ProjectLaunchButton">
     <Setter Property="Width" Value="240" />
     <Setter Property="Height" Value="220" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.5}" />
   </Style>
 
   <Style Selector="Button.ProjectLaunchButton:pointerover">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
   </Style>
 
   <Style Selector="Border.WorkspaceLandingHeroCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Padding" Value="{StaticResource Pad.6}" />
   </Style>
 
   <Style Selector="Border.WorkspaceLandingBadge">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="8,4" />
@@ -204,15 +204,15 @@
   </Style>
 
   <Style Selector="Border.WorkspaceLandingPreviewCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
   <Style Selector="Border.WorkspaceLandingMethodPill">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="10,6" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -244,13 +244,13 @@
   <Style Selector="TextBlock.WorkspaceLandingTitle">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Hero}" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <Style Selector="TextBlock.WorkspaceLandingDescription">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
@@ -284,8 +284,8 @@
   </Style>
 
   <Style Selector="Border.BaseUrlPrefixCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
@@ -319,17 +319,17 @@
 
   <Style Selector="ListBox.InterfaceFlatTree ListBoxItem:pointerover">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="ListBox.InterfaceFlatTree ListBoxItem:pressed">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="ListBox.InterfaceFlatTree ListBoxItem:selected">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="ListBox.InterfaceFlatTree ListBoxItem:selected:pointerover">
@@ -346,13 +346,13 @@
   </Style>
 
   <Style Selector="ListBox.InterfaceFlatTree Button.WorkspaceTreeNodeButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
 
   <Style Selector="ListBox.InterfaceFlatTree ListBoxItem:selected Button.WorkspaceTreeNodeButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Selection.Text}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Text}" />
   </Style>
 
   <Style Selector="Grid.WorkspaceTreeRow">
@@ -372,12 +372,12 @@
   </Style>
 
   <Style Selector="ToggleButton.WorkspaceTreeChevron:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
   </Style>
 
   <Style Selector="TextBlock.WorkspaceTreeChevronGlyph">
     <Setter Property="FontSize" Value="10" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
@@ -403,8 +403,8 @@
   </Style>
 
   <Style Selector="Border.WorkspaceTreeNodeCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="10,8" />
@@ -417,12 +417,12 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="MinHeight" Value="22" />
   </Style>
 
   <Style Selector="Button.WorkspaceTreeNodeButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
   </Style>
 
   <Style Selector="ItemsControl.ProjectSidebarInlineTree Button.WorkspaceTreeNodeButton">
@@ -435,7 +435,7 @@
   </Style>
 
   <Style Selector="ItemsControl.ProjectSidebarInlineTree Button.WorkspaceTreeNodeButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
 
@@ -457,13 +457,13 @@
   </Style>
 
   <Style Selector="TreeView.ProjectSidebarTree Button.WorkspaceTreeNodeButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
     <Setter Property="BorderBrush" Value="Transparent" />
   </Style>
 
   <Style Selector="TextBlock.WorkspaceTreeNodeGlyph">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="0,0,4,0" />
   </Style>
@@ -473,7 +473,7 @@
     <Setter Property="Height" Value="14" />
     <Setter Property="Stretch" Value="Uniform" />
     <Setter Property="Fill" Value="Transparent" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Stroke" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="StrokeThickness" Value="1.2" />
     <Setter Property="StrokeJoin" Value="Round" />
     <Setter Property="StrokeLineCap" Value="Round" />
@@ -483,23 +483,23 @@
 
   <!-- 用例计数芯片：对齐原型 08 接口节点的 "(N 个用例)" 提示，点击打开用例抽屉 -->
   <Style Selector="Button.WorkspaceTreeCaseChip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
     <Setter Property="Padding" Value="7,1" />
     <Setter Property="MinWidth" Value="0" />
     <Setter Property="MinHeight" Value="0" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="4,0,0,0" />
   </Style>
 
   <Style Selector="Button.WorkspaceTreeCaseChip:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Brand.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Brand.Primary}" />
   </Style>
 
   <Style Selector="TextBlock.WorkspaceTreeSubtitleText">
@@ -536,8 +536,8 @@
   </Style>
 
   <Style Selector="Border.HttpRequestUrlShell">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Input}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Input}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="2" />
@@ -546,9 +546,9 @@
 
   <!-- 动态方法类会替换固定类，基础样式也须匹配实际方法类。 -->
   <Style Selector="ComboBox.HttpMethodSelector, ComboBox.HttpMethodGet, ComboBox.HttpMethodPost, ComboBox.HttpMethodPut, ComboBox.HttpMethodDelete, ComboBox.HttpMethodPatch">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="Padding" Value="5,2" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
     <Setter Property="MinWidth" Value="56" />
@@ -558,23 +558,23 @@
 
   <!-- 方法名按语义着色：GET 绿 / POST 橙 / PUT 蓝 / DELETE 红 / PATCH 青 -->
   <Style Selector="ComboBox.HttpMethodGet">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Get}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Get}" />
   </Style>
 
   <Style Selector="ComboBox.HttpMethodPost">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Post}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Post}" />
   </Style>
 
   <Style Selector="ComboBox.HttpMethodPut">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Put}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Put}" />
   </Style>
 
   <Style Selector="ComboBox.HttpMethodDelete">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Delete}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Delete}" />
   </Style>
 
   <Style Selector="ComboBox.HttpMethodPatch">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Patch}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Patch}" />
   </Style>
 
   <Style Selector="ComboBox.HttpMethodSelector /template/ ContentPresenter#ContentPresenter, ComboBox.HttpMethodGet /template/ ContentPresenter#ContentPresenter, ComboBox.HttpMethodPost /template/ ContentPresenter#ContentPresenter, ComboBox.HttpMethodPut /template/ ContentPresenter#ContentPresenter, ComboBox.HttpMethodDelete /template/ ContentPresenter#ContentPresenter, ComboBox.HttpMethodPatch /template/ ContentPresenter#ContentPresenter">
@@ -583,13 +583,13 @@
   </Style>
 
   <Style Selector="ComboBox.HttpMethodSelector /template/ PathIcon, ComboBox.HttpMethodGet /template/ PathIcon, ComboBox.HttpMethodPost /template/ PathIcon, ComboBox.HttpMethodPut /template/ PathIcon, ComboBox.HttpMethodDelete /template/ PathIcon, ComboBox.HttpMethodPatch /template/ PathIcon">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="Width" Value="11" />
     <Setter Property="Height" Value="11" />
   </Style>
 
   <Style Selector="TextBlock.HttpBaseUrlPrefixText">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
     <Setter Property="FontWeight" Value="Medium" />
     <Setter Property="MaxWidth" Value="280" />
@@ -597,7 +597,7 @@
 
   <Style Selector="Border.HttpBaseUrlPrefixCard">
     <Setter Property="Margin" Value="0" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Input}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Input}" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="MinHeight" Value="30" />
@@ -613,8 +613,8 @@
 
   <!-- 发送是主操作：主色填充、加宽加高，与次级“保存”拉开层级 -->
   <Style Selector="Button.HttpSendButton">
-    <Setter Property="Background" Value="{DynamicResource Brush.Brand.Primary}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.OnBrand}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Brand.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.OnBrand}" />
     <Setter Property="Padding" Value="18,7" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -625,8 +625,8 @@
   <!-- 发送中取消：ghost 危险样式（对齐原型取消按钮） -->
   <Style Selector="Button.HttpCancelButton">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Danger}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Danger}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Danger}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Danger}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="14,7" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
@@ -634,7 +634,7 @@
   </Style>
 
   <Style Selector="Button.HttpCancelButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Error.Background}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Error.Background}" />
   </Style>
 
   <!-- 保存动作组：保存接口 + 保存用例两枚独立 ghost 按钮（对齐 HttpSaveButton 基础样式） -->
@@ -643,7 +643,7 @@
   <Style Selector="Path.HttpSpinner">
     <Setter Property="Data" Value="M 7,1 A 6,6 0 1 1 1,7" />
     <Setter Property="Stretch" Value="None" />
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Text.OnBrand}" />
+    <Setter Property="Stroke" Value="{StaticResource Brush.Text.OnBrand}" />
     <Setter Property="StrokeThickness" Value="2" />
     <Setter Property="RenderTransform">
       <RotateTransform />
@@ -662,7 +662,7 @@
 
   <Style Selector="Button.HttpSaveButton">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="BorderBrush" Value="Transparent" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
@@ -671,19 +671,19 @@
   </Style>
 
   <Style Selector="Button.HttpSaveButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="Button.HttpSaveButton:focus">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
   </Style>
 
   <!-- 子标签对齐原型 sub-tab：选中保持主文字色 + 紫色下划线，分隔线横贯卡片 -->
   <Style Selector="TabControl.HttpRequestTabs">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Margin" Value="12,0,12,0" />
     <Setter Property="MinHeight" Value="0" />
@@ -693,18 +693,18 @@
   <Style Selector="TabControl.HttpRequestTabs TabItem">
     <Setter Property="Padding" Value="2,9,2,8" />
     <Setter Property="Margin" Value="0,0,18,0" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="TabControl.HttpRequestTabs TabItem:selected">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Selection.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
     <Setter Property="BorderThickness" Value="0,0,0,2" />
   </Style>
 
   <Style Selector="Border.HttpRequestTableHeader">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="0,0,0,8" />
     <Setter Property="Margin" Value="0,4,0,4" />
@@ -716,8 +716,8 @@
   </Style>
 
   <Style Selector="Border.FormDataTableSurface">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="MinHeight" Value="128" />
@@ -732,7 +732,7 @@
   </Style>
 
   <Style Selector="Border.FormDataEmptyState">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
     <Setter Property="MinHeight" Value="84" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -742,7 +742,7 @@
   <Style Selector="Border.FormDataEmptyState TextBlock">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="Button.FormDataAddButton">
@@ -768,7 +768,7 @@
   </Style>
 
   <Style Selector="TextBlock.HttpConfigSectionLabel">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
 
@@ -778,8 +778,8 @@
   </Style>
 
   <Style Selector="Border.HttpConfigTableSurface">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Table}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Table}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="MinHeight" Value="112" />
@@ -787,20 +787,20 @@
   </Style>
 
   <Style Selector="Border.HttpConfigTableHeader">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.TableHeader}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Chrome}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.TableHeader}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Chrome}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
   </Style>
 
   <Style Selector="Border.HttpConfigTableRow">
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Chrome}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Chrome}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
   </Style>
 
   <Style Selector="Border.HttpConfigEmptyState">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
     <Setter Property="MinHeight" Value="80" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -810,13 +810,13 @@
   <Style Selector="Border.HttpConfigEmptyState TextBlock">
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <!-- 对齐原型 body-modes：选择器压薄并与内容类型提示同行 -->
   <Style Selector="u|SelectionList.HttpBodyModeSelector">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="3,2" />
@@ -849,12 +849,12 @@
   </Style>
 
   <Style Selector="u|SelectionList.HttpBodyModeSelector u|SelectionListItem:selected Border.HttpBodyModeOption">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Selection.Border}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Border}" />
   </Style>
 
   <Style Selector="u|SelectionList.HttpBodyModeSelector u|SelectionListItem:selected Border.HttpBodyModeOption TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Selection.Text}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Text}" />
   </Style>
 
   <Style Selector="Border.HttpBodyModeOption TextBlock">
@@ -863,22 +863,22 @@
 
   <Style Selector="TextBlock.HttpBodyModeHintText">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
   </Style>
 
   <Style Selector="Button.HttpJsonFormatButton">
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
   </Style>
 
   <Style Selector="Button.HttpJsonFormatButton:pointerover">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
   </Style>
 
   <!-- 对齐原型 03 type-chip：text/file 类型互切 chip，file 态走品牌紫 -->
@@ -886,16 +886,16 @@
     <Setter Property="Height" Value="24" />
     <Setter Property="Padding" Value="8,0" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
   </Style>
 
   <!-- T123 品牌克制：文件类型芯片/附件芯片为纯装饰，品牌色降级为中性 -->
   <Style Selector="Button.HttpFieldTypeChip.file">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
   </Style>
 
   <!-- 对齐原型 03 file-chip：文件名（mono 省略）+ 大小 + 移除 -->
@@ -904,22 +904,22 @@
     <Setter Property="Padding" Value="9,0" />
     <Setter Property="MaxWidth" Value="220" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
   </Style>
 
   <Style Selector="TextBlock.HttpFileChipName">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="FontFamily" Value="{StaticResource Font.Monospace}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
   <Style Selector="TextBlock.HttpFileChipSize">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
   </Style>
 
   <Style Selector="Button.HttpFileChipRemove">
@@ -927,13 +927,13 @@
     <Setter Property="MinWidth" Value="14" />
     <Setter Property="MinHeight" Value="14" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
   </Style>
 
   <Style Selector="Button.HttpFileChipRemove:pointerover /template/ ContentPresenter">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Danger}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Danger}" />
   </Style>
 
   <!-- 对齐原型 03 file-add：虚线描边添加文件按钮 -->
@@ -941,9 +941,9 @@
     <Setter Property="Height" Value="24" />
     <Setter Property="Padding" Value="10,0" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Strong}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Strong}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
   </Style>
@@ -961,7 +961,7 @@
   </Style>
 
   <Style Selector="Border.HttpRequestPlaceholderCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
     <Setter Property="Margin" Value="{StaticResource Pad.3}" />
   </Style>
@@ -969,13 +969,13 @@
   <Style Selector="Border.HttpResponseCard">
     <Setter Property="MinHeight" Value="260" />
     <Setter Property="ClipToBounds" Value="True" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
   </Style>
 
   <!-- 响应体对齐原型 resp-body：卡片内嵌一块应用底色的代码框 -->
   <Style Selector="Border.HttpResponseBodyCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="14,12" />
@@ -985,14 +985,14 @@
   <Style Selector="SelectableTextBlock.HttpResponseBodyViewer">
     <Setter Property="FontFamily" Value="{StaticResource Font.Monospace}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Code.Plain}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Code.Plain}" />
     <Setter Property="LineHeight" Value="21" />
     <Setter Property="TextWrapping" Value="NoWrap" />
   </Style>
 
   <Style Selector="Border.RequestResolvedPreviewCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="10,6" />
@@ -1002,24 +1002,24 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0,0,0,2" />
     <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
     <Setter Property="Padding" Value="8,8" />
     <Setter Property="CornerRadius" Value="0" />
   </Style>
 
   <Style Selector="Button.InterfaceRootTabButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
   <Style Selector="Button.InterfaceRootTabButton.InterfaceRootTabButtonSelected">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Selection.Primary}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Selection.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Primary}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
   </Style>
 
   <Style Selector="Border.InterfaceRootWorkbenchSurface">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="ClipToBounds" Value="True" />
@@ -1032,7 +1032,7 @@
   </Style>
 
   <Style Selector="Grid.InterfaceRootWorkbenchHeader">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
     <Setter Property="Margin" Value="0" />
     <Setter Property="MinHeight" Value="64" />
   </Style>
@@ -1057,8 +1057,8 @@
   </Style>
 
   <Style Selector="Border.InterfaceRootAuthModeNotice">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="10,8" />
@@ -1084,29 +1084,29 @@
   </Style>
 
   <Style Selector="Border.InterfaceRootAuthActionBar">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,1,0,0" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
   <Style Selector="Border.InterfaceRootFilterBar">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,1" />
     <Setter Property="Padding" Value="12,8" />
   </Style>
 
   <Style Selector="Border.InterfaceRootFilterChip">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="9,4" />
   </Style>
 
   <Style Selector="Border.InterfaceRootTableSurface">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="ClipToBounds" Value="True" />
@@ -1118,8 +1118,8 @@
 
   <Style Selector="Border.InterfaceRootEmptyState">
     <Setter Property="MinHeight" Value="180" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
@@ -1135,7 +1135,7 @@
   </Style>
   <Style Selector="TableView.InterfaceRootTableRows TableViewRow">
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="MinHeight" Value="0" />
@@ -1145,13 +1145,13 @@
     <Setter Property="Padding" Value="0" />
   </Style>
   <Style Selector="TableView.InterfaceRootTableRows TableViewRow:pointerover /template/ Border#BackgroundBorder">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
   </Style>
   <Style Selector="TableView.InterfaceRootTableRows TableViewRow:selected /template/ Border#BackgroundBorder">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
   </Style>
   <Style Selector="TableView.InterfaceRootTableRows TableViewRow:selected:pointerover /template/ Border#BackgroundBorder">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
   </Style>
 
   <Style Selector="Button.InterfaceRootTableRowButton">
@@ -1170,39 +1170,39 @@
 
   <Style Selector="TextBlock.InterfaceRootMethodText">
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="TextBlock.InterfaceRootMethodText.HttpMethodGet">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Get}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Get}" />
   </Style>
 
   <Style Selector="TextBlock.InterfaceRootMethodText.HttpMethodPost">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Post}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Post}" />
   </Style>
 
   <Style Selector="TextBlock.InterfaceRootMethodText.HttpMethodPut">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Put}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Put}" />
   </Style>
 
   <Style Selector="TextBlock.InterfaceRootMethodText.HttpMethodDelete">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Delete}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Delete}" />
   </Style>
 
   <Style Selector="TextBlock.InterfaceRootMethodText.HttpMethodPatch">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Patch}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Patch}" />
   </Style>
 
   <Style Selector="Border.InterfaceRootStatusDot">
     <Setter Property="Width" Value="6" />
     <Setter Property="Height" Value="6" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Status.Success.Text}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Success.Text}" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Border.InterfaceRootTag">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="Padding" Value="9,3" />
     <Setter Property="HorizontalAlignment" Value="Left" />
@@ -1210,18 +1210,18 @@
   </Style>
   <!-- 方法下拉的选中项沿用同一组方法色，不受主题默认文字颜色覆盖。 -->
   <Style Selector="ComboBox.HttpMethodGet /template/ ContentPresenter#ContentPresenter TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Get}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Get}" />
   </Style>
   <Style Selector="ComboBox.HttpMethodPost /template/ ContentPresenter#ContentPresenter TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Post}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Post}" />
   </Style>
   <Style Selector="ComboBox.HttpMethodPut /template/ ContentPresenter#ContentPresenter TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Put}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Put}" />
   </Style>
   <Style Selector="ComboBox.HttpMethodDelete /template/ ContentPresenter#ContentPresenter TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Delete}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Delete}" />
   </Style>
   <Style Selector="ComboBox.HttpMethodPatch /template/ ContentPresenter#ContentPresenter TextBlock">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Method.Patch}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Method.Patch}" />
   </Style>
 </Styles>

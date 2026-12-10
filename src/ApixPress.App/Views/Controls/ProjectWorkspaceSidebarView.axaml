@@ -33,7 +33,7 @@
               <TextBlock Margin="10,0,2,0"
                          VerticalAlignment="Center"
                          FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                         Foreground="{DynamicResource Brush.Text.Tertiary}"
+                         Foreground="{StaticResource Brush.Text.Tertiary}"
                          Text="&#xE721;" />
             </TextBox.InnerLeftContent>
           </TextBox>
@@ -354,7 +354,7 @@
             <TextBlock Margin="10,0,2,0"
                        VerticalAlignment="Center"
                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
-                       Foreground="{DynamicResource Brush.Text.Tertiary}"
+                       Foreground="{StaticResource Brush.Text.Tertiary}"
                        Text="&#xE721;" />
           </TextBox.InnerLeftContent>
         </TextBox>

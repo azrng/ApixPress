@@ -24,7 +24,7 @@ if not exist "%PROJECT%" (
 
 rem Background: an intermediate NativeAOT build output (an exe
 rem WITHOUT the native dlls beside it, e.g. the folder
-rem bin\Release\net10.0\win-x64\native) crashes on startup with
+rem bin\Release\net11.0\win-x64\native) crashes on startup with
 rem BadImageFormatException when Avalonia loads SkiaSharp.
 rem A valid AOT package MUST ship the native libraries below,
 rem so this script publishes to a clean folder and verifies them

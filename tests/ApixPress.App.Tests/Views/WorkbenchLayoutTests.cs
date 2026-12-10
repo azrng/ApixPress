@@ -159,7 +159,7 @@ public sealed class WorkbenchLayoutTests
                 && element.Attribute("Property")?.Value == "Foreground")
             .Attribute("Value")?.Value;
 
-        Assert.Equal("{DynamicResource Brush.Text.Primary}", foreground);
+        Assert.Equal("{StaticResource Brush.Text.Primary}", foreground);
     }
 
     [Fact]
