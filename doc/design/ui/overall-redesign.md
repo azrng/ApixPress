@@ -15,7 +15,7 @@ requirement_doc: ../../requirements/ui/overall-redesign.md
 
 ## 2. 现状审视
 
-本次检查了 `design-system.yaml`、主窗口、首页、项目工作区、请求工作台、导入弹窗截图和 `doc/design/prototype/` 中的既有原型。
+本次检查了 `design-system.yaml`、主窗口、首页、项目工作区、请求工作台、导入弹窗截图和 `doc/design/prototype/` 中的既有原型（该目录已于 2026-12-10 废弃，基线登记见 [design/index.md](../index.md)）。
 
 - 设计系统已经规定深色 Fluent、高信息密度和语义色；Avalonia、Semi.Avalonia、Ursa、AvaloniaEdit 也已具备，不缺 UI 框架或基础控件技能。
 - 首页当前把标题区、工具栏和项目区分别包成大卡片，项目项内部又有多个视觉分组；既有 `01-home.html` 原型的项目项直接放在页面画布上，当前实现额外增加了表面层级。

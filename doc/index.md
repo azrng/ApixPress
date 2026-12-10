@@ -19,6 +19,6 @@ last_updated: 2026-10-14
 - 请求用例交付需求：[`requirements/project-data/request-case-delivery.md`](requirements/project-data/request-case-delivery.md)
 - 请求用例交付设计：[`design/project-data/request-case-delivery.md`](design/project-data/request-case-delivery.md)
 - 请求用例交付契约：[`contracts/project-data/request-case-delivery.md`](contracts/project-data/request-case-delivery.md)
-- 高保真原型：[`design/prototype/09-import-export.html`](design/prototype/09-import-export.html)
+- 界面基线：沉淀型页面（正式工程内实现），HTML 原型已于 2026-12-10 废弃，见 [`design/index.md`](design/index.md) 登记
 - 请求用例交付优化评审：[`用例交付优化任务清单.md`](用例交付优化任务清单.md)
 - 兼容入口：需求侧 `doc/requirement.md` 已迁移删除（见 REQ-001）；设计侧兼容入口已归档至 [`design/archive/design-doc-v1.md`](design/archive/design-doc-v1.md)

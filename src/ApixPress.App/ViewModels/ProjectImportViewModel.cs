@@ -233,7 +233,7 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     [ObservableProperty]
     private bool exportIncludeEnvironments = true;
 
-    /// <summary>请求历史默认不导出，与原型 09 的默认勾选一致。</summary>
+    /// <summary>请求历史默认不导出，与 T063 既定默认勾选一致。</summary>
     [ObservableProperty]
     private bool exportIncludeRequestHistory;
 

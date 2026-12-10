@@ -21,3 +21,4 @@ last_updated: 2026-10-14
 | DES-T077 | 请求用例交付 | implemented | [project-data/request-case-delivery.md](project-data/request-case-delivery.md) | [REQ-T077](../requirements/project-data/request-case-delivery.md) | [CON-T077](../contracts/project-data/request-case-delivery.md) |
 
 > 历史单文件设计文档（622 行）于 2026-11-08 归档至 [archive/design-doc-v1.md](archive/design-doc-v1.md)，含勘误表。
+> `doc/design/prototype/` 下 HTML 原型（01–15 及 http-workbench 验证工程）于 2026-12-10 经用户确认废弃删除；全部页面基线转为正式工程内沉淀型页面（`src/ApixPress.App/Views/Controls/`，如工作台 `HttpInterfaceWorkbenchView.axaml`、`QuickRequestWorkbenchView.axaml`、起始页 `WorkspaceLandingView.axaml`、导入 `ProjectImportDialogView.axaml`、历史 `ProjectWorkspaceSidebarView.axaml` + `RequestHistoryDetailView.axaml`、环境 `EnvironmentDrawerView.axaml`、首页 `MainWindowHomeView.axaml`），后续界面变更按 ui-AGENTS.md「原型设计与确认」沉淀型口径走确认门控。
