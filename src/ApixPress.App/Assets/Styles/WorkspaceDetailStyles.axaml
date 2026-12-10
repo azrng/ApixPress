@@ -127,25 +127,6 @@
     <Setter Property="TextAlignment" Value="Left" />
   </Style>
 
-  <Style Selector="Border.HttpResponseLoadingOverlay">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Overlay}" />
-    <Setter Property="HorizontalAlignment" Value="Stretch" />
-    <Setter Property="VerticalAlignment" Value="Stretch" />
-  </Style>
-
-  <Style Selector="StackPanel.HttpResponseLoadingContent">
-    <Setter Property="Width" Value="280" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-
-  <Style Selector="TextBlock.HttpResponseLoadingText">
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-  </Style>
-
   <!-- 响应 Headers 只读键值表（对齐原型 kv-grid） -->
   <Style Selector="Border.HttpResponseKvGrid">
     <Setter Property="Background" Value="{DynamicResource Brush.Background.App}" />
@@ -201,10 +182,6 @@
   <Style Selector="TextBlock.HttpResponseKvHeaderText">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
-  </Style>
-
-  <Style Selector="Button.HttpResponseCancelButton">
-    <Setter Property="MinWidth" Value="92" />
   </Style>
 
   <Style Selector="Border.HttpResponseNoticeCard">
@@ -456,6 +433,25 @@
   <!-- 日期分组标题行（对齐原型 h-group-cap） -->
   <Style Selector="Grid.HistoryGroupHeaderRow">
     <Setter Property="Margin" Value="2,4,2,0" />
+  </Style>
+
+  <Style Selector="TextBlock.HistoryRequestPath">
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBlock.HistoryRowMetadata">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBlock.HistoryRowDuration">
+    <Setter Property="FontFamily" Value="{StaticResource Font.Monospace}" />
+    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBlock.HistorySentEnvironment">
+    <Setter Property="MaxWidth" Value="220" />
   </Style>
 
   <!-- 历史行悬停操作：默认隐藏，行 hover 显示（对齐原型 h-actions） -->

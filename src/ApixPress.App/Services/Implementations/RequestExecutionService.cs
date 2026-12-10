@@ -52,17 +52,25 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     public Task<IResultModel<ResponseSnapshotDto>> SendAsync(
         RequestSnapshotDto request,
         ProjectEnvironmentDto environment,
+        CancellationToken cancellationToken) => SendAsync(request, environment, null, cancellationToken);
+
+    public Task<IResultModel<ResponseSnapshotDto>> SendAsync(
+        RequestSnapshotDto request,
+        ProjectEnvironmentDto environment,
+        Func<ResponseSnapshotDto, Task>? onHeadersReceived,
         CancellationToken cancellationToken)
     {
-        return PerfLog.MeasureAsync("请求·发送总耗时", () => SendCoreAsync(request, environment, cancellationToken));
+        return PerfLog.MeasureAsync("请求·发送总耗时", () => SendCoreAsync(request, environment, onHeadersReceived, cancellationToken));
     }
 
     private async Task<IResultModel<ResponseSnapshotDto>> SendCoreAsync(
         RequestSnapshotDto request,
         ProjectEnvironmentDto environment,
+        Func<ResponseSnapshotDto, Task>? onHeadersReceived,
         CancellationToken cancellationToken)
     {
         ActualRequestSnapshotDto? actualRequest = null;
+        ResponseSnapshotDto? responseHead = null;
         try
         {
             var shellSettingsResult = await _appShellSettingsService.LoadAsync(cancellationToken);
@@ -133,7 +141,6 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
 
             var mediaType = response.Content.Headers.ContentType?.MediaType;
             var shouldCaptureBodyPreview = IsPreviewableTextContentType(mediaType);
-            var contentPreview = await ReadResponseContentPreviewAsync(response.Content, cancellationToken);
             var headers = response.Headers.Concat(response.Content.Headers)
                 .SelectMany(header => header.Value.Select(value => new ResponseHeaderDto
                 {
@@ -141,18 +148,35 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                     Value = value
                 }))
                 .ToList();
-
-            return ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
+            var requestSummary = $"{request.Method.ToUpperInvariant()} {finalUrl}";
+            responseHead = new ResponseSnapshotDto
             {
                 StatusCode = (int)response.StatusCode,
                 DurationMs = stopwatch.ElapsedMilliseconds,
+                Headers = headers,
+                RequestSummary = requestSummary,
+                ActualRequest = actualRequest
+            };
+
+            if (onHeadersReceived is not null)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await onHeadersReceived(responseHead);
+            }
+
+            var contentPreview = await ReadResponseContentPreviewAsync(response.Content, shouldCaptureBodyPreview, cancellationToken);
+
+            return ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
+            {
+                StatusCode = responseHead.StatusCode,
+                DurationMs = responseHead.DurationMs,
                 SizeBytes = contentPreview.SizeBytes,
                 CapturedSizeBytes = contentPreview.CapturedSizeBytes,
                 IsContentTruncated = contentPreview.IsTruncated,
                 IsBodyPreviewAvailable = shouldCaptureBodyPreview,
                 Content = contentPreview.Content,
                 Headers = headers,
-                RequestSummary = $"{request.Method.ToUpperInvariant()} {finalUrl}",
+                RequestSummary = requestSummary,
                 ActualRequest = actualRequest
             });
         }
@@ -162,22 +186,25 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         }
         catch (TaskCanceledException exception)
         {
-            return BuildFailureResult($"请求超时：{exception.Message}", "request_timeout", actualRequest);
+            return BuildFailureResult($"请求超时：{exception.Message}", "request_timeout", actualRequest, responseHead);
         }
         catch (HttpRequestException exception)
         {
-            return BuildFailureResult($"请求发送失败：{exception.Message}", "request_http_failed", actualRequest);
+            var operation = responseHead is null ? "请求发送失败" : "读取响应正文失败";
+            return BuildFailureResult($"{operation}：{exception.Message}", "request_http_failed", actualRequest, responseHead);
         }
         catch (Exception exception)
         {
-            return BuildFailureResult($"请求发送失败：{exception.Message}", "request_send_failed", actualRequest);
+            var operation = responseHead is null ? "请求发送失败" : "读取响应正文失败";
+            return BuildFailureResult($"{operation}：{exception.Message}", "request_send_failed", actualRequest, responseHead);
         }
     }
 
     private static IResultModel<ResponseSnapshotDto> BuildFailureResult(
         string message,
         string code,
-        ActualRequestSnapshotDto? actualRequest)
+        ActualRequestSnapshotDto? actualRequest,
+        ResponseSnapshotDto? responseHead = null)
     {
         if (actualRequest is null)
         {
@@ -190,7 +217,15 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             IsSuccess = false,
             Code = code,
             Message = message,
-            Data = new ResponseSnapshotDto { ActualRequest = actualRequest, ErrorMessage = message }
+            Data = new ResponseSnapshotDto
+            {
+                ActualRequest = actualRequest,
+                ErrorMessage = message,
+                StatusCode = responseHead?.StatusCode,
+                DurationMs = responseHead?.DurationMs ?? 0,
+                Headers = responseHead?.Headers ?? [],
+                RequestSummary = responseHead?.RequestSummary ?? string.Empty
+            }
         };
     }
 

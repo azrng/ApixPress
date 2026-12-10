@@ -468,7 +468,9 @@
                                   Text="{Binding Method}"
                                   iri:ClassHelper.Classes="{Binding MethodBadgeClass}" />
                       <TextBlock Grid.Column="1"
-                                 Text="{Binding Url}"
+                                 Classes="HistoryRequestPath"
+                                 Text="{Binding RequestPath}"
+                                 ToolTip.Tip="{Binding Url}"
                                  TextTrimming="CharacterEllipsis" />
                       <!-- 行悬停操作：重新发送 / 删除 -->
                       <Button Grid.Column="2"
@@ -489,17 +491,21 @@
                       </Button>
                     </Grid>
                     <Grid Grid.Row="1"
-                          ColumnDefinitions="Auto,*,Auto"
+                          ColumnDefinitions="*,40,64"
                           ColumnSpacing="{StaticResource Space.2}">
-                      <u:Badge Grid.Column="0"
+                      <TextBlock Classes="CaptionText HistoryRowMetadata"
+                                 Text="{Binding RowMetadataText}"
+                                 TextTrimming="CharacterEllipsis"
+                                 ToolTip.Tip="{Binding RowMetadataText}" />
+                      <u:Badge Grid.Column="1"
                                Header="{Binding StatusText}"
+                               HorizontalAlignment="Right"
                                iri:ClassHelper.Classes="{Binding StatusBadgeClass}" />
-                      <TextBlock Grid.Column="1"
-                                 Classes="CaptionText"
-                                 Text="{Binding TimestampText}" />
                       <TextBlock Grid.Column="2"
-                                 Classes="CaptionText"
-                                 Text="{Binding DurationText}" />
+                                 Classes="CaptionText HistoryRowDuration"
+                                 Text="{Binding DurationText}"
+                                 TextTrimming="CharacterEllipsis"
+                                 ToolTip.Tip="{Binding DurationText}" />
                     </Grid>
                   </Grid>
                 </Border>

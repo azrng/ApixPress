@@ -103,7 +103,7 @@ public sealed class WorkbenchLayoutTests
         var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", fileName));
         var bodyEditor = document.Descendants()
             .Single(element => element.Name.LocalName == "ResponseBodyEditor"
-                && (element.Attribute("Text")?.Value ?? string.Empty).Contains("{Binding ResponseSection.BodyText}"));
+                 && element.Attribute("BodyViewState")?.Value == "{Binding ResponseSection.BodyViewState}");
 
         var bodyCard = bodyEditor.Ancestors().First(element => HasClass(element, "HttpResponseBodyCard"));
         Assert.NotNull(bodyCard);
@@ -294,14 +294,19 @@ public sealed class WorkbenchLayoutTests
     }
 
     [Fact]
-    public void QuickRequestWorkbench_ShouldReuseSharedRequestConfigurationTabs()
+    public void QuickRequestWorkbench_ShouldCreateSharedConfigurationViewsOnSelection()
     {
         var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "QuickRequestWorkbenchView.axaml"));
+        var source = File.ReadAllText(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "QuickRequestWorkbenchView.axaml.cs"));
+        var requestTabs = document.Descendants().Single(element => element.Name.LocalName == "TabControl" && HasClass(element, "HttpRequestTabs"));
 
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "HttpInterfaceParamsTabView");
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "HttpInterfaceQueryTabView");
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "HttpInterfaceBodyTabView");
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "HttpInterfaceHeadersTabView");
+        Assert.Contains("RequestTabs.SelectionChanged += OnRequestTabSelectionChanged", source);
+        Assert.Contains("RequestTabs.SelectedItem is not TabItem { Content: null }", source);
+        Assert.Contains("new HttpInterfaceParamsTabView()", source);
+        Assert.Contains("new HttpInterfaceQueryTabView()", source);
+        Assert.Contains("new HttpInterfaceBodyTabView()", source);
+        Assert.Contains("new HttpInterfaceHeadersTabView()", source);
+        Assert.All(requestTabs.Elements(), tab => Assert.All(tab.Elements(), child => Assert.Equal("TabItem.Header", child.Name.LocalName)));
         Assert.DoesNotContain(document.Descendants(), element => element.Name.LocalName == "Border" && HasClass(element, "HttpRequestTableHeader"));
     }
 
@@ -634,7 +639,7 @@ public sealed class WorkbenchLayoutTests
         var menuItems = copyButton.Descendants()
             .Where(element => element.Name.LocalName == "MenuItem")
             .ToArray();
-        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制响应 Body"
+        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "{Binding ResponseSection.CopyBodyLabel}"
             && item.Attribute("Command")?.Value == "{Binding Editor.CopyResponseBodyCommand}"
             && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
         Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制 Headers"
@@ -841,7 +846,7 @@ public sealed class WorkbenchLayoutTests
             .ToArray();
         Assert.Equal(3, menuItems.Length);
         Assert.All(menuItems, item => Assert.StartsWith("{Binding Editor.", item.Attribute("Command")?.Value ?? string.Empty));
-        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制响应 Body"
+        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "{Binding ResponseSection.CopyBodyLabel}"
             && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
         Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制 cURL");
     }

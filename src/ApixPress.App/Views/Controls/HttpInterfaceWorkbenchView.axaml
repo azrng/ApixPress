@@ -84,8 +84,9 @@
         <Border.ContextMenu>
           <ContextMenu Classes="WorkspaceTabContextMenu">
             <MenuItem Classes="WorkspaceTabContextMenuItem"
-                      Header="复制响应 Body"
+                      Header="{Binding ResponseSection.CopyBodyLabel}"
                       Command="{Binding Editor.CopyResponseBodyCommand}"
+                      IsEnabled="{Binding !ResponseSection.IsReadingBody}"
                       CommandParameter="{Binding ResponseSection}">
               <MenuItem.Icon>
                 <TextBlock Classes="WorkspaceTabContextMenuIcon"
@@ -118,19 +119,22 @@
                 ColumnSpacing="{StaticResource Space.3}">
             <TextBlock Grid.Column="0"
                        Classes="SectionTitle"
-                       Text="返回响应" />
+                       Text="{Binding ResponseSection.ResponseTitle}" />
             <Grid Grid.Column="2"
                   ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                   ColumnSpacing="{StaticResource Space.2}"
                   HorizontalAlignment="Right"
                   IsVisible="{Binding ResponseSection.HasResponse}">
               <TextBox Grid.Column="0"
+                       x:Name="ResponseSearchInput"
                        Classes="SectionInput HttpResponseSearchInput"
+                       IsVisible="{Binding !ResponseSection.IsReadingBody}"
                        PlaceholderText="搜索当前展示正文"
-                        KeyDown="OnResponseSearchKeyDown"
+                        ToolTip.Tip="查找当前显示的正文（Ctrl+F）"
                         AutomationProperties.Name="搜索当前展示正文"
                        Text="{Binding ResponseSection.BodySearchText, UpdateSourceTrigger=PropertyChanged}" />
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.1}">
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.1}"
+                          IsVisible="{Binding !ResponseSection.IsReadingBody}">
                   <TextBlock
                          Classes="CaptionText"
                          VerticalAlignment="Center"
@@ -144,6 +148,7 @@
               <!-- T123 徽标组：耗时/大小/内容类型从纯文本升级为中性徽标（Light Tertiary 灰系，等宽字体） -->
               <u:Badge Grid.Column="3"
                        Header="{Binding ResponseSection.DurationText}"
+                       ToolTip.Tip="从发送到收到响应头"
                        FontFamily="{StaticResource Font.Monospace}"
                        BadgeFontSize="12"
                        iri:ClassHelper.Classes="Light Tertiary"
@@ -168,8 +173,9 @@
                            Text="&#xE8C8;" />
                 <Button.Flyout>
                   <MenuFlyout Placement="BottomEdgeAlignedRight">
-                    <MenuItem Header="复制响应 Body"
+                    <MenuItem Header="{Binding ResponseSection.CopyBodyLabel}"
                               Command="{Binding Editor.CopyResponseBodyCommand}"
+                              IsEnabled="{Binding !ResponseSection.IsReadingBody}"
                               CommandParameter="{Binding ResponseSection}">
                       <MenuItem.Icon>
                         <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
@@ -197,26 +203,31 @@
             </Grid>
           </Grid>
 
-          <!-- 响应状态提示横幅：独占一行，按严重度着色左侧色条；失败/5xx 提供一键重试，错误文本可选中复制 -->
-          <Border Grid.Row="1"
-                  Classes="HttpResponseNoticeCard HttpResponseNoticeBanner"
-                  Classes.HttpResponseNoticeDanger="{Binding ResponseSection.IsNoticeDanger}"
-                  Classes.HttpResponseNoticeWarning="{Binding ResponseSection.IsNoticeWarning}"
-                  IsVisible="{Binding ResponseSection.ShowResponseNotice}">
-            <StackPanel Orientation="Horizontal"
-                        Spacing="{StaticResource Space.2}">
-              <TextBlock Classes="HttpResponseNoticeTitle"
-                         Text="{Binding ResponseSection.ResponseNoticeTitle}" />
-              <SelectableTextBlock Classes="CaptionText HttpResponseNoticeText"
-                                   VerticalAlignment="Center"
-                                   Text="{Binding ResponseSection.ResponseNoticeText}"
-                                   TextTrimming="CharacterEllipsis" />
-              <Button Classes="HttpResponseNoticeRetryButton"
-                      Content="重试"
-                      IsVisible="{Binding ResponseSection.CanRetryRequest}"
-                      Command="{Binding SendRequestCommand}" />
-            </StackPanel>
-          </Border>
+          <StackPanel Grid.Row="1" Spacing="{StaticResource Space.2}">
+            <TextBlock Classes="CaptionText"
+                       IsVisible="{Binding ResponseSection.IsLoading}"
+                       Text="{Binding ResponseSection.ResponseProgressText}" />
+
+            <!-- 响应状态提示横幅：独占一行，按严重度着色左侧色条；失败/5xx 提供一键重试，错误文本可选中复制 -->
+            <Border Classes="HttpResponseNoticeCard HttpResponseNoticeBanner"
+                    Classes.HttpResponseNoticeDanger="{Binding ResponseSection.IsNoticeDanger}"
+                    Classes.HttpResponseNoticeWarning="{Binding ResponseSection.IsNoticeWarning}"
+                    IsVisible="{Binding ResponseSection.ShowCompletedResponseNotice}">
+              <StackPanel Orientation="Horizontal"
+                          Spacing="{StaticResource Space.2}">
+                <TextBlock Classes="HttpResponseNoticeTitle"
+                           Text="{Binding ResponseSection.ResponseNoticeTitle}" />
+                <SelectableTextBlock Classes="CaptionText HttpResponseNoticeText"
+                                     VerticalAlignment="Center"
+                                     Text="{Binding ResponseSection.ResponseNoticeText}"
+                                     TextTrimming="CharacterEllipsis" />
+                <Button Classes="HttpResponseNoticeRetryButton"
+                        Content="重试"
+                        IsVisible="{Binding ResponseSection.CanRetryRequest}"
+                        Command="{Binding SendRequestCommand}" />
+              </StackPanel>
+            </Border>
+          </StackPanel>
 
           <Border Grid.Row="2"
                   Classes="HttpResponsePlaceholderHost HttpResponsePlaceholderCard"
@@ -260,10 +271,12 @@
                 <Border Classes="HttpResponseBodyCard"
                         Margin="{StaticResource Pad.Top2}">
                   <!-- AvaloniaEdit 只读查看器：大响应仅排版可视区，替代整页 Run 构建的 SelectableTextBlock -->
-                  <ContentControl x:Name="ResponseBodyHost">
+                  <ContentControl x:Name="ResponseBodyHost"
+                                  IsVisible="{Binding !ResponseSection.IsReadingBody}">
                     <ContentControl.ContentTemplate>
                       <DataTemplate x:DataType="vm:ProjectTabViewModel">
-                        <views:ResponseBodyEditor Text="{Binding ResponseSection.BodyText}"
+                        <views:ResponseBodyEditor BodyViewState="{Binding ResponseSection.BodyViewState}"
+                                                  IsVisible="{Binding !ResponseSection.IsReadingBody}"
                                                   SearchMatchOffsets="{Binding ResponseSection.BodySearchMatchOffsets}"
                                                   SearchMatchLength="{Binding ResponseSection.BodySearchText.Length}"
                                                   CurrentSearchMatchOffset="{Binding ResponseSection.CurrentBodySearchMatchOffset}" />
@@ -303,7 +316,8 @@
                 </Border>
               </TabItem>
               <TabItem Header="实际请求">
-                <ContentControl x:Name="ActualRequestHost">
+                <ContentControl x:Name="ActualRequestHost"
+                                IsVisible="{Binding !ResponseSection.IsReadingBody}">
                   <ContentControl.ContentTemplate>
                     <DataTemplate x:DataType="vm:ProjectTabViewModel">
                       <views:ActualRequestPanelView DataContext="{Binding ResponseSection}" />
@@ -313,25 +327,6 @@
               </TabItem>
             </TabControl>
           </Grid>
-
-          <Border Grid.Row="2"
-                  Classes="HttpResponseLoadingOverlay"
-                  IsVisible="{Binding ResponseSection.IsLoading}">
-            <StackPanel Classes="HttpResponseLoadingContent"
-                        Spacing="{StaticResource Space.4}">
-              <Path Classes="HttpSpinner HttpSpinnerViolet HttpSpinnerLarge"
-                    Width="28"
-                    Height="28"
-                    HorizontalAlignment="Center" />
-              <TextBlock Classes="HttpResponseLoadingText"
-                         HorizontalAlignment="Center"
-                         Text="{Binding ResponseSection.LoadingText}" />
-              <Button Classes="DialogSecondaryButton HttpResponseCancelButton"
-                      HorizontalAlignment="Center"
-                      Content="取消请求"
-                      Command="{Binding CancelRequestCommand}" />
-            </StackPanel>
-          </Border>
         </Grid>
       </Border>
     </Grid>

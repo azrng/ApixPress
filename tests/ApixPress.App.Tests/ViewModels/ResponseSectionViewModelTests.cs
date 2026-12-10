@@ -48,6 +48,95 @@ public sealed class ResponseSectionViewModelTests
     }
 
     [Fact]
+    public void CancelBodyRead_ShouldRestorePreviousResponseAndKeepItsActions()
+    {
+        using var viewModel = new ResponseSectionViewModel();
+        viewModel.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
+        {
+            StatusCode = 503,
+            Content = "上一轮正文",
+            Headers = [new ResponseHeaderDto { Name = "X-Response", Value = "old" }]
+        }), new RequestSnapshotDto());
+
+        viewModel.BeginLoading();
+        Assert.Contains("上一次响应", viewModel.ResponseProgressText);
+        Assert.Equal("上一轮正文", viewModel.CopyableBodyText);
+
+        viewModel.BeginReadingBody(new ResponseSnapshotDto
+        {
+            StatusCode = 200,
+            Headers = [new ResponseHeaderDto { Name = "X-Response", Value = "new" }]
+        });
+
+        Assert.True(viewModel.IsLoading);
+        Assert.True(viewModel.IsReadingBody);
+        Assert.Equal("HTTP 200", viewModel.StatusText);
+        Assert.Equal("X-Response: new", viewModel.HeadersText);
+        Assert.Empty(viewModel.CopyableBodyText);
+        Assert.False(viewModel.ShowCompletedResponseNotice);
+
+        viewModel.EndLoading(wasCancelled: true);
+
+        Assert.False(viewModel.IsReadingBody);
+        Assert.Equal("HTTP 503", viewModel.StatusText);
+        Assert.Equal("X-Response: old", viewModel.HeadersText);
+        Assert.Equal("上一轮正文", viewModel.CopyableBodyText);
+        Assert.True(viewModel.CanRetryRequest);
+    }
+
+    [Fact]
+    public void ApplyResult_ShouldKeepHeadersTabWhenNewBodyMatchesExistingSearch()
+    {
+        using var viewModel = new ResponseSectionViewModel();
+        viewModel.BodySearchText = "匹配词";
+        viewModel.SelectedResponseTab = 1;
+        viewModel.BeginLoading();
+        viewModel.BeginReadingBody(new ResponseSnapshotDto { StatusCode = 200 });
+        viewModel.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
+        {
+            StatusCode = 200,
+            Content = "正文含有匹配词"
+        }), new RequestSnapshotDto());
+
+        Assert.Equal(1, viewModel.SelectedResponseTab);
+        Assert.Equal("1 / 1", viewModel.BodySearchResultText);
+        Assert.False(viewModel.IsReadingBody);
+        Assert.Equal("正文含有匹配词", viewModel.CopyableBodyText);
+    }
+
+    [Fact]
+    public void ResponseViewport_ShouldSurviveCancellationAndResetForIdenticalNewBody()
+    {
+        using var viewModel = new ResponseSectionViewModel();
+        var result = ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
+        {
+            StatusCode = 200,
+            Content = "needle first\nneedle second"
+        });
+        var request = new RequestSnapshotDto();
+        viewModel.ApplyResult(result, request);
+        var first = viewModel.BodyViewState;
+        first.Viewport = (2, 3, 80);
+        viewModel.BodySearchText = "needle";
+        viewModel.NextBodySearchMatchCommand.Execute(null);
+
+        viewModel.BeginLoading();
+        viewModel.BeginReadingBody(new ResponseSnapshotDto { StatusCode = 202 });
+        viewModel.EndLoading(wasCancelled: true);
+
+        Assert.Same(first, viewModel.BodyViewState);
+        Assert.Equal((2, 3d, 80d), viewModel.BodyViewState.Viewport);
+        Assert.Equal("2 / 2", viewModel.BodySearchResultText);
+
+        viewModel.ApplyResult(result, request);
+
+        Assert.NotSame(first, viewModel.BodyViewState);
+        Assert.Equal((1, 0d, 0d), viewModel.BodyViewState.Viewport);
+        Assert.Equal("needle", viewModel.BodySearchText);
+        Assert.Equal("1 / 2", viewModel.BodySearchResultText);
+    }
+
+    [Fact]
     public void ApplyResult_ShouldExposeContentTypeWithoutParameters_WhenPresent()
     {
         var viewModel = new ResponseSectionViewModel();
@@ -323,6 +412,55 @@ public sealed class ResponseSectionViewModelTests
 
         Assert.Equal("1 / 2", viewModel.BodySearchResultText);
         Assert.True(viewModel.HasBodySearchMatches);
+    }
+
+    [Fact]
+    public async Task BackgroundSearch_ShouldUseLatestBodyAndQuery()
+    {
+        using var viewModel = new ResponseSectionViewModel { BodyText = new string('a', 20_000) + "old" };
+        var latest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        viewModel.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(viewModel.BodySearchResultText) && viewModel.BodySearchResultText == "1 / 2")
+            {
+                latest.TrySetResult();
+            }
+        };
+
+        viewModel.BodySearchText = "old";
+        Assert.Equal("正在查找…", viewModel.BodySearchResultText);
+        viewModel.BodyText = new string('b', 24_000) + "one ONE";
+        viewModel.BodySearchText = "one";
+
+        await latest.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal([24_000, 24_004], viewModel.BodySearchMatchOffsets);
+        viewModel.NextBodySearchMatchCommand.Execute(null);
+        Assert.Equal(24_004, viewModel.CurrentBodySearchMatchOffset);
+        viewModel.BodySearchText = string.Empty;
+        Assert.Empty(viewModel.BodySearchMatchOffsets);
+        Assert.Empty(viewModel.BodySearchResultText);
+    }
+
+    [Theory]
+    [InlineData(true, 32)]
+    [InlineData(false, 270_000)]
+    public async Task ApplyResult_ShouldLabelTruncatedBodyAsPreview(bool captureTruncated, int contentLength)
+    {
+        using var viewModel = new ResponseSectionViewModel();
+        viewModel.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
+        {
+            StatusCode = 200,
+            IsContentTruncated = captureTruncated,
+            Content = new string('x', contentLength)
+        }), new RequestSnapshotDto());
+
+        await viewModel.WaitForPendingBodyFormatAsync();
+
+        Assert.True(viewModel.IsBodyPreviewTruncated);
+        Assert.Equal("响应预览", viewModel.ResponseTitle);
+        Assert.Equal("复制当前预览", viewModel.CopyBodyLabel);
+        viewModel.Reset();
+        Assert.Equal("返回响应", viewModel.ResponseTitle);
     }
 
     [Fact]

@@ -137,8 +137,31 @@ public sealed class RequestHistoryPanelViewModelTests
         Assert.DoesNotContain(target, viewModel.HistoryDisplayItems.OfType<RequestHistoryItemViewModel>());
     }
 
-    [Fact]
-    public void HistoryItem_ApplyDetail_ShouldReplaceSummaryRequestSnapshot()
+    [Theory]
+    [InlineData("https://api.example.test:8443/v1/books?tag=a%20b", "/v1/books?tag=a%20b", "api.example.test:8443")]
+    [InlineData("/v1/books/{id}", "/v1/books/{id}", "")]
+    [InlineData("{{baseUrl}}/v1/books", "{{baseUrl}}/v1/books", "")]
+    public void HistoryItem_ShouldShowPathAndKeepOriginalUrl(string url, string expectedPath, string expectedHost)
+    {
+        var item = new RequestHistoryItemViewModel
+        {
+            Id = "history-1",
+            Method = "GET",
+            Url = url,
+            Timestamp = new DateTime(2026, 12, 10, 14, 30, 0, DateTimeKind.Local)
+        };
+
+        Assert.Equal(url, item.Url);
+        Assert.Equal(expectedPath, item.RequestPath);
+        Assert.Equal(expectedHost, item.RequestHost);
+        Assert.Equal(expectedHost.Length == 0 ? "14:30" : $"14:30 · {expectedHost}", item.RowMetadataText);
+    }
+
+    [Theory]
+    [InlineData("生产", "发送时环境：生产")]
+    [InlineData("", "发送时环境：未记录")]
+    [InlineData("   ", "发送时环境：未记录")]
+    public void HistoryItem_ApplyDetail_ShouldUpdateRequestSnapshotAndSentEnvironment(string environment, string expectedEnvironmentText)
     {
         var item = new RequestHistoryItemViewModel
         {
@@ -149,6 +172,16 @@ public sealed class RequestHistoryPanelViewModelTests
             RequestSnapshot = new RequestSnapshotDto { Method = "POST", Url = "/orders" }
         };
 
+        Assert.Empty(item.SentEnvironmentText);
+        var environmentChanges = new List<string>();
+        item.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(RequestHistoryItemViewModel.SentEnvironmentText))
+            {
+                environmentChanges.Add(item.SentEnvironmentText);
+            }
+        };
+
         item.ApplyDetail(new RequestHistoryItemDto
         {
             Id = item.Id,
@@ -157,6 +190,7 @@ public sealed class RequestHistoryPanelViewModelTests
             {
                 Method = "POST",
                 Url = "/orders",
+                EnvironmentName = environment,
                 BodyMode = BodyModes.RawJson,
                 BodyContent = "{\"amount\":1}",
                 Headers = [new RequestKeyValueDto { Name = "Content-Type", Value = "application/json" }]
@@ -166,6 +200,8 @@ public sealed class RequestHistoryPanelViewModelTests
         Assert.True(item.HasRequestBody);
         Assert.True(item.HasRequestHeaders);
         Assert.Equal("{\"amount\":1}", item.RequestSnapshot.BodyContent);
+        Assert.Equal(expectedEnvironmentText, item.SentEnvironmentText);
+        Assert.Equal(expectedEnvironmentText, Assert.Single(environmentChanges));
     }
 
     private static (RequestHistoryPanelViewModel Panel, ViewModelSharedTestDoubles.FakeRequestHistoryService Service) CreatePanel(bool yesterdayOnly = false)

@@ -1,7 +1,9 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:u="https://irihi.tech/ursa"
-        xmlns:iri="https://irihi.tech/shared">
+        xmlns:iri="https://irihi.tech/shared"
+        xmlns:vm="using:ApixPress.App.ViewModels"
+        xmlns:views="using:ApixPress.App.Views.Controls">
   <Style Selector="Button.ProjectWorkspaceToolbarButton">
     <Setter Property="Padding" Value="10,8" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
@@ -221,21 +223,18 @@
     <Setter Property="Padding" Value="14,10" />
   </Style>
 
-  <Style Selector="Border.WorkspaceLandingAsideCard">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
-    <Setter Property="Padding" Value="{StaticResource Pad.4}" />
+  <Style Selector="Grid.WorkspaceLandingLayout">
+    <Setter Property="MaxWidth" Value="480" />
+    <Setter Property="Margin" Value="{StaticResource Pad.5}" />
   </Style>
 
-  <Style Selector="StackPanel.WorkspaceLandingCenterStage">
+  <Style Selector="views|WorkspaceLandingView.WorkspaceLandingWide Grid.WorkspaceLandingLayout.WorkspaceLandingEmpty.WorkspaceLandingReady">
+    <Setter Property="MaxWidth" Value="688" />
+    <Setter Property="ColumnSpacing" Value="{StaticResource Space.7}" />
+  </Style>
+
+  <Style Selector="StackPanel.WorkspaceLandingActions">
     <Setter Property="Spacing" Value="{StaticResource Space.5}" />
-    <Setter Property="MaxWidth" Value="640" />
-  </Style>
-
-  <Style Selector="Grid.WorkspaceLandingChoicePanel">
-    <Setter Property="ColumnSpacing" Value="{StaticResource Space.4}" />
   </Style>
 
   <Style Selector="StackPanel.WorkspaceLandingHeader">
@@ -243,71 +242,45 @@
   </Style>
 
   <Style Selector="TextBlock.WorkspaceLandingTitle">
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Title}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Hero}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="TextAlignment" Value="Center" />
-  </Style>
-
-  <Style Selector="TextBlock.WorkspaceLandingChoiceDescription">
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Tertiary}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="TextAlignment" Value="Center" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <Style Selector="TextBlock.WorkspaceLandingHintTitle">
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-  </Style>
-
-  <Style Selector="TextBlock.WorkspaceLandingHintText">
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
+  <Style Selector="TextBlock.WorkspaceLandingDescription">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Secondary}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
-  <Style Selector="Button.WorkspaceLandingChoiceButton">
-    <Setter Property="Width" Value="188" />
-    <Setter Property="Height" Value="196" />
-    <Setter Property="Padding" Value="{StaticResource Pad.5}" />
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Surface}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Default}" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
+  <Style Selector="Button.WorkspaceLandingPrimaryAction">
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="MinWidth" Value="128" />
   </Style>
 
-  <Style Selector="Button.WorkspaceLandingChoiceButton:pointerover">
-    <Setter Property="Background" Value="{DynamicResource Brush.Background.Subtle}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource Brush.Border.Focus}" />
+  <Style Selector="WrapPanel.WorkspaceLandingSecondaryActions">
+    <Setter Property="ItemSpacing" Value="{StaticResource Space.2}" />
+    <Setter Property="LineSpacing" Value="{StaticResource Space.2}" />
   </Style>
 
-  <Style Selector="TextBlock.WorkspaceLandingChoiceIcon">
-    <Setter Property="FontSize" Value="40" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Brand.Primary}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
+  <Style Selector="Button.WorkspaceLandingSecondaryAction">
+    <Setter Property="Padding" Value="{StaticResource Pad.2}" />
+  </Style>
+
+  <Style Selector="ContentControl.WorkspaceLandingIllustration">
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="Width" Value="280" />
+    <Setter Property="Height" Value="160" />
     <Setter Property="VerticalAlignment" Value="Center" />
-    <Setter Property="Margin" Value="0,6,0,0" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
   </Style>
 
-  <Style Selector="TextBlock.WorkspaceLandingChoiceQuickIcon">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Status.Success.Text}" />
-  </Style>
-
-  <Style Selector="TextBlock.WorkspaceLandingChoiceImportIcon">
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Brand.Primary}" />
-  </Style>
-
-  <Style Selector="TextBlock.WorkspaceLandingChoiceTitle">
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
-    <Setter Property="FontWeight" Value="Medium" />
-    <Setter Property="Foreground" Value="{DynamicResource Brush.Text.Primary}" />
-    <Setter Property="HorizontalAlignment" Value="Center" />
-    <Setter Property="TextAlignment" Value="Center" />
-    <Setter Property="Margin" Value="0,0,0,4" />
+  <Style Selector="views|WorkspaceLandingView.WorkspaceLandingWide Grid.WorkspaceLandingLayout.WorkspaceLandingEmpty.WorkspaceLandingReady ContentControl.WorkspaceLandingIllustration" x:DataType="vm:ProjectTabViewModel">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="Content" Value="{Binding}" />
   </Style>
 
   <Style Selector="Border.BaseUrlPrefixCard">
@@ -685,16 +658,6 @@
         </KeyFrame>
       </Animation>
     </Style.Animations>
-  </Style>
-
-  <Style Selector="Path.HttpSpinnerViolet">
-    <Setter Property="Stroke" Value="{DynamicResource Brush.Brand.Primary}" />
-    <Setter Property="StrokeThickness" Value="3" />
-  </Style>
-
-  <Style Selector="Path.HttpSpinnerLarge">
-    <Setter Property="Stretch" Value="Uniform" />
-    <Setter Property="StrokeThickness" Value="2.6" />
   </Style>
 
   <Style Selector="Button.HttpSaveButton">

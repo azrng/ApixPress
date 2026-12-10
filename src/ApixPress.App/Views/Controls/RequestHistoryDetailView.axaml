@@ -222,8 +222,11 @@
             <TextBlock Classes="SectionTitle"
                        Text="所选请求的响应" />
             <TextBlock Grid.Column="1"
-                       Classes="CaptionText"
-                       Text="{Binding Summary.CurrentEnvironmentLabel}"
+                       Classes="CaptionText HistorySentEnvironment"
+                       IsVisible="{Binding HistoryPanel.SelectedHistoryItem.SentEnvironmentText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                       Text="{Binding HistoryPanel.SelectedHistoryItem.SentEnvironmentText}"
+                       TextTrimming="CharacterEllipsis"
+                       ToolTip.Tip="{Binding HistoryPanel.SelectedHistoryItem.SentEnvironmentText}"
                        VerticalAlignment="Center" />
             <!-- 历史详情响应复制：CommandParameter 指向所选记录的响应区；历史记录无编辑器状态，不提供 cURL 项 -->
             <Button Grid.Column="2"

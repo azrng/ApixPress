@@ -9,4 +9,11 @@ public interface IRequestExecutionService
         RequestSnapshotDto request,
         ProjectEnvironmentDto environment,
         CancellationToken cancellationToken);
+
+    /// <summary>收到响应头后先等待回调完成，再读取正文预览。</summary>
+    Task<IResultModel<ResponseSnapshotDto>> SendAsync(
+        RequestSnapshotDto request,
+        ProjectEnvironmentDto environment,
+        Func<ResponseSnapshotDto, Task>? onHeadersReceived,
+        CancellationToken cancellationToken) => SendAsync(request, environment, cancellationToken);
 }

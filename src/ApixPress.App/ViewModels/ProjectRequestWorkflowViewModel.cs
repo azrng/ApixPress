@@ -6,6 +6,8 @@ using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Interfaces;
 using ApixPress.App.ViewModels.Base;
 using System.Collections.Concurrent;
+using System.Collections.Specialized;
+using Avalonia.Threading;
 
 namespace ApixPress.App.ViewModels;
 
@@ -52,11 +54,21 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         _workspaceContext = workspaceContext;
         _openQuickRequestSaveDialog = openQuickRequestSaveDialog;
         _hostContext = hostContext;
+        _workspace.WorkspaceTabs.CollectionChanged += OnWorkspaceTabsChanged;
     }
 
     protected override void DisposeManaged()
     {
+        _workspace.WorkspaceTabs.CollectionChanged -= OnWorkspaceTabsChanged;
         CancellationTokenSourceHelper.CancelAndDispose(ref _lifetimeCancellationTokenSource);
+    }
+
+    private void OnWorkspaceTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        foreach (var (tab, cancellation) in _requestCancellationByTab)
+        {
+            if (!_workspace.WorkspaceTabs.Contains(tab)) cancellation.Cancel();
+        }
     }
 
     public async Task SendRequestAsync()
@@ -122,7 +134,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             // 历史快照补记发送时环境上下文，供"继续请求/重发"回切环境；不影响发送语义
             snapshot.EnvironmentId = environment.Id;
             snapshot.EnvironmentName = environment.Name;
-            var result = await _requestExecutionService.SendAsync(snapshot, environment, cancellationToken);
+            var result = await _requestExecutionService.SendAsync(snapshot, environment, ReportHeadersAsync, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             workspaceTab.ResponseSection.ApplyResult(result, snapshot);
 
@@ -156,6 +168,26 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             }
 
             _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
+        }
+
+        async Task ReportHeadersAsync(ResponseSnapshotDto response)
+        {
+            void ApplyHeaders()
+            {
+                if (!cancellationToken.IsCancellationRequested && _workspace.WorkspaceTabs.Contains(workspaceTab))
+                {
+                    workspaceTab.ResponseSection.BeginReadingBody(response);
+                }
+            }
+
+            if (Avalonia.Application.Current is not null && !Dispatcher.UIThread.CheckAccess())
+            {
+                await Dispatcher.UIThread.InvokeAsync(ApplyHeaders);
+            }
+            else
+            {
+                ApplyHeaders();
+            }
         }
     }
 

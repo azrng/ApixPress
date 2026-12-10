@@ -587,6 +587,59 @@ public sealed class RequestExecutionServiceTests
         Assert.Contains("网络不可达", result.Data.ErrorMessage);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SendAsync_ShouldReportHeadersBeforeBodyAndKeepThemWhenReadingFails(bool failBodyRead)
+    {
+        var headersReceived = new TaskCompletionSource<ResponseSnapshotDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseBody = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var client = new HttpClient(new CapturingHttpMessageHandler
+        {
+            CreateResponse = () => new HttpResponseMessage(System.Net.HttpStatusCode.Accepted)
+            {
+                Content = new StreamContent(new DelayedResponseStream(releaseBody.Task, failBodyRead))
+            }
+        });
+        var service = new RequestExecutionService(
+            new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(), new FakeAppShellSettingsService(),
+            serializer: null!, (_, _, _) => client);
+
+        var pending = service.SendAsync(
+            new RequestSnapshotDto { Method = "GET", Url = "https://api.example.com/slow" },
+            new ProjectEnvironmentDto { Id = "env-1" },
+            response =>
+            {
+                headersReceived.SetResult(response);
+                return Task.CompletedTask;
+            },
+            CancellationToken.None);
+
+        try
+        {
+            var head = await headersReceived.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(pending.IsCompleted);
+            Assert.Equal(202, head.StatusCode);
+            Assert.Empty(head.Content);
+        }
+        finally
+        {
+            releaseBody.TrySetResult();
+        }
+
+        var result = await pending.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(!failBodyRead, result.IsSuccess);
+        Assert.Equal(202, result.Data!.StatusCode);
+        if (failBodyRead)
+        {
+            Assert.Contains("读取响应正文失败", result.Data.ErrorMessage);
+        }
+        else
+        {
+            Assert.Equal("payload", result.Data.Content);
+        }
+    }
+
     [Fact]
     public async Task ReadResponseContentPreviewAsync_ShouldCapLargeResponseBody()
     {
@@ -823,6 +876,11 @@ public sealed class RequestExecutionServiceTests
 
     private sealed class CapturingHttpMessageHandler : HttpMessageHandler
     {
+        public Func<HttpResponseMessage> CreateResponse { get; init; } = () => new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("{}")
+        };
+
         public IReadOnlyList<string> HeaderNames { get; private set; } = [];
 
         public HttpRequestMessage? LastRequest { get; private set; }
@@ -847,10 +905,26 @@ public sealed class RequestExecutionServiceTests
                 LastBodyContentType = request.Content.Headers.ContentType?.MediaType;
             }
 
-            return await Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
-            {
-                Content = new StringContent("{}")
-            });
+            return CreateResponse();
+        }
+    }
+
+    private sealed class DelayedResponseStream : MemoryStream
+    {
+        private readonly Task _releaseBody;
+        private readonly bool _failBodyRead;
+
+        public DelayedResponseStream(Task releaseBody, bool failBodyRead) : base("payload"u8.ToArray())
+        {
+            _releaseBody = releaseBody;
+            _failBodyRead = failBodyRead;
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await _releaseBody.WaitAsync(cancellationToken);
+            if (_failBodyRead) throw new IOException("连接在正文结束前中断");
+            return await base.ReadAsync(buffer, cancellationToken);
         }
     }
 

@@ -1,12 +1,9 @@
 using ApixPress.App.Views.Controls;
-using AvaloniaEdit.Document;
 
 namespace ApixPress.App.Tests.Views;
 
 public sealed class JsonFoldingStrategyTests
 {
-    private readonly JsonFoldingStrategy _strategy = new();
-
     [Theory]
     [InlineData("{\"a\":1}", true)]
     [InlineData("[1,2,3]", true)]
@@ -19,26 +16,27 @@ public sealed class JsonFoldingStrategyTests
         Assert.Equal(expected, JsonFoldingStrategy.LooksLikeJson(text));
     }
 
-    [Fact]
-    public void CreateFoldings_ShouldFoldMultiLineObjectsAndArrays()
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("\r")]
+    public void CreateFoldings_ShouldFoldMultiLineObjectsAndArrays(string lineBreak)
     {
-        var document = new TextDocument("{\n  \"list\": [\n    1,\n    2\n  ],\n  \"ok\": true\n}");
+        var text = "{\n  \"list\": [\n    1,\n    2\n  ],\n  \"ok\": true\n}".Replace("\n", lineBreak);
 
-        var foldings = _strategy.CreateFoldings(document).ToArray();
+        var foldings = JsonFoldingStrategy.CreateFoldings(text);
 
         // 根对象 + list 数组各一个折叠（跨行才折叠）
-        Assert.Equal(2, foldings.Length);
+        Assert.Equal(2, foldings.Count);
         Assert.Equal(0, foldings[0].StartOffset);
         Assert.False(foldings[0].DefaultClosed);
-        Assert.Equal(document.Text.IndexOf('['), foldings[1].StartOffset);
+        Assert.Equal(text.IndexOf('['), foldings[1].StartOffset);
     }
 
     [Fact]
     public void CreateFoldings_ShouldSkipSingleLineBraces()
     {
-        var document = new TextDocument("{\n  \"a\": { \"b\": 1 },\n  \"c\": 2\n}");
-
-        var foldings = _strategy.CreateFoldings(document).ToArray();
+        var foldings = JsonFoldingStrategy.CreateFoldings("{\n  \"a\": { \"b\": 1 },\n  \"c\": 2\n}");
 
         // 内层单行对象不生成折叠，仅根对象跨行
         Assert.Single(foldings);
@@ -48,9 +46,7 @@ public sealed class JsonFoldingStrategyTests
     [Fact]
     public void CreateFoldings_ShouldIgnoreBracesInsideStrings()
     {
-        var document = new TextDocument("{\n  \"tpl\": \"a{b[1]}c\",\n  \"esc\": \"x\\\"y\",\n  \"n\": 1\n}");
-
-        var foldings = _strategy.CreateFoldings(document).ToArray();
+        var foldings = JsonFoldingStrategy.CreateFoldings("{\n  \"tpl\": \"a{b[1]}c\",\n  \"esc\": \"x\\\"y\",\n  \"n\": 1\n}");
 
         // 字符串内的 { [ } ] 与转义引号不参与配对，仅根对象折叠
         Assert.Single(foldings);
@@ -59,16 +55,14 @@ public sealed class JsonFoldingStrategyTests
     [Fact]
     public void CreateFoldings_ShouldReturnEmpty_ForXmlOrPlainText()
     {
-        Assert.Empty(_strategy.CreateFoldings(new TextDocument("<root>\n  <a>1</a>\n</root>")));
-        Assert.Empty(_strategy.CreateFoldings(new TextDocument("hello\nworld")));
+        Assert.Empty(JsonFoldingStrategy.CreateFoldings("<root>\n  <a>1</a>\n</root>"));
+        Assert.Empty(JsonFoldingStrategy.CreateFoldings("hello\nworld"));
     }
 
     [Fact]
     public void CreateFoldings_ShouldSortByStartOffset_ForNestedStructures()
     {
-        var document = new TextDocument("[\n  {\"a\": 1},\n  {\"b\": {\"c\": 2}}\n]");
-
-        var offsets = _strategy.CreateFoldings(document)
+        var offsets = JsonFoldingStrategy.CreateFoldings("[\n  {\"a\": 1},\n  {\"b\": {\"c\": 2}}\n]")
             .Select(folding => folding.StartOffset)
             .ToArray();
 

@@ -1,8 +1,12 @@
 using System.Xml;
+using ApixPress.App.Helpers;
+using ApixPress.App.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.Threading;
 using AvaloniaEdit;
 using AvaloniaEdit.Folding;
 using AvaloniaEdit.Highlighting;
@@ -68,13 +72,32 @@ public class ResponseBodyEditor : TextEditor
         BorderThickness = new Thickness(0);
         SyntaxHighlighting = LoadJsonHighlighting();
         TextArea.TextView.LineTransformers.Add(new ResponseSearchHighlighter(this));
+        AttachedToVisualTree += (_, _) => QueueViewportRestore();
     }
 
-    private readonly JsonFoldingStrategy _foldingStrategy = new();
+    private const int InlineFoldingLimit = 16 * 1024;
+
     private FoldingManager? _foldingManager;
+    private CancellationTokenSource? _foldingCancellation;
+    private string? _cachedFoldingText;
+    private IReadOnlyList<NewFolding>? _cachedFoldings;
+    private bool _searchHighlightQueued;
+    private bool _navigateOnSearchHighlight;
+    private ScrollViewer? _bodyScrollViewer;
+    private bool _viewportRestorePending;
+    private bool _restoredTopLine;
 
     /// <summary>是否启用 JSON 折叠边栏；可编辑子类（请求 Body 编辑器）关闭，避免折叠与输入互相干扰。</summary>
     protected virtual bool EnableFolding => true;
+
+    public static readonly StyledProperty<ResponseBodyViewState?> BodyViewStateProperty =
+        AvaloniaProperty.Register<ResponseBodyEditor, ResponseBodyViewState?>(nameof(BodyViewState));
+
+    public ResponseBodyViewState? BodyViewState
+    {
+        get => GetValue(BodyViewStateProperty);
+        set => SetValue(BodyViewStateProperty, value);
+    }
 
     public static readonly StyledProperty<IReadOnlyList<int>> SearchMatchOffsetsProperty =
         AvaloniaProperty.Register<ResponseBodyEditor, IReadOnlyList<int>>(nameof(SearchMatchOffsets), Array.Empty<int>());
@@ -106,26 +129,144 @@ public class ResponseBodyEditor : TextEditor
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
+        if (change.Property == BodyViewStateProperty)
+        {
+            QueueViewportRestore();
+            SetCurrentValue(TextProperty, BodyViewState?.Text);
+            Select(0, 0);
+            QueueSearchHighlight();
+            return;
+        }
+
+        if (change.Property == IsVisibleProperty && IsVisible)
+        {
+            QueueViewportRestore();
+        }
+
         if (change.Property == TextProperty)
         {
             var text = change.NewValue as string ?? string.Empty;
             if (!string.Equals(Document.Text, text, StringComparison.Ordinal))
             {
+                CancellationTokenSourceHelper.CancelAndDispose(ref _foldingCancellation);
+                UninstallFolding();
                 Document.Text = text;
+                UpdateFolding(text);
             }
-
-            UpdateFolding();
         }
-        if (change.Property == TextProperty || change.Property == SearchMatchOffsetsProperty
+
+        if ((change.Property == TextProperty && CurrentSearchMatchOffset >= 0) || change.Property == SearchMatchOffsetsProperty
             || change.Property == SearchMatchLengthProperty || change.Property == CurrentSearchMatchOffsetProperty)
         {
-            TextArea.TextView.Redraw();
-            if (CurrentSearchMatchOffset >= 0 && SearchMatchLength > 0 && CurrentSearchMatchOffset + SearchMatchLength <= Document.TextLength)
+            QueueSearchHighlight();
+        }
+    }
+
+    private void QueueSearchHighlight()
+    {
+        if (!((ILogical)this).IsAttachedToLogicalTree)
+        {
+            RefreshSearchHighlight(navigate: !_viewportRestorePending);
+            return;
+        }
+
+        if (_searchHighlightQueued) return;
+
+        // 同一次查找会更新偏移、长度和当前结果，合并为一次重绘和定位。
+        _searchHighlightQueued = true;
+        _navigateOnSearchHighlight = !_viewportRestorePending;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _searchHighlightQueued = false;
+            if (((ILogical)this).IsAttachedToLogicalTree)
             {
-                Select(CurrentSearchMatchOffset, SearchMatchLength);
-                ScrollToLine(Document.GetLineByOffset(CurrentSearchMatchOffset).LineNumber);
+                RefreshSearchHighlight(_navigateOnSearchHighlight);
+            }
+        }, DispatcherPriority.Background);
+    }
+
+    private void RefreshSearchHighlight(bool navigate)
+    {
+        TextArea.TextView.Redraw();
+        var offset = CurrentSearchMatchOffset;
+        var length = SearchMatchLength;
+        if (offset < 0 || length <= 0 || offset > Document.TextLength - length) return;
+
+        if (navigate && _foldingManager is { } manager)
+        {
+            foreach (var folding in manager.GetFoldingsContaining(offset))
+            {
+                if (offset < folding.EndOffset) folding.IsFolded = false;
             }
         }
+
+        Select(offset, length);
+        if (navigate) ScrollToLine(Document.GetLineByOffset(offset).LineNumber);
+    }
+
+    protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
+    {
+        if (_bodyScrollViewer is not null) _bodyScrollViewer.ScrollChanged -= OnBodyScrollChanged;
+
+        base.OnApplyTemplate(e);
+        _bodyScrollViewer = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
+        if (_bodyScrollViewer is not null) _bodyScrollViewer.ScrollChanged += OnBodyScrollChanged;
+        QueueViewportRestore();
+    }
+
+    private void QueueViewportRestore()
+    {
+        if (BodyViewState is null) return;
+
+        _navigateOnSearchHighlight = false;
+        _restoredTopLine = false;
+        if (!_viewportRestorePending)
+        {
+            _viewportRestorePending = true;
+            LayoutUpdated += RestoreBodyViewport;
+        }
+
+        InvalidateMeasure();
+    }
+
+    private void RestoreBodyViewport(object? sender, EventArgs e)
+    {
+        if (BodyViewState is not { } state)
+        {
+            _viewportRestorePending = false;
+            LayoutUpdated -= RestoreBodyViewport;
+            return;
+        }
+
+        if (!IsEffectivelyVisible || _bodyScrollViewer is not { Viewport.Height: > 0 } scrollViewer) return;
+
+        var (topLine, offsetInLine, horizontalOffset) = state.Viewport;
+        if (!_restoredTopLine)
+        {
+            _restoredTopLine = true;
+            var top = TextArea.TextView.GetVisualTopByDocumentLine(topLine) + offsetInLine;
+            var y = Math.Min(top, Math.Max(0, scrollViewer.Extent.Height - scrollViewer.Viewport.Height));
+            if (Math.Abs(scrollViewer.Offset.Y - y) > 0.25)
+            {
+                // 水平范围由可见行决定，先定位目标行，待该行完成布局后再还原横向位置。
+                scrollViewer.Offset = new Vector(0, y);
+                return;
+            }
+        }
+
+        _viewportRestorePending = false;
+        LayoutUpdated -= RestoreBodyViewport;
+        scrollViewer.Offset = new Vector(horizontalOffset, scrollViewer.Offset.Y);
+    }
+
+    private void OnBodyScrollChanged(object? sender, ScrollChangedEventArgs e)
+    {
+        if (_viewportRestorePending || !IsEffectivelyVisible || e.OffsetDelta == default
+            || BodyViewState is not { } state || _bodyScrollViewer is not { Viewport.Height: > 0 }) return;
+
+        var textView = TextArea.TextView;
+        var topLine = textView.GetDocumentLineByVisualTop(textView.VerticalOffset).LineNumber;
+        state.Viewport = (topLine, textView.VerticalOffset - textView.GetVisualTopByDocumentLine(topLine), textView.HorizontalOffset);
     }
 
     /// <summary>解析内嵌 xshd；颜色不带值，统一在挂入逻辑树后从 token 映射。</summary>
@@ -146,34 +287,70 @@ public class ResponseBodyEditor : TextEditor
     {
         base.OnAttachedToLogicalTree(e);
         MapTokenBindings();
-        UpdateFolding();
+        UpdateFolding(Document.Text);
+        if (CurrentSearchMatchOffset >= 0) QueueSearchHighlight();
     }
 
     protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
         // FoldingManager 与当前 TextArea/Document 绑定，卸树即拆（换文档前必须卸载的契约）
+        CancellationTokenSourceHelper.CancelAndDispose(ref _foldingCancellation);
         UninstallFolding();
         base.OnDetachedFromLogicalTree(e);
     }
 
-    /// <summary>
-    /// JSON 折叠维护：正文为 JSON 时安装折叠管理器并刷新折叠区间，非 JSON 或禁用时卸载，
-    /// 避免 XML/纯文本响应多出一条空白折叠边栏（FoldingMargin 空态仍占字号宽度）。
-    /// </summary>
-    private void UpdateFolding()
+    private void UpdateFolding(string text)
     {
-        if (!EnableFolding || !JsonFoldingStrategy.LooksLikeJson(Document.Text))
+        if (!EnableFolding || !((ILogical)this).IsAttachedToLogicalTree) return;
+
+        if (_cachedFoldings is { } cached && string.Equals(text, _cachedFoldingText, StringComparison.Ordinal))
         {
-            UninstallFolding();
+            ApplyFoldings(cached);
             return;
         }
 
-        if (_foldingManager is null)
+        _cachedFoldingText = null;
+        _cachedFoldings = null;
+        if (text.Length <= InlineFoldingLimit)
         {
-            _foldingManager = FoldingManager.Install(TextArea);
+            CacheAndApplyFoldings(text, JsonFoldingStrategy.CreateFoldings(text));
+            return;
         }
 
-        var foldings = _foldingStrategy.CreateFoldings(Document);
+        var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _foldingCancellation).Token;
+        _ = PrepareFoldingsAsync(text, cancellationToken);
+    }
+
+    private async Task PrepareFoldingsAsync(string text, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var foldings = await Task.Run(() => JsonFoldingStrategy.CreateFoldings(text, cancellationToken), cancellationToken).ConfigureAwait(false);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!cancellationToken.IsCancellationRequested && ((ILogical)this).IsAttachedToLogicalTree)
+                {
+                    CacheAndApplyFoldings(text, foldings);
+                }
+            }, DispatcherPriority.Background, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+    }
+
+    private void CacheAndApplyFoldings(string text, IReadOnlyList<NewFolding> foldings)
+    {
+        _cachedFoldingText = text;
+        _cachedFoldings = foldings;
+        ApplyFoldings(foldings);
+    }
+
+    private void ApplyFoldings(IReadOnlyList<NewFolding> foldings)
+    {
+        if (foldings.Count == 0) return;
+
+        _foldingManager ??= FoldingManager.Install(TextArea);
         _foldingManager.UpdateFoldings(foldings, -1);
     }
 

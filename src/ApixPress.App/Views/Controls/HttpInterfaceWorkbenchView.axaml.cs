@@ -21,6 +21,7 @@ public partial class HttpInterfaceWorkbenchView : UserControl
     {
         InitializeComponent();
         Helpers.WorkbenchSplitterReset.Attach(WorkbenchSplitter, 0);
+        ResponseSearchInteraction.Attach(this, ResponseSearchInput);
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += (_, _) =>
         {
@@ -113,7 +114,7 @@ public partial class HttpInterfaceWorkbenchView : UserControl
 
     private void OnResponsePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ResponseSectionViewModel.HasResponse)
+        if (e.PropertyName is nameof(ResponseSectionViewModel.HasResponse) or nameof(ResponseSectionViewModel.IsReadingBody)
             or nameof(ResponseSectionViewModel.SelectedResponseTab) or null or "")
         {
             UpdateResponseContent();
@@ -122,7 +123,7 @@ public partial class HttpInterfaceWorkbenchView : UserControl
 
     private void UpdateResponseContent()
     {
-        if (_responseSection?.HasResponse != true || _viewModel is null)
+        if (_responseSection is not { HasResponse: true, IsReadingBody: false } || _viewModel is null)
         {
             return;
         }
@@ -262,16 +263,6 @@ public partial class HttpInterfaceWorkbenchView : UserControl
         };
         return _headersTabView;
     }
-    private void OnResponseSearchKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter || DataContext is not ProjectTabViewModel viewModel) return;
-        var command = e.KeyModifiers.HasFlag(KeyModifiers.Shift)
-            ? viewModel.ResponseSection.PreviousBodySearchMatchCommand
-            : viewModel.ResponseSection.NextBodySearchMatchCommand;
-        if (command.CanExecute(null)) command.Execute(null);
-        e.Handled = true;
-    }
-
     private void OnWorkbenchKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter

@@ -18,7 +18,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private const int MaxBackgroundFormattedBodyLength = 4 * 1024 * 1024;
     private const int MaxSynchronousFormatThreshold = 64 * 1024;
     private const int MaxSearchableBodyLength = 1024 * 1024;
-    // 小正文即时搜索保持零感知延迟；超过该长度（最长 1MB）的循环扫描合并进 250ms 防抖
+    // 小正文即时搜索；大正文防抖后在后台扫描。
     private const int InstantSearchMaxBodyLength = 16 * 1024;
     private const int MaxDisplayBodyCharacters = 256 * 1024;
     private const int MaxActualRequestBodyCharacters = 256 * 1024;
@@ -36,6 +36,8 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private CancellationTokenSource? _formatBodyCancellationTokenSource;
     private CancellationTokenSource? _bodySearchDebounceCancellationTokenSource;
     private int _formatBodyGeneration;
+    private PreviousResponseHeaders? _headersBeforeReading;
+    private bool _canRetryBeforeLoading;
     // 当前提示的严重度：info / warning / danger，用于横幅左侧色条与标题着色
     private string _noticeSeverity = "info";
 
@@ -44,6 +46,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     public bool IsNoticeWarning => ShowResponseNotice && _noticeSeverity == "warning";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResponseProgressText))]
     private bool hasResponse;
 
     [ObservableProperty]
@@ -53,10 +56,19 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private bool isLoading;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResponseProgressText), nameof(ShowCompletedResponseNotice), nameof(ResponseTitle))]
+    private bool isReadingBody;
+
+    [ObservableProperty]
     private string placeholderTitle = "尚未发送请求";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResponseProgressText))]
     private string loadingText = "等待服务器响应";
+
+    public string ResponseProgressText => HasResponse && !IsReadingBody
+        ? $"{LoadingText} · 正在查看上一次响应"
+        : LoadingText;
 
     [ObservableProperty]
     private string statusText = string.Empty;
@@ -77,6 +89,16 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     [ObservableProperty]
     private string bodyText = string.Empty;
+
+    public ResponseBodyViewState BodyViewState { get; private set; } = new(string.Empty);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResponseTitle), nameof(CopyBodyLabel))]
+    private bool isBodyPreviewTruncated;
+
+    public string ResponseTitle => IsBodyPreviewTruncated && !IsReadingBody ? "响应预览" : "返回响应";
+
+    public string CopyBodyLabel => IsBodyPreviewTruncated ? "复制当前预览" : "复制响应 Body";
 
     [ObservableProperty]
     private string headersText = string.Empty;
@@ -122,7 +144,10 @@ public partial class ResponseSectionViewModel : ViewModelBase
     };
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowCompletedResponseNotice))]
     private bool showResponseNotice;
+
+    public bool ShowCompletedResponseNotice => ShowResponseNotice && !IsReadingBody;
 
     /// <summary>失败结果（网络/超时/取消）或 5xx 服务端错误时为 true：横幅显示「重试」按钮一键重发。</summary>
     [ObservableProperty]
@@ -170,9 +195,9 @@ public partial class ResponseSectionViewModel : ViewModelBase
         OnPropertyChanged(nameof(CurrentBodySearchMatchOffset));
     }
 
-    /// <summary>复制命令的正文来源：格式化占位符期间没有可复制内容，其余（含失败时的错误正文）直接复制界面文本。</summary>
+    /// <summary>读取或格式化本次响应期间，暂停复制正文。</summary>
     public string CopyableBodyText =>
-        string.Equals(BodyText, FormattingBodyPlaceholder, StringComparison.Ordinal) ? string.Empty : BodyText;
+        IsReadingBody || string.Equals(BodyText, FormattingBodyPlaceholder, StringComparison.Ordinal) ? string.Empty : BodyText;
 
     public bool HasCopyableHeaders => !string.IsNullOrWhiteSpace(HeadersText);
 
@@ -215,6 +240,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private void ApplyResultCore(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request)
     {
         CancelPendingBodyFormat();
+        _headersBeforeReading = null;
         IsLoading = false;
         HasResponse = true;
         ShowPlaceholder = false;
@@ -223,38 +249,53 @@ public partial class ResponseSectionViewModel : ViewModelBase
         {
             var error = !string.IsNullOrWhiteSpace(result.Data?.ErrorMessage) ? result.Data.ErrorMessage : result.Message;
             ApplyFailureNotice(result.Code, error);
-            StatusText = ResponseNoticeTitle;
-            DurationText = string.Empty;
+            if (result.Data is { StatusCode: not null } responseHead)
+            {
+                ApplyResponseHeaders(responseHead);
+            }
+            else
+            {
+                StatusText = ResponseNoticeTitle;
+                DurationText = string.Empty;
+                ContentTypeText = string.Empty;
+                HeadersText = string.Empty;
+                SetHeaderRows([]);
+            }
             SizeText = string.Empty;
-            ContentTypeText = string.Empty;
-            BodyText = error;
-            HeadersText = string.Empty;
-            SetHeaderRows([]);
+            IsBodyPreviewTruncated = false;
+            SetResponseBodyText(error);
             ApplyActualRequest(result.Data?.ActualRequest ?? BuildFallbackActualRequest(request));
+            IsReadingBody = false;
             return;
         }
 
         var r = result.Data;
-        StatusText = r.StatusCode is { } code ? $"HTTP {code}" : "请求完成";
-        DurationText = $"{r.DurationMs} ms";
+        ApplyResponseHeaders(r);
         SizeText = FormatResponseSizeText(r);
-        ContentTypeText = FormatContentTypeText(r.Headers);
-        HeadersText = string.Join(Environment.NewLine, r.Headers.Select(h => $"{h.Name}: {h.Value}"));
-        SetHeaderRows(r.Headers
-            .Select(h => new ResponseHeaderRowViewModel(h.Name, h.Value))
-            .ToArray());
         ApplyActualRequest(r.ActualRequest);
         ApplyStatusNotice(r.StatusCode);
+        IsBodyPreviewTruncated = r.IsContentTruncated;
 
         if (r.Content is { Length: > MaxSynchronousFormatThreshold })
         {
-            BodyText = FormattingBodyPlaceholder;
+            SetResponseBodyText(FormattingBodyPlaceholder);
             _ = FormatBodyInBackgroundAsync(r, ++_formatBodyGeneration);
         }
         else
         {
-            BodyText = BuildDisplayBody(r);
+            ApplyDisplayBody(BuildDisplayBody(r));
         }
+
+        IsReadingBody = false;
+    }
+
+    private void ApplyResponseHeaders(ResponseSnapshotDto response)
+    {
+        StatusText = response.StatusCode is { } code ? $"HTTP {code}" : "请求完成";
+        DurationText = $"{response.DurationMs} ms";
+        ContentTypeText = FormatContentTypeText(response.Headers);
+        HeadersText = string.Join(Environment.NewLine, response.Headers.Select(header => $"{header.Name}: {header.Value}"));
+        SetHeaderRows(response.Headers.Select(header => new ResponseHeaderRowViewModel(header.Name, header.Value)).ToArray());
     }
 
     public async Task WaitForPendingBodyFormatAsync(TimeSpan? timeout = null)
@@ -274,11 +315,12 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     private async Task FormatBodyInBackgroundAsync(ResponseSnapshotDto response, int generation)
     {
+        var updateOnUiThread = Avalonia.Application.Current is not null && Dispatcher.UIThread.CheckAccess();
         var cancellationToken = CancellationTokenSourceHelper
             .Refresh(ref _formatBodyCancellationTokenSource)
             .Token;
 
-        string body;
+        (string Text, bool IsTruncated) body;
         try
         {
             body = await Task.Run(() => BuildDisplayBody(response), cancellationToken);
@@ -295,7 +337,8 @@ public partial class ResponseSectionViewModel : ViewModelBase
                 return;
             }
 
-            body = response.Content;
+            body = (WrapOverlongLines(LimitDisplayBody(response.Content)),
+                response.IsContentTruncated || response.Content.Length > MaxDisplayBodyCharacters);
         }
 
         try
@@ -312,10 +355,10 @@ public partial class ResponseSectionViewModel : ViewModelBase
                     return;
                 }
 
-                BodyText = body;
+                ApplyDisplayBody(body);
             }
 
-            if (Avalonia.Application.Current is null)
+            if (!updateOnUiThread)
             {
                 ApplyBody();
                 return;
@@ -328,9 +371,17 @@ public partial class ResponseSectionViewModel : ViewModelBase
         }
     }
 
+    private void ApplyDisplayBody((string Text, bool IsTruncated) body)
+    {
+        IsBodyPreviewTruncated = body.IsTruncated;
+        SetResponseBodyText(body.Text);
+    }
+
     public void Reset()
     {
         CancelPendingBodyFormat();
+        _headersBeforeReading = null;
+        IsReadingBody = false;
         IsLoading = false;
         HasResponse = false;
         ShowPlaceholder = true;
@@ -339,7 +390,8 @@ public partial class ResponseSectionViewModel : ViewModelBase
         DurationText = string.Empty;
         SizeText = string.Empty;
         ContentTypeText = string.Empty;
-        BodyText = string.Empty;
+        IsBodyPreviewTruncated = false;
+        SetResponseBodyText(string.Empty);
         HeadersText = string.Empty;
         SetHeaderRows([]);
         ClearActualRequest();
@@ -350,7 +402,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     public void BeginLoading(string? loadingText = null)
     {
-        CancelPendingBodyFormat();
+        _canRetryBeforeLoading = CanRetryRequest;
         LoadingText = string.IsNullOrWhiteSpace(loadingText) ? "等待服务器响应" : loadingText.Trim();
         IsLoading = true;
         // 正在发送时收起重试入口，避免叠加重复请求；结果到达后由 ApplyResult 重新定状态
@@ -362,9 +414,38 @@ public partial class ResponseSectionViewModel : ViewModelBase
         }
     }
 
+    public void BeginReadingBody(ResponseSnapshotDto response)
+    {
+        if (!IsLoading || IsReadingBody) return;
+
+        // 暂存上一轮的可见元信息；正文和实际请求等到本次完成才替换。
+        _headersBeforeReading = new PreviousResponseHeaders(
+            HasResponse, StatusText, DurationText, SizeText, ContentTypeText, HeadersText, HeaderRows);
+        IsReadingBody = true;
+        LoadingText = "正在读取正文预览…";
+        ApplyResponseHeaders(response);
+        SizeText = string.Empty;
+        HasResponse = true;
+    }
+
     public void EndLoading(bool wasCancelled = false)
     {
+        var wasLoading = IsLoading;
         IsLoading = false;
+        if (_headersBeforeReading is { } previous)
+        {
+            _headersBeforeReading = null;
+            HasResponse = previous.HasResponse;
+            StatusText = previous.StatusText;
+            DurationText = previous.DurationText;
+            SizeText = previous.SizeText;
+            ContentTypeText = previous.ContentTypeText;
+            HeadersText = previous.HeadersText;
+            SetHeaderRows(previous.HeaderRows);
+            IsReadingBody = false;
+        }
+
+        if (wasLoading) CanRetryRequest = _canRetryBeforeLoading;
 
         if (!HasResponse)
         {
@@ -372,6 +453,15 @@ public partial class ResponseSectionViewModel : ViewModelBase
             ShowPlaceholder = true;
         }
     }
+
+    private sealed record PreviousResponseHeaders(
+        bool HasResponse,
+        string StatusText,
+        string DurationText,
+        string SizeText,
+        string ContentTypeText,
+        string HeadersText,
+        IReadOnlyList<ResponseHeaderRowViewModel> HeaderRows);
 
     protected override void DisposeManaged()
     {
@@ -392,37 +482,32 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     partial void OnBodyTextChanged(string value)
     {
+        ReplaceBodyViewState(value);
+    }
+
+    private void SetResponseBodyText(string text)
+    {
+        if (string.Equals(BodyText, text, StringComparison.Ordinal))
+        {
+            // 两次请求可能返回相同文本，每次响应仍有独立的初始阅读位置。
+            ReplaceBodyViewState(text);
+        }
+        else
+        {
+            BodyText = text;
+        }
+    }
+
+    private void ReplaceBodyViewState(string text)
+    {
+        BodyViewState = new ResponseBodyViewState(text);
+        OnPropertyChanged(nameof(BodyViewState));
         UpdateBodySearchResult();
     }
 
     partial void OnBodySearchTextChanged(string value)
     {
-        UpdateBodySearchResult();
-    }
-
-    private async Task DebounceBodySearchAsync()
-    {
-        var cts = CancellationTokenSourceHelper.Refresh(ref _bodySearchDebounceCancellationTokenSource);
-        try
-        {
-            await Task.Delay(250, cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        if (IsDisposed)
-        {
-            return;
-        }
-
-        UpdateBodySearchResult();
-    }
-
-    partial void OnBodySearchResultTextChanged(string value)
-    {
-        OnPropertyChanged(nameof(HasBodySearchMatches));
+        UpdateBodySearchResult(selectBodyTab: true);
     }
 
     private void ApplyFailureNotice(string? code, string message)
@@ -613,81 +698,100 @@ public partial class ResponseSectionViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasActualRequestBodyContentType));
     }
 
-    private void UpdateBodySearchResult()
+    private void UpdateBodySearchResult(bool selectBodyTab = false)
     {
         CancellationTokenSourceHelper.CancelAndDispose(ref _bodySearchDebounceCancellationTokenSource);
         SetBodySearchMatches([]);
-        if (string.IsNullOrWhiteSpace(BodySearchText) || string.IsNullOrEmpty(BodyText)
-            || string.Equals(BodyText, FormattingBodyPlaceholder, StringComparison.Ordinal))
+        var body = BodyText;
+        var query = BodySearchText;
+        if (string.IsNullOrWhiteSpace(query) || string.IsNullOrEmpty(body)
+            || string.Equals(body, FormattingBodyPlaceholder, StringComparison.Ordinal))
         {
             BodySearchResultText = string.Empty;
             return;
         }
 
-        if (BodyText.Length > MaxSearchableBodyLength)
+        if (body.Length > MaxSearchableBodyLength)
         {
             BodySearchResultText = "正文较大，已跳过全文搜索";
             return;
         }
 
-        // 大正文（>16KB）的全文字符合并进 250ms 防抖，避免每键在 UI 线程循环扫描；
-        // 小正文即时搜索保持零感知延迟
-        if (BodyText.Length > InstantSearchMaxBodyLength)
+        if (body.Length > InstantSearchMaxBodyLength)
         {
-            _ = DebounceCountBodySearchMatchesAsync();
+            BodySearchResultText = "正在查找…";
+            var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _bodySearchDebounceCancellationTokenSource).Token;
+            _ = SearchBodyInBackgroundAsync(body, query, selectBodyTab, cancellationToken);
             return;
         }
 
-        CountBodySearchMatches();
+        ApplyBodySearchMatches(FindBodySearchMatches(body, query, CancellationToken.None), selectBodyTab);
     }
 
-    private async Task DebounceCountBodySearchMatchesAsync()
+    private async Task SearchBodyInBackgroundAsync(string body, string query, bool selectBodyTab, CancellationToken cancellationToken)
     {
-        var cts = CancellationTokenSourceHelper.Refresh(ref _bodySearchDebounceCancellationTokenSource);
+        var originalTab = SelectedResponseTab;
+        var updateOnUiThread = Avalonia.Application.Current is not null && Dispatcher.UIThread.CheckAccess();
         try
         {
-            await Task.Delay(250, cts.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
+            await Task.Delay(250, cancellationToken).ConfigureAwait(false);
+            var matches = await Task.Run(() => FindBodySearchMatches(body, query, cancellationToken), cancellationToken).ConfigureAwait(false);
 
-        if (IsDisposed)
-        {
-            return;
-        }
+            void ApplyCurrentMatches()
+            {
+                if (!cancellationToken.IsCancellationRequested && !IsDisposed)
+                {
+                    ApplyBodySearchMatches(matches, selectBodyTab && SelectedResponseTab == originalTab);
+                }
+            }
 
-        CountBodySearchMatches();
+            if (!updateOnUiThread)
+            {
+                ApplyCurrentMatches();
+            }
+            else
+            {
+                await Dispatcher.UIThread.InvokeAsync(ApplyCurrentMatches, DispatcherPriority.Background, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
     }
 
-    private void CountBodySearchMatches()
+    private static IReadOnlyList<int> FindBodySearchMatches(string body, string query, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(BodySearchText)) return;
         var matches = new List<int>();
         var startIndex = 0;
-        while (startIndex < BodyText.Length)
+        while (startIndex < body.Length)
         {
-            var index = BodyText.IndexOf(BodySearchText, startIndex, StringComparison.OrdinalIgnoreCase);
+            cancellationToken.ThrowIfCancellationRequested();
+            var index = body.IndexOf(query, startIndex, StringComparison.OrdinalIgnoreCase);
             if (index < 0)
             {
                 break;
             }
 
             matches.Add(index);
-            startIndex = index + Math.Max(BodySearchText.Length, 1);
+            startIndex = index + query.Length;
         }
 
+        return matches;
+    }
+
+    private void ApplyBodySearchMatches(IReadOnlyList<int> matches, bool selectBodyTab)
+    {
         SetBodySearchMatches(matches);
         BodySearchResultText = matches.Count == 0 ? "未找到匹配" : $"1 / {matches.Count}";
-        if (matches.Count > 0) SelectedResponseTab = 0;
+        if (selectBodyTab && !IsReadingBody && matches.Count > 0) SelectedResponseTab = 0;
     }
 
     private void SetBodySearchMatches(IReadOnlyList<int> matches)
     {
+        if (BodySearchMatchOffsets.Count == 0 && matches.Count == 0) return;
+
         BodySearchMatchOffsets = matches;
         _bodySearchMatchIndex = matches.Count > 0 ? 0 : -1;
-        BodySearchResultText = string.Empty;
         OnPropertyChanged(nameof(BodySearchMatchOffsets));
         OnPropertyChanged(nameof(CurrentBodySearchMatchOffset));
         OnPropertyChanged(nameof(HasBodySearchMatches));
@@ -695,17 +799,17 @@ public partial class ResponseSectionViewModel : ViewModelBase
         PreviousBodySearchMatchCommand.NotifyCanExecuteChanged();
     }
 
-    private static string BuildDisplayBody(ResponseSnapshotDto response)
+    private static (string Text, bool IsTruncated) BuildDisplayBody(ResponseSnapshotDto response)
     {
         if (!response.IsBodyPreviewAvailable)
         {
-            return BuildUnavailablePreviewNotice(response);
+            return (BuildUnavailablePreviewNotice(response), false);
         }
 
         var formattedBody = FormatResponseBody(response);
         if (!response.IsContentTruncated)
         {
-            return WrapOverlongLines(LimitDisplayBody(formattedBody));
+            return (WrapOverlongLines(LimitDisplayBody(formattedBody)), formattedBody.Length > MaxDisplayBodyCharacters);
         }
 
         var notice = response.SizeBytes > response.CapturedSizeBytes
@@ -714,7 +818,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
         var bodyWithNotice = string.IsNullOrWhiteSpace(formattedBody)
             ? notice
             : $"{formattedBody}{Environment.NewLine}{Environment.NewLine}{notice}";
-        return WrapOverlongLines(LimitDisplayBody(bodyWithNotice));
+        return (WrapOverlongLines(LimitDisplayBody(bodyWithNotice)), true);
     }
 
     private static string LimitDisplayBody(string body)
