@@ -279,7 +279,6 @@
         <div class="resp-head">
           <span class="resp-title">返回响应</span>
           <span class="resp-spacer"></span>
-          <input class="resp-search" placeholder="搜索响应">
           <span class="status-badge err">HTTP 500</span>
           <span class="metric">3 042 ms</span>
           <span class="metric">214 B</span>
@@ -288,7 +287,6 @@
             <div class="resp-copy-menu">
               <button class="resp-copy-item" data-copy-toast="响应正文已复制到剪贴板（演示）"><i class="ri-file-text-line"></i>复制响应 Body</button>
               <button class="resp-copy-item" data-copy-toast="响应 Headers 已复制到剪贴板（演示）"><i class="ri-clipboard-line"></i>复制 Headers</button>
-              <button class="resp-copy-item" data-copy-toast="cURL 命令已复制到剪贴板（演示）"><i class="ri-terminal-box-line"></i>复制 cURL</button>
             </div>
           </div>
         </div>
@@ -299,10 +297,12 @@
           <button class="n-retry" data-toast="正在重新发送请求（演示）"><i class="ri-refresh-line"></i>重试</button>
         </div>
         <div class="resp-tabs" data-tabs="resp">
-          <span class="sub-tab" data-v="Body">Body</span>
-          <span class="sub-tab active" data-v="Headers">Headers</span>
+          <button type="button" class="sub-tab" data-v="Body">Body</button>
+          <button type="button" class="sub-tab active" data-v="Headers">Headers</button>
+          <button type="button" class="sub-tab" data-v="Actual">实际请求</button>
         </div>
         <div class="rp" data-tabs-panel="resp" data-v="Body">
+          <div class="response-pane-tools"><input class="resp-search" placeholder="搜索正文" aria-label="搜索正文"></div>
           <div class="resp-body" style="flex:1;"><span class="j-punc">{</span>
   <span class="j-punc">"</span><span class="j-key">success</span><span class="j-punc">":</span> <span class="j-num">false</span><span class="j-punc">,</span>
   <span class="j-punc">"</span><span class="j-key">code</span><span class="j-punc">":</span> <span class="j-num">500</span><span class="j-punc">,</span>
@@ -317,6 +317,11 @@
             <div class="kv"><span class="k">server</span><span class="v">Kestrel</span></div>
             <div class="kv"><span class="k">traceid</span><span class="v">8f3c9d62-4a1b-4e57-9d3f-c0a80101</span></div>
           </div>
+        </div>
+        <div class="rp" data-tabs-panel="resp" data-v="Actual">
+          <div class="response-pane-tools"><button class="btn btn-ghost" data-copy-request-source="#actualRequestSnapshot">复制本次请求</button></div>
+          <pre class="resp-body" id="actualRequestSnapshot">GET http://localhost:5050/api/User/1
+Accept: application/json</pre>
         </div>
       </div>
     </div>
@@ -348,11 +353,21 @@
   var sendHTML = sendBtn.innerHTML;
   sendBtn.addEventListener("click", function () {
     if (sendBtn.classList.contains("loading")) return;
+    var actualUrl = new URL(document.querySelector(".path-input").value, document.querySelector(".base-chip").textContent === "{{BaseUrl}}"
+      ? "http://localhost:5050" : document.querySelector(".base-chip").textContent);
+    var requestLines = ["GET " + actualUrl.href, "Accept: application/json"];
+    document.querySelectorAll("#headerTable .table-row:not(.header)").forEach(function (row) {
+      var fields = row.querySelectorAll("input");
+      if (row.querySelector(".checkbox.on") && fields.length >= 2 && fields[0].value.trim()) {
+        requestLines.push(fields[0].value.trim() + ": " + fields[1].value);
+      }
+    });
     sendBtn.classList.add("loading");
     sendBtn.innerHTML = '<span class="spinner"></span>发送中…';
     setTimeout(function () {
       sendBtn.classList.remove("loading");
       sendBtn.innerHTML = sendHTML;
+      document.getElementById("actualRequestSnapshot").textContent = requestLines.join("\n");
       protoToast("HTTP 500 · 3 042 ms · 214 B（演示异常响应）");
     }, 900);
   });

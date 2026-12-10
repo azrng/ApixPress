@@ -64,6 +64,18 @@
                 <button class="row-more" data-toast="目录操作：新建目录 / 新建 HTTP 接口（演示）">⋯</button>
               </div>
               <div class="tree-children open">
+                <div class="tree-node" id="importedInterfaces" hidden>
+                  <div class="tree-row imported-tree-heading" tabindex="-1">
+                    <span><i class="ri-folder-line" aria-hidden="true"></i></span><span class="t">本次导入</span>
+                    <span class="cnt" id="importedInterfaceCount"></span>
+                  </div>
+                  <div class="tree-children open">
+                    <div class="tree-row"><span class="badge get">GET</span><span class="t">用户列表</span></div>
+                    <div class="tree-row"><span class="badge get">GET</span><span class="t">获取用户角色</span></div>
+                    <div class="tree-row" data-import-updated hidden><span class="badge get">GET</span><span class="t">获取用户详情</span></div>
+                    <div class="tree-row" data-import-updated hidden><span class="badge post">POST</span><span class="t">创建用户</span></div>
+                  </div>
+                </div>
                 <!-- 一级目录（最多两级，深层导入路径合并到第二级） -->
                 <div class="tree-node">
                   <div class="tree-row" data-toggle style="padding-left:24px;">
@@ -278,7 +290,6 @@
         <div class="resp-head">
           <span class="resp-title">返回响应</span>
           <span class="resp-spacer"></span>
-          <input class="resp-search" placeholder="搜索响应">
           <span class="status-badge ok">HTTP 200</span>
           <span class="metric">126 ms</span>
           <span class="metric">1.2 KB</span>
@@ -288,15 +299,16 @@
             <div class="resp-copy-menu">
               <button class="resp-copy-item" data-copy-toast="响应正文已复制到剪贴板（演示）"><i class="ri-file-text-line"></i>复制响应 Body</button>
               <button class="resp-copy-item" data-copy-toast="响应 Headers 已复制到剪贴板（演示）"><i class="ri-clipboard-line"></i>复制 Headers</button>
-              <button class="resp-copy-item" data-copy-toast="cURL 命令已复制到剪贴板（演示）"><i class="ri-terminal-box-line"></i>复制 cURL</button>
             </div>
           </div>
         </div>
         <div class="resp-tabs" data-tabs="resp">
-          <span class="sub-tab active" data-v="Body">Body</span>
-          <span class="sub-tab" data-v="Headers">Headers</span>
+          <button type="button" class="sub-tab active" data-v="Body">Body</button>
+          <button type="button" class="sub-tab" data-v="Headers">Headers</button>
+          <button type="button" class="sub-tab" data-v="Actual">实际请求</button>
         </div>
         <div class="rp on" data-tabs-panel="resp" data-v="Body">
+          <div class="response-pane-tools"><input class="resp-search" placeholder="搜索正文" aria-label="搜索正文"></div>
           <div class="resp-body ln-gutter" style="flex:1;"><span class="code-line"><span class="j-punc">{</span></span><span class="code-line">  <span class="j-punc">"</span><span class="j-key">success</span><span class="j-punc">":</span> <span class="j-num">true</span><span class="j-punc">,</span></span><span class="code-line">  <span class="j-punc">"</span><span class="j-key">code</span><span class="j-punc">":</span> <span class="j-num">200</span><span class="j-punc">,</span></span><span class="code-line"><span class="fold-marker" title="点击折叠 data 对象（演示）">▾</span>  <span class="j-punc">"</span><span class="j-key">data</span><span class="j-punc">":</span> <span class="j-punc">{</span></span><span class="code-line">    <span class="j-punc">"</span><span class="j-key">id</span><span class="j-punc">":</span> <span class="j-num">1</span><span class="j-punc">,</span></span><span class="code-line">    <span class="j-punc">"</span><span class="j-key">name</span><span class="j-punc">":</span> <span class="j-str">"一年级一班"</span><span class="j-punc">,</span></span><span class="code-line">    <span class="j-punc">"</span><span class="j-key">teacher</span><span class="j-punc">":</span> <span class="j-str">"张老师"</span><span class="j-punc">,</span></span><span class="code-line">    <span class="j-punc">"</span><span class="j-key">studentCount</span><span class="j-punc">":</span> <span class="j-num">42</span></span><span class="code-line">  <span class="j-punc">},</span></span><span class="code-line">  <span class="j-punc">"</span><span class="j-key">message</span><span class="j-punc">":</span> <span class="j-str">"操作成功"</span></span><span class="code-line"><span class="j-punc">}</span></span></div>
         </div>
         <div class="rp" data-tabs-panel="resp" data-v="Headers">
@@ -305,6 +317,11 @@
             <div class="kv"><span class="k">date</span><span class="v">Fri, 12 Sep 2026 10:36:22 GMT</span></div>
             <div class="kv"><span class="k">server</span><span class="v">Kestrel</span></div>
           </div>
+        </div>
+        <div class="rp" data-tabs-panel="resp" data-v="Actual">
+          <div class="response-pane-tools"><button class="btn btn-ghost" data-copy-request-source="#actualRequestSnapshot">复制本次请求</button></div>
+          <pre class="resp-body" id="actualRequestSnapshot">GET http://localhost:5050/api/Group/1/Students/42?include=students
+Accept: application/json</pre>
         </div>
       </div>
     </div>
@@ -379,6 +396,18 @@ var json = await http.GetStringAsync(
 
 <script src="shared.js"></script>
 <script>
+  var importResolution = new URLSearchParams(location.search).get("import");
+  if (location.hash === "#importedInterfaces" && ["skip", "overwrite"].includes(importResolution)) {
+    document.getElementById("importedInterfaces").hidden = false;
+    document.querySelectorAll("[data-import-updated]").forEach(function (item) {
+      item.hidden = importResolution !== "overwrite";
+    });
+    document.getElementById("importedInterfaceCount").textContent = importResolution === "overwrite" ? "(4)" : "(2)";
+    window.addEventListener("load", function () {
+      requestAnimationFrame(function () { document.querySelector(".imported-tree-heading").focus(); });
+    }, { once: true });
+  }
+
   // 发送模拟：按钮进入发送中 → 900ms 后恢复并提示结果
   var sendBtn = document.getElementById("sendBtn");
   var sendBtnHTML = sendBtn.innerHTML;
@@ -397,11 +426,26 @@ var json = await http.GetStringAsync(
       }).join("、"));
       return;
     }
+    var actualPath = document.getElementById("requestPath").value.trim();
+    document.querySelectorAll(".path-parameter-row").forEach(function (row) {
+      var parameterName = row.querySelector(".path-parameter-name").textContent;
+      var value = encodeURIComponent(row.querySelector(".path-parameter-value").value.trim());
+      actualPath = actualPath.replaceAll("{" + parameterName + "}", value);
+    });
+    var actualUrl = new URL(actualPath, document.querySelector(".base-chip").textContent);
+    document.querySelectorAll("#paramTable .table-row:not(.header)").forEach(function (row) {
+      var inputs = row.querySelectorAll("input");
+      if (row.querySelector(".checkbox.on") && inputs.length >= 2 && inputs[0].value.trim()) {
+        actualUrl.searchParams.append(inputs[0].value.trim(), inputs[1].value);
+      }
+    });
+    var actualRequestText = "GET " + actualUrl.href + "\nAccept: application/json";
     sendBtn.classList.add("loading");
     sendBtn.innerHTML = '<span class="spinner"></span>发送中…';
     setTimeout(function () {
       sendBtn.classList.remove("loading");
       sendBtn.innerHTML = sendBtnHTML;
+      document.getElementById("actualRequestSnapshot").textContent = actualRequestText;
       protoToast("HTTP 200 · 126 ms · 1.2 KB（演示响应）");
     }, 900);
   });

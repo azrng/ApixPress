@@ -87,7 +87,15 @@
     }
   }
 
-  function closeLayer(el) { if (el) el.classList.remove("open"); }
+  var layerOpeners = new WeakMap();
+
+  function closeLayer(el) {
+    if (!el || !el.dispatchEvent(new Event("cancel", { cancelable: true }))) return false;
+    el.classList.remove("open");
+    var opener = layerOpeners.get(el);
+    if (opener && opener.isConnected) opener.focus();
+    return true;
+  }
 
   /* 环境状态在各个原型页面之间保持一致，模拟工作区级环境上下文。 */
   var defaultEnvBaseUrls = {
@@ -207,7 +215,8 @@
   }
 
   function focusFirstInput(layer) {
-    var input = layer.querySelector("input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])");
+    var input = Array.from(layer.querySelectorAll("input:not([readonly]):not([disabled]), textarea:not([readonly]):not([disabled])"))
+      .find(function (candidate) { return candidate.checkVisibility(); });
     if (input) {
       input.focus();
       if (input.select) input.select();
@@ -215,27 +224,61 @@
   }
 
   document.addEventListener("keydown", function (e) {
+    if (e.isComposing) return;
     var layer = topOpenLayer();
-    if (!layer) return;
+    var key = e.key.toLowerCase();
+    var isWorkspaceShortcut = e.ctrlKey && (key === "enter" || key === "s" || key === "w" || (key === "t" && e.shiftKey));
+
+    if (!layer) {
+      if (e.ctrlKey && !e.shiftKey && !e.altKey && key === "enter") {
+        var send = document.getElementById("sendBtn");
+        if (send && !send.disabled) {
+          e.preventDefault();
+          send.click();
+        }
+      }
+      return;
+    }
+
+    if (isWorkspaceShortcut) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
 
     if (e.key === "Escape") {
       closeLayer(layer);
       e.preventDefault();
+      e.stopPropagation();
       return;
     }
 
-    if (e.key === "Enter" && !layer.classList.contains("no-default-submit")) {
+    if (e.key === "Tab" && layer.classList.contains("modal-wrap")) {
+      var items = Array.from(layer.querySelectorAll('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex="0"]'))
+        .filter(function (item) { return item.tabIndex >= 0 && !item.closest("[inert]") && item.checkVisibility(); });
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (first && (!layer.contains(e.target) || (e.shiftKey ? e.target === first : e.target === last))) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    }
+
+    if (e.key === "Enter" && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && !layer.classList.contains("no-default-submit")) {
       var target = e.target;
-      var inSingleLineInput = target && target.tagName === "INPUT";
+      var inSingleLineInput = target instanceof HTMLInputElement && layer.contains(target)
+        && ["text", "url", "search", "email", "password", "number", "tel"].includes(target.type)
+        && !target.readOnly && !target.list;
       if (inSingleLineInput) {
-        var primary = layer.querySelector(".btn-primary:not([disabled])");
+        var primary = Array.from(layer.querySelectorAll(".btn-primary:not([disabled])"))
+          .find(function (candidate) { return candidate.checkVisibility(); });
         if (primary) {
           primary.click();
           e.preventDefault();
         }
       }
     }
-  });
+  }, true);
 
   injectStatusBar();
 
@@ -268,6 +311,18 @@
     if (copyItem) {
       copyItem.closest(".resp-copy-wrap").classList.remove("open");
       toast(copyItem.getAttribute("data-copy-toast") || "已复制（演示）");
+      return;
+    }
+    var snapshotCopy = t.closest("[data-copy-request-source]");
+    if (snapshotCopy) {
+      var snapshot = document.querySelector(snapshotCopy.dataset.copyRequestSource);
+      var copyAction = navigator.clipboard?.writeText(snapshot.textContent.trim());
+      if (copyAction) {
+        copyAction.then(function () { toast("已复制本次实际请求"); })
+          .catch(function () { toast("请选中实际请求内容后手动复制"); });
+      } else {
+        toast("请选中实际请求内容后手动复制");
+      }
       return;
     }
 
@@ -312,7 +367,10 @@
 
     /* 关闭层并提示 */
     var ct = t.closest("[data-close-toast]");
-    if (ct) { closeLayer(ct.closest(".drawer-layer, .modal-wrap")); toast(ct.getAttribute("data-close-toast")); return; }
+    if (ct) {
+      if (closeLayer(ct.closest(".drawer-layer, .modal-wrap"))) toast(ct.getAttribute("data-close-toast"));
+      return;
+    }
 
     /* 关闭层 */
     var closer = t.closest("[data-close]");
@@ -334,6 +392,7 @@
           if (titleEl) titleEl.textContent = opener.getAttribute("data-msg-title") || opener.textContent.trim();
           if (textEl) textEl.textContent = msg;
         }
+        layerOpeners.set(layer, opener);
         layer.classList.add("open");
         focusFirstInput(layer);
       }
@@ -449,8 +508,7 @@
     ],
     "resp": [
       { label: "复制响应 Body", icon: "ri-file-text-line", toast: "响应正文已复制到剪贴板（演示）" },
-      { label: "复制 Headers", icon: "ri-clipboard-line", toast: "响应 Headers 已复制到剪贴板（演示）" },
-      { label: "复制 cURL", icon: "ri-terminal-box-line", toast: "cURL 命令已复制到剪贴板（演示）" }
+      { label: "复制 Headers", icon: "ri-clipboard-line", toast: "响应 Headers 已复制到剪贴板（演示）" }
     ],
     "resp-history": [
       { label: "复制响应 Body", icon: "ri-file-text-line", toast: "响应正文已复制到剪贴板（演示）" },

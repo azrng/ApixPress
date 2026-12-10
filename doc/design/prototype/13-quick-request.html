@@ -168,11 +168,11 @@
         <div class="resp-head">
           <span class="resp-title">返回响应</span>
           <span class="resp-spacer"></span>
-          <input class="resp-search" placeholder="搜索响应">
         </div>
         <div class="resp-tabs" data-tabs="resp">
-          <span class="sub-tab active" data-v="Body">Body</span>
-          <span class="sub-tab" data-v="Headers">Headers</span>
+          <button type="button" class="sub-tab active" data-v="Body">Body</button>
+          <button type="button" class="sub-tab" data-v="Headers">Headers</button>
+          <button type="button" class="sub-tab" data-v="Actual">实际请求</button>
         </div>
         <div class="rp on" data-tabs-panel="resp" data-v="Body">
           <div class="resp-placeholder" data-request-response="idle">
@@ -189,13 +189,18 @@
             <strong role="status">请求已取消</strong>
             <span class="ptext">可以通过「发送」重新发起请求。</span>
           </div>
+          <div class="response-pane-tools" data-request-response="success" hidden><input class="resp-search" placeholder="搜索正文" aria-label="搜索正文"></div>
           <pre class="resp-body" data-request-response="success" hidden>{
   <span class="j-key">"success"</span>: <span class="j-num">true</span>,
   <span class="j-key">"message"</span>: <span class="j-str">"操作成功"</span>
 }</pre>
         </div>
         <div class="rp" data-tabs-panel="resp" data-v="Headers">
-          <div class="cell-empty" style="margin-top:10px;">尚无响应 Headers。</div>
+          <div class="kv-grid"><div class="kv"><span class="k">content-type</span><span class="v">application/json</span></div></div>
+        </div>
+        <div class="rp" data-tabs-panel="resp" data-v="Actual">
+          <div class="response-pane-tools"><button class="btn btn-ghost" data-copy-request-source="#actualRequestSnapshot">复制本次请求</button></div>
+          <pre class="resp-body" id="actualRequestSnapshot"></pre>
         </div>
       </div>
     </div>

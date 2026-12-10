@@ -268,14 +268,14 @@
               <div class="resp-copy-menu">
                 <button class="resp-copy-item" data-copy-toast="响应正文已复制到剪贴板（演示）"><i class="ri-file-text-line"></i>复制响应 Body</button>
                 <button class="resp-copy-item" data-copy-toast="响应 Headers 已复制到剪贴板（演示）"><i class="ri-clipboard-line"></i>复制 Headers</button>
-                <button class="resp-copy-item" data-copy-toast="cURL 命令已复制到剪贴板（演示）"><i class="ri-terminal-box-line"></i>复制 cURL</button>
               </div>
             </div>
           </span>
         </div>
-        <div class="resp-tabs" data-tabs="resp">
-          <span class="sub-tab active" data-v="Body">Body</span>
-          <span class="sub-tab" data-v="Headers">Headers</span>
+        <div class="resp-tabs" data-tabs="resp" hidden>
+          <button type="button" class="sub-tab active" data-v="Body">Body</button>
+          <button type="button" class="sub-tab" data-v="Headers">Headers</button>
+          <button type="button" class="sub-tab" data-v="Actual">实际请求</button>
         </div>
 
         <!-- 发送中（页面自管展示，不参与 Tab 切换） -->
@@ -311,6 +311,11 @@
             <div class="kv"><span class="k">content-type</span><span class="v">application/json; charset=utf-8</span></div>
             <div class="kv"><span class="k">server</span><span class="v">Kestrel</span></div>
           </div>
+        </div>
+
+        <div class="rp" data-tabs-panel="resp" data-v="Actual">
+          <div class="response-pane-tools"><button class="btn btn-ghost" data-copy-request-source="#actualRequestSnapshot">复制本次请求</button></div>
+          <pre class="resp-body" id="actualRequestSnapshot"></pre>
         </div>
 
         <!-- 已取消提示 -->
@@ -350,6 +355,7 @@
   var respLoading = document.getElementById("respLoading");
   var respDone = document.getElementById("respDone");
   var respCancelled = document.getElementById("respCancelled");
+  var responseTabs = document.querySelector('.resp-tabs[data-tabs="resp"]');
 
   function resetSendState() {
     sendBtn.classList.remove("loading");
@@ -359,6 +365,11 @@
 
   sendBtn.addEventListener("click", function () {
     if (sendBtn.classList.contains("loading")) return;
+    var pathInput = document.querySelector(".path-input");
+    var url = new URL(pathInput.value, document.querySelector(".base-chip").textContent).href;
+    var snapshot = "POST " + url + "\nContent-Type: multipart/form-data\n\n文件上传（演示）";
+    responseTabs.querySelector('[data-v="Body"]').click();
+    responseTabs.hidden = true;
     sendBtn.classList.add("loading");
     sendBtn.innerHTML = '<span class="spinner"></span>发送中…';
     cancelBtn.style.display = "";
@@ -373,6 +384,8 @@
       document.getElementById("respMeta").style.display = "flex";
       respLoading.classList.remove("on");
       respDone.classList.add("on");
+      document.getElementById("actualRequestSnapshot").textContent = snapshot;
+      responseTabs.hidden = false;
     }, 1600);
   });
 

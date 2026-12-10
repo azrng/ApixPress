@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ApixPress 原型 · 12 新建 HTTP 接口</title>
 <link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="assets/interaction-fixes.css">
 </head>
 <body>
 
@@ -107,10 +108,11 @@
         <div class="url-row" style="padding:12px 0 0;">
           <div class="url-shell">
             <span class="method-select get" data-toast="切换请求方法（演示）">GET <span class="caret">▼</span></span>
-            <span class="base-chip" style="color:var(--text-tertiary);">{{BaseUrl}}</span>
+            <span class="base-chip" id="requestBaseUrl" hidden></span>
+            <button type="button" class="btn btn-ghost base-url-action" id="configureBaseUrl" data-open="#baseUrlDialog">配置 BaseUrl</button>
             <input class="path-input" id="pathInput" placeholder="接口路径，以 / 起始">
           </div>
-          <button class="btn btn-primary" id="sendBtn" data-request-input="pathInput" data-empty-message="请先填写接口路径（以 / 起始）" data-response-duration="42 ms">发送</button>
+          <button class="btn btn-primary" id="sendBtn" data-request-input="pathInput" data-request-base-url="requestBaseUrl" data-empty-message="请先填写接口路径（以 / 起始）" data-response-duration="42 ms">发送</button>
           <button class="btn btn-ghost" data-toast="接口已保存至默认目录（演示）">保存</button>
         </div>
 
@@ -168,8 +170,9 @@
           <span class="resp-spacer"></span>
         </div>
         <div class="resp-tabs" data-tabs="resp">
-          <span class="sub-tab active" data-v="Body">Body</span>
-          <span class="sub-tab" data-v="Headers">Headers</span>
+          <button type="button" class="sub-tab active" data-v="Body">Body</button>
+          <button type="button" class="sub-tab" data-v="Headers">Headers</button>
+          <button type="button" class="sub-tab" data-v="Actual">实际请求</button>
         </div>
         <div class="rp on" data-tabs-panel="resp" data-v="Body">
           <div class="resp-placeholder" data-request-response="idle">
@@ -186,14 +189,38 @@
             <strong role="status">请求已取消</strong>
             <span class="ptext">可以通过「发送」重新发起请求。</span>
           </div>
+          <div class="response-pane-tools" data-request-response="success" hidden><input class="resp-search" placeholder="搜索正文" aria-label="搜索正文"></div>
           <pre class="resp-body" data-request-response="success" hidden>{
   <span class="j-key">"success"</span>: <span class="j-num">true</span>,
   <span class="j-key">"message"</span>: <span class="j-str">"操作成功"</span>
 }</pre>
         </div>
         <div class="rp" data-tabs-panel="resp" data-v="Headers">
-          <div class="cell-empty" style="margin-top:10px;">尚无响应 Headers。</div>
+          <div class="kv-grid"><div class="kv"><span class="k">content-type</span><span class="v">application/json</span></div></div>
         </div>
+        <div class="rp" data-tabs-panel="resp" data-v="Actual">
+          <div class="response-pane-tools"><button class="btn btn-ghost" data-copy-request-source="#actualRequestSnapshot">复制本次请求</button></div>
+          <pre class="resp-body" id="actualRequestSnapshot"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="modal-wrap" id="baseUrlDialog" role="dialog" aria-modal="true" aria-labelledby="baseUrlTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <span class="modal-title" id="baseUrlTitle">配置当前环境</span>
+        <button class="drawer-close" data-close aria-label="关闭">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-row">
+          <label class="form-label" for="baseUrlInput"><span id="baseUrlEnvironment"></span>环境的 BaseUrl</label>
+          <input type="url" class="form-input" id="baseUrlInput" placeholder="https://api.example.com" aria-describedby="baseUrlError">
+          <p class="import-source-error" id="baseUrlError" role="alert" hidden>请输入以 http:// 或 https:// 开头的 BaseUrl。</p>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close>取消</button>
+        <button class="btn btn-primary" id="saveBaseUrl">保存并返回请求</button>
       </div>
     </div>
   </div>
@@ -202,6 +229,41 @@
 <script src="shared.js"></script>
 <script src="assets/request-response-preview.js"></script>
 <script>
+  var baseUrl = document.getElementById("requestBaseUrl");
+  var baseUrlAction = document.getElementById("configureBaseUrl");
+  var baseUrlInput = document.getElementById("baseUrlInput");
+  var baseUrlError = document.getElementById("baseUrlError");
+  var baseUrlDialog = document.getElementById("baseUrlDialog");
+
+  function refreshBaseUrl() {
+    baseUrl.hidden = !baseUrl.textContent.trim();
+    baseUrlAction.hidden = !baseUrl.hidden;
+  }
+
+  refreshBaseUrl();
+  new MutationObserver(refreshBaseUrl).observe(baseUrl, { childList: true });
+  baseUrlAction.addEventListener("click", function () {
+    document.getElementById("baseUrlEnvironment").textContent = document.querySelector(".env-chip-name").textContent;
+    baseUrlError.hidden = true;
+    baseUrlInput.removeAttribute("aria-invalid");
+  });
+  baseUrlInput.addEventListener("input", function () {
+    baseUrlError.hidden = true;
+    baseUrlInput.removeAttribute("aria-invalid");
+  });
+  document.getElementById("saveBaseUrl").addEventListener("click", function () {
+    var value = baseUrlInput.value.trim();
+    if (!/^https?:\/\//i.test(value) || !baseUrlInput.validity.valid) {
+      baseUrlError.hidden = false;
+      baseUrlInput.setAttribute("aria-invalid", "true");
+      baseUrlInput.focus();
+      return;
+    }
+    protoSetEnvironment(document.getElementById("baseUrlEnvironment").textContent, value);
+    baseUrlDialog.querySelector("[data-close]").click();
+    document.getElementById("pathInput").focus();
+  });
+
   // 添加参数行 / 删除行
   var table = document.getElementById("paramTable");
   document.getElementById("addParam").addEventListener("click", function () {
@@ -221,5 +283,6 @@
     if (del) del.closest(".table-row").remove();
   });
 </script>
+<script src="assets/interaction-fixes.js"></script>
 </body>
 </html>

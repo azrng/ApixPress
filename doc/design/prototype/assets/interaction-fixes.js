@@ -108,7 +108,7 @@
     var source = body.textContent, matches = [], current = -1;
     var nav = document.createElement('span');
     nav.className = 'interaction-search-nav';
-    nav.innerHTML = '<span role="status"></span><button class="btn btn-ghost" title="上一个匹配 · Shift+Enter">↑</button><button class="btn btn-ghost" title="下一个匹配 · Enter">↓</button>';
+    nav.innerHTML = '<span role="status"></span><button class="btn btn-ghost" title="上一个匹配 · Shift+Enter" aria-label="上一个匹配" disabled>↑</button><button class="btn btn-ghost" title="下一个匹配 · Enter" aria-label="下一个匹配" disabled>↓</button>';
     input.insertAdjacentElement('afterend', nav);
     input.placeholder = '搜索当前展示正文';
     function move(step) {

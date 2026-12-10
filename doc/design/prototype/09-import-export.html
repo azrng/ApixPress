@@ -126,6 +126,13 @@
         <!-- 最近导入记录 -->
         <div class="card" style="padding:16px 18px;">
           <div class="section-title">最近导入</div>
+          <div class="notice import-result" id="importResult" hidden>
+            <div>
+              <strong>导入完成</strong>
+              <p id="importResultSummary" role="status"></p>
+            </div>
+            <a class="btn btn-ghost" id="viewImportedInterfaces" href="02-debug-params.html?import=skip#importedInterfaces">查看本次导入</a>
+          </div>
           <div class="kv-grid" style="margin:10px 0 0;">
             <div class="kv"><span class="k">09-10 14:22</span><span class="v">swagger.json · OpenAPI 3.0 · 新增 24 个接口，覆盖 2 个同名接口</span></div>
             <div class="kv"><span class="k">09-02 09:41</span><span class="v">petstore-expanded.json · Swagger 2.0 · 新增 13 个接口</span></div>
@@ -136,10 +143,10 @@
   </div>
 
   <!-- 导入数据弹窗（重设计：紧凑分段切换 + 拖放区/文件行 + 底栏主按钮；默认打开演示） -->
-  <div class="modal-wrap open" id="importDialog">
+  <div class="modal-wrap open" id="importDialog" role="dialog" aria-modal="true" aria-labelledby="importDialogTitle">
     <div class="modal">
       <div class="modal-head">
-        <span class="modal-title">导入数据</span>
+        <span class="modal-title" id="importDialogTitle">导入数据</span>
         <button class="drawer-close" data-close>✕</button>
       </div>
       <div class="modal-body">
@@ -180,54 +187,55 @@
           </div>
           <p class="import-source-error" id="importUrlError" role="alert" hidden></p>
         </div>
+        <p class="form-hint" id="importProgressStatus" role="status" hidden></p>
       </div>
       <div class="modal-foot" style="justify-content:space-between;">
-        <button class="btn btn-ghost" data-close-toast="已取消导入（演示）">取消</button>
+        <button class="btn btn-ghost" id="cancelImportBtn" data-close>取消</button>
         <button class="btn btn-primary" id="importGoBtn" disabled>开始导入</button>
       </div>
     </div>
   </div>
 
   <!-- 覆盖确认弹窗（点击导入后出现，可关闭） -->
-  <div class="modal-wrap" id="overwriteModal">
+  <div class="modal-wrap no-default-submit" id="overwriteModal" role="dialog" aria-modal="true" aria-labelledby="overwriteTitle">
     <div class="modal">
       <div class="modal-head">
-        <span class="modal-title">检测到同名接口</span>
+        <span class="modal-title" id="overwriteTitle">检测到接口冲突</span>
         <button class="drawer-close" data-close>✕</button>
       </div>
       <div class="modal-body">
         <div style="font-size:13px; color:var(--text-secondary); line-height:1.6;">
-          导入文档 <span style="font-family:var(--mono); color:var(--text-primary);">swagger.json</span> 中有
-          <span style="color:var(--warn); font-weight:700;">2</span> 个接口与当前项目同名：
+          导入来源 <span id="conflictSource" style="font-family:var(--mono); color:var(--text-primary);">swagger.json</span> 中有
+          <span style="color:var(--warn); font-weight:700;">2</span> 个接口与当前项目的方法和路径相同。
         </div>
         <div class="kv-grid" style="margin:0;">
           <div class="kv"><span class="k"><span class="badge get">GET</span></span><span class="v">/api/User/{id} · 获取用户详情</span></div>
           <div class="kv"><span class="k"><span class="badge post">POST</span></span><span class="v">/api/User · 创建用户</span></div>
         </div>
-        <div class="import-resolution" data-choice-group="import-resolution">
-          <div class="import-choice selected" data-import-choice="overwrite" tabindex="0">
+        <div class="import-resolution" data-choice-group="import-resolution" role="radiogroup" aria-label="冲突处理方式">
+          <div class="import-choice selected" data-import-choice="skip" role="radio" aria-checked="true" tabindex="0">
             <span class="radio on"></span>
+            <span class="import-choice-copy">
+              <b>跳过冲突接口</b>
+              <small>仅导入新接口，不改动现有接口</small>
+            </span>
+          </div>
+          <div class="import-choice" data-import-choice="overwrite" role="radio" aria-checked="false" tabindex="-1">
+            <span class="radio"></span>
             <span class="import-choice-copy">
               <b>覆盖现有接口</b>
               <small>参数与说明以导入文档为准</small>
             </span>
           </div>
-          <div class="import-choice" data-import-choice="skip" tabindex="0">
-            <span class="radio"></span>
-            <span class="import-choice-copy">
-              <b>跳过同名接口</b>
-              <small>仅导入新接口，不改动现有接口</small>
-            </span>
-          </div>
         </div>
-        <div class="notice warning" id="overwriteWarning" style="margin-top:0;">
+        <div class="notice warning" id="overwriteWarning" style="display:none; margin-top:0;">
           <span class="n-title">覆盖会更新接口定义</span>
           <span class="n-text">同路径接口的定义以导入文档为准，已保存的请求用例会保留。</span>
         </div>
       </div>
       <div class="modal-foot">
-        <button class="btn btn-ghost" data-close-toast="已取消导入（演示）">取消导入</button>
-        <button class="btn btn-primary" id="importConfirmBtn" data-close-toast="导入完成：新增 24 个接口，覆盖 2 个同名接口（演示）">覆盖并继续导入</button>
+        <button class="btn btn-ghost" id="cancelOverwriteBtn" data-close>取消</button>
+        <button class="btn btn-primary" id="importConfirmBtn">跳过冲突并导入</button>
       </div>
     </div>
   </div>
@@ -238,21 +246,20 @@
   var importChoices = document.querySelectorAll("[data-import-choice]");
   var importConfirmBtn = document.getElementById("importConfirmBtn");
   var overwriteWarning = document.getElementById("overwriteWarning");
+  var overwriteModal = document.getElementById("overwriteModal");
+  var importResolution = "skip";
 
   function setImportResolution(choice) {
+    importResolution = choice;
     importChoices.forEach(function (item) {
       var selected = item.getAttribute("data-import-choice") === choice;
       item.classList.toggle("selected", selected);
       item.querySelector(".radio").classList.toggle("on", selected);
+      item.setAttribute("aria-checked", selected);
+      item.tabIndex = selected ? 0 : -1;
     });
     var isOverwrite = choice === "overwrite";
     importConfirmBtn.textContent = isOverwrite ? "覆盖并继续导入" : "跳过冲突并导入";
-    importConfirmBtn.setAttribute(
-      "data-close-toast",
-      isOverwrite
-        ? "导入完成：新增 24 个接口，覆盖 2 个同名接口（演示）"
-        : "导入完成：新增 22 个接口，跳过 2 个同名接口（演示）"
-    );
     overwriteWarning.style.display = isOverwrite ? "flex" : "none";
   }
 
@@ -264,6 +271,12 @@
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
         setImportResolution(item.getAttribute("data-import-choice"));
+      }
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
+        event.preventDefault();
+        var next = item === importChoices[0] ? importChoices[1] : importChoices[0];
+        setImportResolution(next.dataset.importChoice);
+        next.focus();
       }
     });
   });
@@ -279,7 +292,44 @@
   var importDialog = document.getElementById("importDialog");
   var filePanel = document.querySelector('[data-tabs-panel="imp"][data-v="file"]');
   var previewFile = { name: "swagger.json", size: 25190 };
-  var checking = false;
+  var importCheckTimer = null;
+  var cancelImportBtn = document.getElementById("cancelImportBtn");
+  var importProgressStatus = document.getElementById("importProgressStatus");
+  var viewImportedInterfaces = document.getElementById("viewImportedInterfaces");
+
+  function finishImportCheck() {
+    clearTimeout(importCheckTimer);
+    importCheckTimer = null;
+    importDialog.querySelector(".modal-body").inert = false;
+    cancelImportBtn.textContent = "取消";
+    refreshImportGo();
+  }
+
+  importDialog.addEventListener("cancel", function (event) {
+    if (importCheckTimer === null) return;
+    event.preventDefault();
+    finishImportCheck();
+    importProgressStatus.textContent = "已取消预检查，可重新开始导入。";
+    importProgressStatus.hidden = false;
+    importGoBtn.focus();
+  });
+
+  overwriteModal.addEventListener("cancel", function () {
+    importDialog.inert = false;
+    importGoBtn.focus();
+  });
+
+  importConfirmBtn.addEventListener("click", function () {
+    var overwrites = importResolution === "overwrite";
+    overwriteModal.classList.remove("open");
+    importDialog.inert = false;
+    importDialog.classList.remove("open");
+    document.getElementById("importResultSummary").textContent =
+      overwrites ? "新增 2 项 · 更新 2 项 · 跳过 0 项" : "新增 2 项 · 更新 0 项 · 跳过 2 项";
+    viewImportedInterfaces.href = "02-debug-params.html?import=" + importResolution + "#importedInterfaces";
+    document.getElementById("importResult").hidden = false;
+    viewImportedInterfaces.focus();
+  });
 
   function showSourceError(element, message) {
     element.textContent = message;
@@ -289,8 +339,8 @@
   function refreshImportGo() {
     var isFile = filePanel.classList.contains("on");
     var ready = isFile ? fileRow.style.display !== "none" : Boolean(importUrlInput.value.trim());
-    importGoBtn.disabled = checking || !ready;
-    if (checking) return;
+    importGoBtn.disabled = importCheckTimer !== null || !ready;
+    if (importCheckTimer !== null) return;
     importGoBtn.textContent = isFile ? "开始导入" : "拉取并导入";
   }
 
@@ -344,17 +394,25 @@
         return;
       }
     }
-    checking = true;
+    var source = filePanel.classList.contains("on") ? fileRow.querySelector(".f-name").textContent : importUrlInput.value.trim();
+    importProgressStatus.hidden = true;
+    importDialog.querySelector(".modal-body").inert = true;
+    cancelImportBtn.textContent = "取消预检查";
+    cancelImportBtn.focus();
     importGoBtn.disabled = true;
     importGoBtn.innerHTML = '<span class="spinner" style="width:12px;height:12px;border-width:2px;"></span> 正在预检查…';
-    setTimeout(function () {
-      checking = false;
-      refreshImportGo();
+    importCheckTimer = setTimeout(function () {
+      finishImportCheck();
       if (!importDialog.classList.contains("open")) return;
-      document.getElementById("overwriteModal").classList.add("open");
-      protoToast("预检查通过：检测到 2 个同名接口（演示）");
-    }, 700);
+      setImportResolution("skip");
+      document.getElementById("conflictSource").textContent = source;
+      importDialog.inert = true;
+      overwriteModal.classList.add("open");
+      document.getElementById("cancelOverwriteBtn").focus();
+    }, 1200);
   });
+
+  dropZone.focus();
 </script>
 </body>
 </html>
