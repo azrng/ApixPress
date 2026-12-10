@@ -12,6 +12,9 @@ public interface IProjectEnvironmentRepository
 
     Task UpsertAsync(ProjectEnvironmentEntity entity, CancellationToken cancellationToken);
 
+    /// <summary>原子保存环境和完整变量集合。</summary>
+    Task UpsertConfigurationAsync(ProjectEnvironmentEntity entity, IReadOnlyList<EnvironmentVariableEntity> variables, CancellationToken cancellationToken);
+
     Task SetActiveAsync(string projectId, string environmentId, CancellationToken cancellationToken);
 
     Task DeleteAsync(string id, CancellationToken cancellationToken);

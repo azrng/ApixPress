@@ -153,11 +153,11 @@ internal sealed class ProjectTabComposition : DisposableObject
             {
                 GetActiveWorkspaceTab = _hostContext.GetActiveWorkspaceTab,
                 GetFallbackWorkspaceTab = () => _fallbackWorkspaceTab,
-                GetCurrentBaseUrl = () => environmentPanel.SelectedEnvironment?.BaseUrl ?? string.Empty,
+                GetCurrentBaseUrl = () => environmentPanel.SelectedEnvironment?.SavedBaseUrl ?? string.Empty,
                 GetActiveVariables = () => environmentPanel.SelectedEnvironment is { } selected
-                    ? selected.Variables
+                    ? selected.SavedVariables
                         .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Key))
-                        .GroupBy(item => item.Key.Trim(), StringComparer.OrdinalIgnoreCase)
+                        .GroupBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
                         .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.OrdinalIgnoreCase)
                     : [],
                 IsInterfaceRootWorkspaceActive = _hostContext.IsInterfaceRootWorkspaceActive,

@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -19,7 +18,6 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
     private CancellationTokenSource? _activateEnvironmentCancellationTokenSource;
     private string _currentProjectId = string.Empty;
     private bool _isUpdatingSelection;
-    private ProjectEnvironmentItemViewModel? _observedSelectedEnvironment;
 
     public event Action<ProjectEnvironmentItemViewModel?>? SelectedEnvironmentChanged;
 
@@ -43,7 +41,7 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
 
     public bool HasSelectedEnvironment => SelectedEnvironment is not null && !string.IsNullOrWhiteSpace(SelectedEnvironment.Id);
 
-    public string ActiveEnvironmentName => SelectedEnvironment?.Name ?? string.Empty;
+    public string ActiveEnvironmentName => SelectedEnvironment?.SavedName ?? string.Empty;
 
     public string EnvironmentChipText => string.IsNullOrWhiteSpace(ActiveEnvironmentName) ? "环境" : ActiveEnvironmentName;
 
@@ -51,12 +49,6 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
     {
         CancellationTokenSourceHelper.CancelAndDispose(ref _loadProjectCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _activateEnvironmentCancellationTokenSource);
-        if (_observedSelectedEnvironment is not null)
-        {
-            _observedSelectedEnvironment.PropertyChanged -= OnSelectedEnvironmentPropertyChanged;
-            _observedSelectedEnvironment = null;
-        }
-
         SelectedEnvironmentChanged = null;
         SelectedBaseUrlChanged = null;
     }
@@ -71,6 +63,9 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
         var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _loadProjectCancellationTokenSource).Token;
         try
         {
+            var drafts = string.Equals(_currentProjectId, projectId, StringComparison.OrdinalIgnoreCase)
+                ? Environments.Where(item => item.HasUnsavedChanges).ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase)
+                : new Dictionary<string, ProjectEnvironmentItemViewModel>(StringComparer.OrdinalIgnoreCase);
             _currentProjectId = projectId;
             Environments.Clear();
 
@@ -84,7 +79,9 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
             }
 
             var environments = await _environmentVariableService.GetEnvironmentsAsync(projectId, cancellationToken);
-            var items = environments.Select(CreateEnvironmentItem).ToList();
+            var items = environments.Select(environment =>
+                drafts.TryGetValue(environment.Id, out var draft) ? draft : CreateEnvironmentItem(environment)).ToList();
+            items.AddRange(drafts.Values.Where(item => !item.IsPersisted));
 
             Environments.ReplaceWith(items);
 
@@ -104,7 +101,13 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
             foreach (var item in Environments)
             {
                 variablesByEnvironment.TryGetValue(item.Id, out var variables);
-                item.Variables.ReplaceWith((variables ?? []).Select(CreateVariableItem));
+                var environment = environments.FirstOrDefault(value => value.Id == item.Id);
+                if (environment is null) continue;
+                if (!drafts.ContainsKey(item.Id))
+                {
+                    item.Variables.ReplaceWith((variables ?? []).Select(CreateVariableItem));
+                }
+                item.SetSavedState(environment, variables ?? []);
             }
 
             NotifySelectionState();
@@ -135,8 +138,9 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
         {
             Id = SelectedEnvironment.Id,
             ProjectId = SelectedEnvironment.ProjectId,
-            Name = SelectedEnvironment.Name,
-            BaseUrl = SelectedEnvironment.BaseUrl,
+            Name = SelectedEnvironment.SavedName,
+            BaseUrl = SelectedEnvironment.SavedBaseUrl,
+            ExecutionVariables = SelectedEnvironment.SavedVariables,
             IsActive = SelectedEnvironment.IsActive,
             SortOrder = SelectedEnvironment.SortOrder
         };
@@ -161,14 +165,19 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
             return false;
         }
 
-        existing.BaseUrl = applied.BaseUrl;
+        if (existing.BaseUrl == existing.SavedBaseUrl)
+        {
+            existing.BaseUrl = applied.BaseUrl;
+        }
+        existing.SetSavedState(applied, existing.SavedVariables);
+        if (ReferenceEquals(existing, SelectedEnvironment)) SelectedBaseUrlChanged?.Invoke();
         return true;
     }
 
     [RelayCommand]
     private void SelectEnvironment(ProjectEnvironmentItemViewModel? item)
     {
-        if (item is null || ReferenceEquals(item, SelectedEnvironment))
+        if (item is null || !item.IsPersisted || ReferenceEquals(item, SelectedEnvironment))
         {
             return;
         }
@@ -178,28 +187,22 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task AddEnvironmentAsync()
+    private Task AddEnvironmentAsync()
     {
         if (string.IsNullOrWhiteSpace(_currentProjectId))
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var result = await _environmentVariableService.SaveEnvironmentAsync(new ProjectEnvironmentDto
+        Environments.Add(new ProjectEnvironmentItemViewModel
         {
+            Id = Guid.NewGuid().ToString("N"),
             ProjectId = _currentProjectId,
             Name = BuildNextEnvironmentName(),
             BaseUrl = string.Empty,
-            IsActive = Environments.Count == 0,
             SortOrder = Environments.Count + 1
-        }, CancellationToken.None);
-
-        if (result.IsSuccess && result.Data is not null)
-        {
-            var createdItem = CreateEnvironmentItem(result.Data);
-            Environments.Add(createdItem);
-            SelectedEnvironment = createdItem;
-        }
+        });
+        return Task.CompletedTask;
     }
 
     // 抽屉底部全局保存：把全部环境与其变量依次入库
@@ -247,7 +250,7 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
             return false;
         }
 
-        var saveResult = await _environmentVariableService.SaveEnvironmentAsync(new ProjectEnvironmentDto
+        var draft = new ProjectEnvironmentDto
         {
             Id = item.Id,
             ProjectId = _currentProjectId,
@@ -255,7 +258,26 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
             BaseUrl = item.BaseUrl,
             IsActive = item.IsActive,
             SortOrder = item.SortOrder
-        }, CancellationToken.None);
+        };
+        var variables = item.Variables.Select(variable => new EnvironmentVariableDto
+        {
+            Id = variable.Id,
+            EnvironmentId = item.Id,
+            EnvironmentName = item.Name,
+            Key = variable.Key,
+            Value = variable.Value,
+            IsEnabled = variable.IsEnabled
+        }).ToList();
+        Azrng.Core.Results.IResultModel<EnvironmentConfigurationDto> saveResult;
+        try
+        {
+            saveResult = await _environmentVariableService.SaveConfigurationAsync(draft, variables, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            _messenger?.Send(new StatusMessageRequest($"环境「{item.Name}」保存失败，请检查数据后重试。"));
+            return false;
+        }
 
         if (!saveResult.IsSuccess || saveResult.Data is null)
         {
@@ -263,26 +285,24 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
             return false;
         }
 
-        var variablesResult = await _environmentVariableService.SaveVariablesAsync(
-            saveResult.Data,
-            item.Variables.Select(variable => new EnvironmentVariableDto
-            {
-                Id = variable.Id,
-                EnvironmentId = saveResult.Data.Id,
-                EnvironmentName = saveResult.Data.Name,
-                Key = variable.Key,
-                Value = variable.Value,
-                IsEnabled = variable.IsEnabled
-            }).ToList(),
-            CancellationToken.None);
-        if (!variablesResult.IsSuccess || variablesResult.Data is null)
+        var saved = saveResult.Data;
+        if (item.BaseUrl == draft.BaseUrl)
         {
-            _messenger?.Send(new StatusMessageRequest($"环境「{item.Name}」的变量保存失败：{variablesResult.Message}"));
-            return false;
+            item.BaseUrl = saved.Environment.BaseUrl;
         }
-
-        ApplySavedEnvironment(item, saveResult.Data);
-        ApplySavedVariables(item, variablesResult.Data);
+        ApplySavedEnvironment(item, saved.Environment);
+        ApplySavedVariables(item, saved.Variables);
+        item.SetSavedState(saved.Environment, saved.Variables);
+        if (SelectedEnvironment is null && saved.Environment.IsActive)
+        {
+            SelectedEnvironment = item;
+        }
+        if (ReferenceEquals(item, SelectedEnvironment))
+        {
+            NotifySelectionState();
+            SelectedBaseUrlChanged?.Invoke();
+            _messenger?.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
+        }
         return true;
     }
 
@@ -294,17 +314,24 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
             return;
         }
 
+        if (!item.IsPersisted)
+        {
+            Environments.Remove(item);
+            return;
+        }
+
         var result = await _environmentVariableService.DeleteEnvironmentAsync(_currentProjectId, item.Id, CancellationToken.None);
         if (result.IsSuccess)
         {
             Environments.Remove(item);
             if (ReferenceEquals(SelectedEnvironment, item))
             {
-                var nextSelection = Environments.FirstOrDefault(environment => environment.IsActive) ?? Environments.FirstOrDefault();
+                var nextSelection = Environments.FirstOrDefault(environment => environment.IsActive) ?? Environments.FirstOrDefault(environment => environment.IsPersisted);
                 _isUpdatingSelection = true;
                 SelectedEnvironment = nextSelection;
                 _isUpdatingSelection = false;
                 NotifySelectionState();
+                SelectedEnvironmentChanged?.Invoke(nextSelection);
             }
 
             UpdateActiveFlags(SelectedEnvironment?.Id ?? string.Empty);
@@ -330,16 +357,11 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task RemoveVariableAsync(EnvironmentVariableItemViewModel? variable)
+    private void RemoveVariable(EnvironmentVariableItemViewModel? variable)
     {
         if (variable is null)
         {
             return;
-        }
-
-        if (!string.IsNullOrWhiteSpace(variable.Id))
-        {
-            await _environmentVariableService.DeleteVariableAsync(variable.Id, CancellationToken.None);
         }
 
         var owner = Environments.FirstOrDefault(environment => string.Equals(environment.Id, variable.EnvironmentId, StringComparison.OrdinalIgnoreCase));
@@ -459,20 +481,6 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
 
     partial void OnSelectedEnvironmentChanged(ProjectEnvironmentItemViewModel? value)
     {
-        if (!ReferenceEquals(_observedSelectedEnvironment, value))
-        {
-            if (_observedSelectedEnvironment is not null)
-            {
-                _observedSelectedEnvironment.PropertyChanged -= OnSelectedEnvironmentPropertyChanged;
-            }
-
-            _observedSelectedEnvironment = value;
-            if (!IsDisposed && _observedSelectedEnvironment is not null)
-            {
-                _observedSelectedEnvironment.PropertyChanged += OnSelectedEnvironmentPropertyChanged;
-            }
-        }
-
         if (IsDisposed)
         {
             return;
@@ -487,24 +495,6 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
 
         var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _activateEnvironmentCancellationTokenSource).Token;
         _ = ActivateEnvironmentSelectionAsync(value, cancellationToken);
-    }
-
-    private void OnSelectedEnvironmentPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (!ReferenceEquals(sender, SelectedEnvironment))
-        {
-            return;
-        }
-
-        if (e.PropertyName == nameof(ProjectEnvironmentItemViewModel.BaseUrl))
-        {
-            SelectedBaseUrlChanged?.Invoke();
-        }
-        else if (e.PropertyName == nameof(ProjectEnvironmentItemViewModel.Name))
-        {
-            NotifySelectionState();
-            _messenger?.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
-        }
     }
 
     private void UpdateSelectionFlags(ProjectEnvironmentItemViewModel? selected)

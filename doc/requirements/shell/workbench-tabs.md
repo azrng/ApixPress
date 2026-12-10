@@ -3,7 +3,7 @@ doc_id: REQ-002
 doc_type: requirement
 module: shell
 status: approved
-last_updated: 2026-11-08
+last_updated: 2026-12-10
 source: 原 doc/requirement.md §12（迁移，草案→已实施状态修正）
 related_docs:
   design: ../design/main-window-tabs.md
@@ -37,6 +37,8 @@ related_docs:
 ## 12.4 关键约束
 
 首页支持新建项目弹框（名称+备注）；项目 Tab 可关闭且不影响数据；Tab 切换恢复对应环境/历史/工作区状态；环境修改真实落库；快捷请求支持环境变量解析。
+
+环境编辑显示未保存状态，保存成功后地址和变量统一生效；新建环境保存后由用户主动激活。未保存内容在当前项目会话内保留，关闭项目或应用后不保留。详细规则见 [多项目与多环境设计](../../design/project-workspace.md)。
 
 ## 12.5 待确认项（已按实现拍板）
 

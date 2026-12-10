@@ -79,6 +79,66 @@ public sealed class EnvironmentVariableService : IEnvironmentVariableService, IT
         return ResultModel<ProjectEnvironmentDto>.Success(ToEnvironmentDto(entity));
     }
 
+    public async Task<IResultModel<EnvironmentConfigurationDto>> SaveConfigurationAsync(
+        ProjectEnvironmentDto environment, IReadOnlyList<EnvironmentVariableDto> variables, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(environment.ProjectId) || string.IsNullOrWhiteSpace(environment.Name))
+        {
+            return ResultModel<EnvironmentConfigurationDto>.Failure("环境所属项目和名称不能为空。", "environment_required");
+        }
+
+        var existing = string.IsNullOrWhiteSpace(environment.Id)
+            ? null : await _projectEnvironmentRepository.GetByIdAsync(environment.Id, cancellationToken);
+        if (existing is not null && !string.Equals(existing.ProjectId, environment.ProjectId, StringComparison.OrdinalIgnoreCase))
+        {
+            return ResultModel<EnvironmentConfigurationDto>.Failure("环境不属于当前项目。", "environment_project_mismatch");
+        }
+        var duplicate = await _projectEnvironmentRepository.GetByNameAsync(environment.ProjectId, environment.Name, cancellationToken);
+        if (duplicate is not null && !string.Equals(duplicate.Id, environment.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            return ResultModel<EnvironmentConfigurationDto>.Failure("同一项目下环境名称不能重复。", "environment_name_duplicated");
+        }
+
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var variable in variables)
+        {
+            if (string.IsNullOrWhiteSpace(variable.Key) || string.Equals(variable.Key, "baseUrl", StringComparison.OrdinalIgnoreCase) || !keys.Add(variable.Key))
+            {
+                return ResultModel<EnvironmentConfigurationDto>.Failure("变量名不能为空、重复或使用保留名称 BaseUrl。", "environment_key_invalid");
+            }
+        }
+
+        var current = await _projectEnvironmentRepository.GetByProjectAsync(environment.ProjectId, cancellationToken);
+        var entity = new ProjectEnvironmentEntity
+        {
+            Id = string.IsNullOrWhiteSpace(environment.Id) ? Guid.NewGuid().ToString("N") : environment.Id,
+            ProjectId = environment.ProjectId,
+            Name = environment.Name,
+            BaseUrl = NormalizeBaseUrl(environment.BaseUrl),
+            IsActive = existing?.IsActive ?? current.Count == 0,
+            SortOrder = existing?.SortOrder ?? environment.SortOrder,
+            SourceProjectId = existing?.SourceProjectId ?? environment.SourceProjectId,
+            SourceId = existing?.SourceId ?? environment.SourceId,
+            CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+        var entities = variables.Select(variable => BuildVariableEntity(new EnvironmentVariableDto
+        {
+            Id = variable.Id,
+            EnvironmentId = entity.Id,
+            EnvironmentName = entity.Name,
+            Key = variable.Key,
+            Value = variable.Value,
+            IsEnabled = variable.IsEnabled
+        }, entity.Name)).ToList();
+        await _projectEnvironmentRepository.UpsertConfigurationAsync(entity, entities, cancellationToken);
+        return ResultModel<EnvironmentConfigurationDto>.Success(new EnvironmentConfigurationDto
+        {
+            Environment = ToEnvironmentDto(entity),
+            Variables = entities.Select(ToVariableDto).ToList()
+        });
+    }
+
     public async Task<IResultModel<ProjectEnvironmentDto>> SetActiveEnvironmentAsync(string projectId, string environmentId, CancellationToken cancellationToken)
     {
         var environment = await _projectEnvironmentRepository.GetByIdAsync(environmentId, cancellationToken);

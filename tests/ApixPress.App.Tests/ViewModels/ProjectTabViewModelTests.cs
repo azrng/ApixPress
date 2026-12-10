@@ -1102,6 +1102,8 @@ public sealed partial class ProjectTabViewModelTests
         var createFolderDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.WorkspaceCreateFolderDialogView());
         var deleteConfirmDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.WorkspaceDeleteConfirmDialogView());
         var requestCaseDeleteConfirmDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.RequestCaseDeleteConfirmDialogView());
+        var environmentDrawerException = Record.Exception(() => new ApixPress.App.Views.Controls.EnvironmentDrawerView());
+        var environmentToolbarException = Record.Exception(() => new ApixPress.App.Views.Controls.ProjectWorkspaceToolbarView { DataContext = viewModel });
         var bodyTabException = Record.Exception(() => new ApixPress.App.Views.Controls.HttpInterfaceBodyTabView
         {
             DataContext = viewModel
@@ -1139,6 +1141,8 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Null(createFolderDialogException);
         Assert.Null(deleteConfirmDialogException);
         Assert.Null(requestCaseDeleteConfirmDialogException);
+        Assert.Null(environmentDrawerException);
+        Assert.Null(environmentToolbarException);
         Assert.Null(bodyTabException);
         Assert.Null(headersTabException);
         Assert.Null(responseSearchException);
@@ -1402,18 +1406,42 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal("https://api.demo.local", viewModel.Editor.CurrentEditorBaseUrlCaption);
 
         await viewModel.EnvironmentPanel.AddEnvironmentCommand.ExecuteAsync(null);
-        var created = viewModel.EnvironmentPanel.SelectedEnvironment!;
-        Assert.Equal(created.Id, environmentService.LastActivatedEnvironmentId);
-        Assert.Equal("当前环境未配置 BaseUrl", viewModel.Editor.CurrentEditorBaseUrlCaption);
+        var created = viewModel.EnvironmentPanel.Environments.Last();
+        Assert.NotEqual(created, viewModel.EnvironmentPanel.SelectedEnvironment);
+        Assert.Null(environmentService.LastActivatedEnvironmentId);
+        Assert.True(created.HasUnsavedChanges);
+        Assert.Equal("https://api.demo.local", viewModel.Editor.CurrentEditorBaseUrlCaption);
 
         created.BaseUrl = "https://new.example.com";
+        viewModel.EnvironmentPanel.SelectEnvironmentCommand.Execute(created);
+        Assert.Equal("https://api.demo.local", viewModel.Editor.CurrentEditorBaseUrlCaption);
+        await viewModel.EnvironmentPanel.SaveEnvironmentCommand.ExecuteAsync(created);
+        Assert.False(created.HasUnsavedChanges);
+        viewModel.EnvironmentPanel.SelectEnvironmentCommand.Execute(created);
+        Assert.Equal(created.Id, environmentService.LastActivatedEnvironmentId);
         Assert.Equal("https://new.example.com", viewModel.Editor.CurrentEditorBaseUrlCaption);
         Assert.Contains("https://new.example.com/orders", viewModel.Editor.ResolvedRequestPreviewText);
+
+        created.BaseUrl = "https://draft.example.com";
+        created.Variables.Add(new EnvironmentVariableItemViewModel { EnvironmentId = created.Id, Key = "token", Value = "draft", IsEnabled = true });
+        viewModel.Editor.RequestUrl = "/orders?token={{token}}";
+        Assert.True(created.HasUnsavedChanges);
+        Assert.Equal("https://new.example.com", viewModel.Editor.CurrentEditorBaseUrlCaption);
+        Assert.DoesNotContain("token=draft", viewModel.Editor.ResolvedRequestPreviewText);
+        await viewModel.EnvironmentPanel.SaveEnvironmentCommand.ExecuteAsync(created);
+        Assert.Equal("https://draft.example.com", viewModel.Editor.CurrentEditorBaseUrlCaption);
+        Assert.Contains("token=draft", viewModel.Editor.ResolvedRequestPreviewText);
+        var variable = Assert.Single(created.Variables);
+        viewModel.EnvironmentPanel.RemoveVariableCommand.Execute(variable);
+        Assert.True(created.HasUnsavedChanges);
+        Assert.Contains("token=draft", viewModel.Editor.ResolvedRequestPreviewText);
+        await viewModel.EnvironmentPanel.SaveEnvironmentCommand.ExecuteAsync(created);
+        Assert.DoesNotContain("token=draft", viewModel.Editor.ResolvedRequestPreviewText);
 
         viewModel.EnvironmentPanel.SelectEnvironmentCommand.Execute(viewModel.EnvironmentPanel.Environments[0]);
         Assert.Equal("https://api.demo.local", viewModel.Editor.CurrentEditorBaseUrlCaption);
         viewModel.EnvironmentPanel.SelectEnvironmentCommand.Execute(created);
-        Assert.Equal("https://new.example.com", viewModel.Editor.CurrentEditorBaseUrlCaption);
+        Assert.Equal("https://draft.example.com", viewModel.Editor.CurrentEditorBaseUrlCaption);
     }
 
     [Fact]

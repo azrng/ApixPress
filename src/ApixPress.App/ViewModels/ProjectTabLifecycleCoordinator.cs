@@ -78,6 +78,7 @@ internal sealed class ProjectTabLifecycleCoordinator
         _import.DismissDialog();
         _import.ResetImportedDocuments();
         _workspace.ResetToLanding();
+        _environmentPanel.ClearProjectContext();
         await LoadWorkspaceAsync();
         _shell.ShowProjectSettingsSection();
         _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.BindingsChanged));
@@ -174,7 +175,7 @@ internal sealed class ProjectTabLifecycleCoordinator
     {
         _hostContext.Messenger.Send(new StatusMessageRequest(environment is null
             ? "当前项目尚未配置环境。"
-            : $"当前环境已切换为：{environment.Name}"));
+            : $"当前环境已切换为：{environment.SavedName}"));
         NotifyWorkspaceEditorState();
     }
 

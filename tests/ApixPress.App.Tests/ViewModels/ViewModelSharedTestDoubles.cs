@@ -86,6 +86,19 @@ public static class ViewModelSharedTestDoubles
             }));
         }
 
+        public Task<IResultModel<EnvironmentConfigurationDto>> SaveConfigurationAsync(ProjectEnvironmentDto environment, IReadOnlyList<EnvironmentVariableDto> variables, CancellationToken cancellationToken)
+        {
+            if (ShouldFailEnvironmentSave)
+            {
+                return Task.FromResult<IResultModel<EnvironmentConfigurationDto>>(ResultModel<EnvironmentConfigurationDto>.Failure(EnvironmentSaveFailureMessage, "environment_save_failed"));
+            }
+            return Task.FromResult<IResultModel<EnvironmentConfigurationDto>>(ResultModel<EnvironmentConfigurationDto>.Success(new EnvironmentConfigurationDto
+            {
+                Environment = environment,
+                Variables = variables.ToList()
+            }));
+        }
+
         // 默认模拟真实规则：环境已有 BaseUrl 时导入不同步；置为 true 可模拟空环境被填充
         public bool ApplyImportedBaseUrlEnabled { get; set; }
 

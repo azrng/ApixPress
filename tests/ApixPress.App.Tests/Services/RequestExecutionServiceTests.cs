@@ -322,6 +322,23 @@ public sealed class RequestExecutionServiceTests
     }
 
     [Fact]
+    public async Task SendAsync_ShouldUseEnvironmentVariableSnapshot()
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
+        var result = await service.SendAsync(new RequestSnapshotDto { Method = "GET", Url = "/{{token}}" },
+            new ProjectEnvironmentDto
+            {
+                Id = "env-1", BaseUrl = "https://api.example.com",
+                ExecutionVariables = [new EnvironmentVariableDto { Key = "token", Value = "saved", IsEnabled = true }]
+            }, CancellationToken.None);
+        Assert.True(result.IsSuccess);
+        Assert.Equal("https://api.example.com/saved", result.Data!.ActualRequest!.Url);
+    }
+
+    [Fact]
     public async Task SendAsync_ShouldCaptureActualRequestSnapshot()
     {
         var handler = new CapturingHttpMessageHandler();

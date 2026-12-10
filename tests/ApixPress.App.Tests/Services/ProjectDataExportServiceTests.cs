@@ -840,6 +840,7 @@ public sealed class ProjectDataExportServiceTests
         public Task<ProjectEnvironmentEntity?> GetByNameAsync(string projectId, string name, CancellationToken cancellationToken)
             => Task.FromResult(Environments.FirstOrDefault(item => item.ProjectId == projectId && item.Name == name));
         public Task UpsertAsync(ProjectEnvironmentEntity entity, CancellationToken cancellationToken) => Task.CompletedTask;
+        public Task UpsertConfigurationAsync(ProjectEnvironmentEntity entity, IReadOnlyList<EnvironmentVariableEntity> variables, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task SetActiveAsync(string projectId, string environmentId, CancellationToken cancellationToken) => Task.CompletedTask;
         public Task DeleteAsync(string id, CancellationToken cancellationToken) => Task.CompletedTask;
     }

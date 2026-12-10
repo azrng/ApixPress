@@ -646,6 +646,9 @@ public sealed partial class MainWindowViewModelTests
             }));
         }
 
+        public Task<IResultModel<EnvironmentConfigurationDto>> SaveConfigurationAsync(ProjectEnvironmentDto environment, IReadOnlyList<EnvironmentVariableDto> variables, CancellationToken cancellationToken)
+            => Task.FromResult<IResultModel<EnvironmentConfigurationDto>>(ResultModel<EnvironmentConfigurationDto>.Success(new EnvironmentConfigurationDto { Environment = environment, Variables = variables }));
+
         public Task<ProjectEnvironmentDto?> ApplyImportedBaseUrlAsync(string projectId, string baseUrl, CancellationToken cancellationToken)
         {
             return Task.FromResult<ProjectEnvironmentDto?>(null);

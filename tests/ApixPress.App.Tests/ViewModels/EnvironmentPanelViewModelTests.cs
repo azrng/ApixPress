@@ -6,6 +6,30 @@ namespace ApixPress.App.Tests.ViewModels;
 public sealed class EnvironmentPanelViewModelTests
 {
     [Fact]
+    public async Task ReloadProject_ShouldPreserveUnsavedEnvironmentDrafts()
+    {
+        var viewModel = new EnvironmentPanelViewModel(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService());
+        await viewModel.LoadProjectAsync("proj-1");
+        var active = viewModel.SelectedEnvironment!;
+        active.BaseUrl = "https://draft.example";
+        viewModel.AddVariableCommand.Execute(active);
+        active.Variables[0].Key = "token";
+        active.Variables[0].Value = "draft";
+        await viewModel.AddEnvironmentCommand.ExecuteAsync(null);
+        var created = viewModel.Environments.Last();
+        created.BaseUrl = "https://new.example";
+
+        await viewModel.LoadProjectAsync("proj-1");
+
+        Assert.Same(active, viewModel.SelectedEnvironment);
+        Assert.Equal("https://draft.example", active.BaseUrl);
+        Assert.Equal("https://api.demo.local", active.SavedBaseUrl);
+        Assert.Equal("draft", Assert.Single(active.Variables).Value);
+        Assert.Contains(created, viewModel.Environments);
+        Assert.False(created.IsPersisted);
+    }
+
+    [Fact]
     public void EnvironmentItemVariables_ShouldUpdateDerivedState()
     {
         var viewModel = new EnvironmentPanelViewModel(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService());

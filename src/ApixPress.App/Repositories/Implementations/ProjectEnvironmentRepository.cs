@@ -127,6 +127,42 @@ public sealed class ProjectEnvironmentRepository : IProjectEnvironmentRepository
         });
     }
 
+    public async Task UpsertConfigurationAsync(ProjectEnvironmentEntity entity, IReadOnlyList<EnvironmentVariableEntity> variables, CancellationToken cancellationToken)
+    {
+        const string environmentSql = """
+            insert into project_environments (id, project_id, name, base_url, is_active, sort_order, source_project_id, source_id, created_at, updated_at)
+            values (@Id, @ProjectId, @Name, @BaseUrl, @IsActive, @SortOrder, @SourceProjectId, @SourceId, @CreatedAt, @UpdatedAt)
+            on conflict(id) do update set name = excluded.name, base_url = excluded.base_url,
+                is_active = excluded.is_active, sort_order = excluded.sort_order, updated_at = excluded.updated_at
+            """;
+        const string variableSql = """
+            insert into environment_variables (id, environment_id, environment_name, key, value, is_enabled)
+            values (@Id, @EnvironmentId, @EnvironmentName, @Key, @Value, @IsEnabled)
+            """;
+
+        await Task.Run(async () =>
+        {
+            using var connection = _connectionFactory.CreateConnection();
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            if (entity.IsActive)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    "update project_environments set is_active = 0 where project_id = @ProjectId and id <> @Id",
+                    entity, transaction, cancellationToken: cancellationToken));
+            }
+
+            await connection.ExecuteAsync(new CommandDefinition(environmentSql, entity, transaction, cancellationToken: cancellationToken));
+            await connection.ExecuteAsync(new CommandDefinition(
+                "delete from environment_variables where environment_id = @Id", entity, transaction, cancellationToken: cancellationToken));
+            if (variables.Count > 0)
+            {
+                await connection.ExecuteAsync(new CommandDefinition(variableSql, variables, transaction, cancellationToken: cancellationToken));
+            }
+            transaction.Commit();
+        });
+    }
+
     public async Task SetActiveAsync(string projectId, string environmentId, CancellationToken cancellationToken)
     {
         // 连接打开、事务与提交整体放入线程池：Commit 不阻塞 UI 线程

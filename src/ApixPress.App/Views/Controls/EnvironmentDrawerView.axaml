@@ -19,7 +19,7 @@
     <Grid ColumnDefinitions="*,Auto"
           ColumnSpacing="{StaticResource Space.2}">
       <TextBlock Classes="CaptionText"
-                 Text="点卡片任意处切换激活 · 发送时自动替换 {{变量名}} · 禁用变量不参与请求"
+                 Text="修改保存后生效 · 新环境保存后可激活 · 禁用变量不参与请求"
                  TextTrimming="CharacterEllipsis"
                  VerticalAlignment="Center" />
       <Button Grid.Column="1"
@@ -43,6 +43,7 @@
               <Grid>
                 <Button Classes="EnvironmentCardActivationSurface"
                         IsVisible="{Binding !IsActive}"
+                        IsEnabled="{Binding IsPersisted}"
                         Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).EnvironmentPanel.SelectEnvironmentCommand}"
                         CommandParameter="{Binding}" />
                 <StackPanel Spacing="{StaticResource Space.2}">
@@ -69,6 +70,7 @@
                     <Button Grid.Column="2"
                             Classes="EnvCardGhostButton"
                             IsVisible="{Binding !IsActive}"
+                            IsEnabled="{Binding IsPersisted}"
                             Content="设为激活"
                             Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).EnvironmentPanel.SelectEnvironmentCommand}"
                             CommandParameter="{Binding}" />
@@ -129,7 +131,7 @@
                           <u:PopConfirm Grid.Column="3"
                                         Placement="Left"
                                         PopupHeader="确认删除该环境变量？"
-                                        PopupContent="删除后当前环境下对应的变量引用会立即失效。"
+                                        PopupContent="保存环境后，该变量将不再参与请求。"
                                         ConfirmCommand="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).EnvironmentPanel.RemoveVariableCommand}"
                                         ConfirmCommandParameter="{Binding}">
                             <u:IconButton Classes="Danger"
@@ -143,6 +145,7 @@
                   </ItemsControl>
 
                   <!-- 卡尾：逐卡保存降为轻按钮（全局「保存全部环境」是唯一主按钮） -->
+                  <TextBlock Classes="CaptionText" Text="有未保存修改" IsVisible="{Binding HasUnsavedChanges}" />
                   <Button Classes="EnvCardGhostButton"
                           Content="保存本环境"
                           HorizontalAlignment="Right"
@@ -162,7 +165,7 @@
           ColumnDefinitions="*,Auto"
           ColumnSpacing="{StaticResource Space.3}">
       <TextBlock Classes="CaptionText"
-                 Text="未保存的修改关闭抽屉后仍保留在卡片中"
+                 Text="未保存的修改仅保留在当前项目会话中，不参与请求"
                  TextWrapping="Wrap"
                  VerticalAlignment="Center" />
       <Button Grid.Column="1"

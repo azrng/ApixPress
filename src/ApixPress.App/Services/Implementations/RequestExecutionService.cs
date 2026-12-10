@@ -67,9 +67,13 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         {
             var shellSettingsResult = await _appShellSettingsService.LoadAsync(cancellationToken);
             var shellSettings = shellSettingsResult.Data ?? new AppShellSettingsDto();
-            var activeVariables = new Dictionary<string, string>(
-                await _environmentVariableService.GetActiveDictionaryAsync(environment.Id, cancellationToken),
-                StringComparer.OrdinalIgnoreCase);
+            var savedVariables = environment.ExecutionVariables is null
+                ? await _environmentVariableService.GetActiveDictionaryAsync(environment.Id, cancellationToken)
+                : environment.ExecutionVariables
+                    .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Key))
+                    .GroupBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.OrdinalIgnoreCase);
+            var activeVariables = new Dictionary<string, string>(savedVariables, StringComparer.OrdinalIgnoreCase);
             var resolvedBaseUrl = ReplaceVariables(environment.BaseUrl, activeVariables);
             if (!string.IsNullOrWhiteSpace(resolvedBaseUrl))
             {

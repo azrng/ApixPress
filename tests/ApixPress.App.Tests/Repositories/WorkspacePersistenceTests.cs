@@ -897,6 +897,52 @@ public sealed partial class WorkspacePersistenceTests
     }
 
     [Fact]
+    public async Task EnvironmentConfiguration_ShouldSaveTogetherAndRemoveLastVariable()
+    {
+        using var factory = new TestSqliteConnectionFactory();
+        await factory.InitializeAsync();
+        var repository = new ProjectEnvironmentRepository(factory);
+        var projects = new ProjectWorkspaceService(new ProjectWorkspaceRepository(factory), repository);
+        var service = new EnvironmentVariableService(new EnvironmentVariableRepository(factory), repository);
+        var project = (await projects.SaveAsync(new ProjectWorkspaceDto { Name = "配置事务" }, CancellationToken.None)).Data!;
+        var original = Assert.Single(await service.GetEnvironmentsAsync(project.Id, CancellationToken.None));
+        var draft = new ProjectEnvironmentDto { Id = original.Id, ProjectId = project.Id, Name = original.Name, BaseUrl = "https://saved.example", SortOrder = original.SortOrder };
+        var saved = await service.SaveConfigurationAsync(draft, [new EnvironmentVariableDto { Key = "token", Value = "saved", IsEnabled = true }], CancellationToken.None);
+        Assert.True(saved.IsSuccess);
+        Assert.Equal("saved", (await service.GetActiveDictionaryAsync(original.Id, CancellationToken.None))["token"]);
+
+        var invalid = await service.SaveConfigurationAsync(new ProjectEnvironmentDto { Id = original.Id, ProjectId = project.Id, Name = original.Name, BaseUrl = "https://invalid.example" },
+            [new EnvironmentVariableDto { Key = "baseUrl", Value = "invalid" }], CancellationToken.None);
+        Assert.False(invalid.IsSuccess);
+        Assert.Equal("https://saved.example", (await service.GetEnvironmentsAsync(project.Id, CancellationToken.None)).Single().BaseUrl);
+        Assert.Equal("saved", (await service.GetActiveDictionaryAsync(original.Id, CancellationToken.None))["token"]);
+
+        Assert.True((await service.SaveConfigurationAsync(draft, [], CancellationToken.None)).IsSuccess);
+        Assert.Empty(await service.GetVariablesAsync(original.Id, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task EnvironmentConfigurationRepository_ShouldRollbackAddressWhenVariableInsertFails()
+    {
+        using var factory = new TestSqliteConnectionFactory();
+        await factory.InitializeAsync();
+        var repository = new ProjectEnvironmentRepository(factory);
+        var projects = new ProjectWorkspaceService(new ProjectWorkspaceRepository(factory), repository);
+        var project = (await projects.SaveAsync(new ProjectWorkspaceDto { Name = "事务回滚" }, CancellationToken.None)).Data!;
+        var environment = Assert.Single(await repository.GetByProjectAsync(project.Id, CancellationToken.None));
+        var previous = environment.BaseUrl;
+        environment.BaseUrl = "https://rollback.example";
+        var variables = new[]
+        {
+            new EnvironmentVariableEntity { Id = "duplicate", EnvironmentId = environment.Id, Key = "a", Value = "1" },
+            new EnvironmentVariableEntity { Id = "duplicate", EnvironmentId = environment.Id, Key = "b", Value = "2" }
+        };
+        await Assert.ThrowsAnyAsync<Exception>(() => repository.UpsertConfigurationAsync(environment, variables, CancellationToken.None));
+        Assert.Equal(previous, (await repository.GetByIdAsync(environment.Id, CancellationToken.None))!.BaseUrl);
+        Assert.Empty(await new EnvironmentVariableRepository(factory).GetByEnvironmentAsync(environment.Id, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task EnvironmentVariableService_ShouldTrimTrailingSlashWhenSavingBaseUrl()
     {
         using var factory = new TestSqliteConnectionFactory();
