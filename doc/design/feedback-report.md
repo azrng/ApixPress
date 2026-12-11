@@ -13,6 +13,7 @@
 - 报告正文：环境（版本/OS/区域/.NET）+ 设置快照（不含存储目录）+ 项目数量（不列名称）+ 最近日志尾部。
 - 报告预览为只读等宽文本域；操作按钮：「在 GitHub 上反馈」（主按钮，打开 `Feedback:IssuesUrl`）、「复制反馈内容」、「保存为文本文件」（*.md 保存对话框）、「打开日志目录」（explorer）。
 - 不设邮箱兜底；两个开关偏好随壳层设置持久化（`FeedbackMaskNames` / `FeedbackIncludeLogs`，JSON 文件迁移零成本）。
+- 日志本体只保留最近 7 天（`Helpers/LogRetention`：启动即清 + 24h 周期，删除 7 天未写入的 crash/perf 日志），报告附录的日志集合天然有界。
 
 ## 实现
 | 件 | 位置 |

@@ -84,6 +84,8 @@ public partial class MainWindow : Window
             await PerfLog.MeasureAsync("启动·主视图模型初始化", () => _viewModel.InitializeAsync());
             // 历史保留策略在 DB 就绪后启动：立即清理一次过期记录，之后每 24 小时重复
             _historyRetentionService.Start();
+            // 日志保留策略（T143）：crash/perf 日志只留最近 7 天，同款启动即清 + 24h 周期
+            LogRetention.Start();
         });
     }
 
@@ -100,6 +102,7 @@ public partial class MainWindow : Window
         }
 
         _historyRetentionService.Stop();
+        LogRetention.Stop();
         _viewModel.Dispose();
     }
 
