@@ -1,3 +1,4 @@
+using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Interfaces;
 
 namespace ApixPress.App.Views.Preview;
@@ -11,4 +12,5 @@ internal interface IAppearancePreviewData : IAppShellSettingsService
     bool FailBackground { get; set; }
     Task<string?> ChooseBackgroundAsync();
     Task<string> SendAsync();
+    ApiImportPreviewDto CreateImportConflictPreview();
 }

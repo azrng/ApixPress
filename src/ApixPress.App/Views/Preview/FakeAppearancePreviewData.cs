@@ -67,4 +67,28 @@ internal sealed class FakeAppearancePreviewData : IAppearancePreviewData
             }
             """;
     }
+
+    public ApiImportPreviewDto CreateImportConflictPreview()
+    {
+        const string document = "示例项目 API";
+        const int conflictCount = 206;
+        const int newCount = 12;
+        string[] methods = ["GET", "POST", "PUT", "DELETE", "PATCH"];
+        string[] resources = ["orders", "payments", "products", "customers", "addresses"];
+        return new ApiImportPreviewDto
+        {
+            DocumentName = document,
+            ConflictCount = conflictCount,
+            NewEndpointCount = newCount,
+            TotalEndpointCount = conflictCount + newCount,
+            ConflictItems = Enumerable.Range(1, conflictCount)
+                .Select(number => new ApiImportConflictDto
+                {
+                    Method = methods[(number - 1) % methods.Length],
+                    Path = $"/api/v1/{resources[(number - 1) % resources.Length]}/{number}/{{id}}",
+                    ExistingDocumentName = document
+                })
+                .ToList()
+        };
+    }
 }

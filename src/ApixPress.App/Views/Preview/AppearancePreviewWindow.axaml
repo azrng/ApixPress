@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:preview="using:ApixPress.App.Views.Preview"
         xmlns:controls="using:ApixPress.App.Views.Controls"
+        xmlns:u="https://irihi.tech/ursa"
         x:Class="ApixPress.App.Views.Preview.AppearancePreviewWindow"
         x:DataType="preview:AppearancePreviewViewModel"
         Title="ApixPress · 换肤预览"
@@ -156,6 +157,7 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
+              <Button Content="预览同名接口确认" Click="OnPreviewImportConflictClick" />
             </StackPanel>
           </TabItem>
         </TabControl>
@@ -170,5 +172,6 @@
         </ScrollViewer>
       </Border>
     </Grid>
+    <u:OverlayDialogHost Grid.RowSpan="2" />
   </Grid>
 </Window>

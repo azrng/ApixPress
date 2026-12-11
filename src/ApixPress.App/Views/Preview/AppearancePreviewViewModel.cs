@@ -72,4 +72,11 @@ internal sealed partial class AppearancePreviewViewModel : ObservableObject
 
     [RelayCommand]
     private void PreviewImport() => ImportError = "无法读取所选文件，请选择有效的 OpenAPI 文档。";
+
+    internal ImportOverwriteConfirmDialogViewModel CreateImportConflictDialog()
+    {
+        Project.Import.PendingImportPreview = _data.CreateImportConflictPreview();
+        Project.Import.ChooseOverwriteImportCommand.Execute(null);
+        return new ImportOverwriteConfirmDialogViewModel(Project.Import);
+    }
 }

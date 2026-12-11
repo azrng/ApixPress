@@ -50,12 +50,23 @@
                       <!-- Header 名：内置常用请求头候选 + 自由输入（T124），包含匹配不区分大小写；空输入点击或按 ↓ 展开全部候选 -->
                       <AutoCompleteBox Grid.Column="1"
                                        Classes="HeaderNameInput"
+                                       AutomationProperties.Name="Header 名"
                                        ItemsSource="{x:Static helpers:CommonRequestHeaders.Names}"
                                        FilterMode="Contains"
                                        MinimumPrefixLength="0"
                                        IsTextCompletionEnabled="False"
                                        PlaceholderText="输入或选择 Header 名"
-                                       Text="{Binding Name, Mode=TwoWay}" />
+                                       Text="{Binding Name, Mode=TwoWay}">
+                        <AutoCompleteBox.ItemTemplate>
+                          <DataTemplate x:DataType="x:String">
+                            <Border Classes="HeaderNameSuggestion">
+                              <TextBlock Classes="HeaderNameSuggestionLabel"
+                                         Text="{Binding}"
+                                         TextTrimming="CharacterEllipsis" />
+                            </Border>
+                          </DataTemplate>
+                        </AutoCompleteBox.ItemTemplate>
+                      </AutoCompleteBox>
                       <TextBox Grid.Column="2" Classes="ParameterInput HttpTableInput" Text="{Binding Value}" PlaceholderText="例如：Bearer {{token}}" />
                       <TextBox Grid.Column="3" Classes="ParameterInput HttpTableInput" Text="{Binding Description}" PlaceholderText="说明" />
                       <u:IconButton Grid.Column="4"

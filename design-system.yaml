@@ -366,6 +366,11 @@ layout:
     card_gap: 16
     form_column_gap: 16
     form_row_gap: 12
+    http_request:
+      method_selector_min_width: 84
+      method_menu_width: 116
+      header_suggestions_min_width: 160
+      header_suggestions_max_height: 228
     http_response:
       waiting_card_width: 456
       waiting_icon_size: 36
@@ -420,7 +425,11 @@ dialogs:
     md: 640
     lg: 860
     project_import: 520
+    import_conflict_confirmation: 680
   project_import_drop_zone_min_height: 148
+  import_conflict_confirmation:
+    max_height: 568
+    list_max_height: 272
 
 forms:
   rules:
