@@ -1,9 +1,6 @@
-API 协作平台需求文档
+# ApixPress
 
-一、项目概述
-
-项目名称：API协作平台
-项目目标：开发一个基础的API调试和管理工具，类似ApixPress风格，支持创建项目，Swagger导入、HTTP请求调试和用例保存
+本地单用户 API 联调桌面工具（Windows x64）：导入 OpenAPI 文档 → 管理接口 → 环境变量 → 发送调试请求 → 保存用例与历史。以「项目」为工作区单元，接口文档、环境、用例和请求历史随项目隔离，数据本地 SQLite 持久化。
 
 ## 界面预览
 
@@ -15,174 +12,97 @@ API 协作平台需求文档
 
 ![ApixPress 导入窗口，已选择 OpenAPI JSON 文件，底部可开始导入](doc/screenshots/import-openapi.png)
 
-二、核心功能需求
-
-2.1 Swagger导入功能
-
-功能描述：支持导入Swagger/OpenAPI规范的API文档
-
-详细需求：
-
-1. 文件格式支持
-
-  • 支持导入JSON格式的Swagger文档
-
-  • 文件大小限制：≤ 20MB
-
-2. 导入方式
-
-  • 本地文件上传
-
-  • URL导入（通过输入Swagger文档的URL地址）
-
-  • 拖拽上传支持
-
-3. 数据解析
-
-  • 解析接口基本信息：名称、路径、方法、描述
-
-  • 解析请求参数：查询参数、路径参数、请求头、请求体
-
-  • 解析响应信息：状态码、响应示例
-
-  • 解析数据模型（Schemas）
-
-4. 数据展示
-
-  • 以树形结构展示接口列表
-
-  • 按API分组显示
-
-  • 支持搜索和筛选接口
-
-2.2 请求调试功能
-
-功能描述：支持发送和调试HTTP请求
-
-详细需求：
-
-1. 请求配置区
-
-  • 请求方法选择：GET、POST、PUT、DELETE
-
-  • URL输入框：支持路径参数占位符（如 /api/users/:id）
-
-  • 参数自动补全提示
-
-2. 请求参数设置
-
-  • 查询参数：支持键值对形式，支持批量编辑
-
-  • 路径参数：自动从URL中提取并填充
-
-  • 请求头：支持常用请求头预设，支持自定义
-
-  • 请求体：
-
-   ◦ Raw格式：支持Text、JSON、XML、HTML
-
-   ◦ Form-data：文件上传支持
-
-   ◦ x-www-form-urlencoded
-
-   ◦ 二进制文件上传
-
-  • Cookie管理：支持设置和自动携带Cookie
-
-3. 请求发送与响应
-
-  • 发送请求按钮，支持快捷键（Ctrl+Enter）
-
-  • Ctrl+S 保存当前请求；已保存的快捷请求直接更新，首次保存填写名称。快捷请求可用“另存为”或 Ctrl+Shift+S 创建独立副本。
-
-  • Ctrl+W 关闭请求标签；Ctrl+Shift+T 恢复当前项目最近关闭的标签（最多 10 项，保留未保存配置和响应，仅限当前项目会话）。标签栏“所有标签”可切换被遮挡的标签。
-
-  • Ctrl+F 聚焦响应正文查找。查找针对当前展示正文，高亮匹配并显示当前位置。Enter / Shift+Enter 跳到下一个 / 上一个匹配。截断时，响应区和复制菜单会标明当前为预览。
-
-  • 切回请求标签或恢复已关闭标签时，可从上次的响应正文阅读位置继续查看。收到新响应后，正文从顶部开始。
-
-  • 不同请求标签可以并发发送，取消只影响当前标签；网络失败也写入历史，详情保留请求快照与错误信息。
-
-  • 响应状态显示：状态码、响应时间、响应大小
-
-  • 响应内容展示：
-
-   ◦ 格式化JSON/XML
-
-   ◦ 下载文件
-
-  • 响应头展示
-
-  • 网络日志：请求详情、重定向信息
-
-4. 高级功能
-
-  • 环境变量支持：{{baseURL}}、{{token}}
-
-  • 请求前/后脚本（基础版支持变量设置）
-
-  • SSL证书忽略选项（开发环境用）
-
-2.3 用例保存与管理
-
-功能描述：保存和复用API请求用例
-
-详细需求：
-
-1. 用例保存
-
-  • 保存当前请求所有配置：URL、方法、参数、请求体、请求头
-
-  • 支持保存为用例集合（项目/分组）
-
-  • 可添加用例描述和标签
-
-  • 支持保存为模板
-
-2. 用例管理
-
-  • 用例列表展示
-
-  • 用例分类/分组管理
-
-  • 最近使用记录
-
-3. 用例操作
-
-  • 快速加载用例
-
-  • 复制用例创建新请求
-
-4. 数据存储
-
-  • 本地存储方案：sqlite + 本地备份
-
-  • 设置中心提供“存储”分组，可选择数据库存储目录；默认数据库目录位于用户本地应用数据目录（Windows 下为 `%LOCALAPPDATA%\ApixPress\data`），目录设置保存到用户数据目录下的 `app-shell-settings.json`，数据库文件名固定为 `ApixPress.db`，重启后生效。
-
-  • 设置中心支持一键清空系统数据，执行前会弹出二次确认；该操作会删除所有项目、接口、用例、环境配置和请求历史记录。
-
-三、开发与发布说明
-
-开发验证的临时产物统一放在仓库根目录 `artifacts/`。构建规则会排除项目目录内 `artifacts/` 下的生成文件，避免它们被重复编译；该目录不参与源码提交。
-
-1. 桌面端主程序 `ApixPress` 默认按 `win-x64` 自包含单文件模式发布；更新流程已合并到主程序的隐藏更新模式中，不再发布独立更新器 exe。
-
-2. 根目录提供本地打包脚本，运行后会发布 Windows x64 单文件 exe：
-
-  • PowerShell：`.\package.ps1`
-
-  • 默认输出目录：`artifacts/package/win-x64`
-
-  • 默认输出文件：`artifacts/package/win-x64/ApixPress.exe`
-
-  • 可通过 `-OutputDirectory`、`-Runtime`、`-Configuration` 参数覆盖输出目录、运行时和构建配置。
-
-3. 主程序默认配置与数据库初始化脚本已内嵌到程序集：
-
-  • 内嵌默认配置：`appsettings.json`
-
-  • 内嵌迁移脚本：`Data/Migrations/001_Initial.sql`
-
-4. 若发布目录旁额外提供 `appsettings.json`，程序会优先使用内嵌默认配置，再叠加外部文件覆盖，便于按环境调整更新源或本地路径。
-
-5. GitHub Actions 发布工作流位于 `.github/workflows/release.yml`，当前只发布主程序，并将主程序发布目录压缩为更新包。
+## 技术栈
+
+| 项 | 选型 |
+| --- | --- |
+| 运行时 | .NET 11（`net11.0`） |
+| UI | Avalonia 12.2.1 + Semi.Avalonia 12.1.0.2 + Ursa 2.3.2 |
+| MVVM | CommunityToolkit.Mvvm 8.4.2 |
+| 数据访问 | Microsoft.Data.Sqlite 11.0.0 + Dapper 2.1.89 |
+| 编辑器 | Avalonia.AvaloniaEdit（JSON 高亮） |
+| 测试 | xUnit |
+
+## 项目结构
+
+```text
+src/ApixPress.App      桌面主程序（视图、ViewModel、服务、仓储、SQLite 迁移）
+src/ApixPress.Core     与 UI 无关的模型、消息与仓储契约
+tests/ApixPress.App.Tests  应用层单元测试
+tools/ApixPress.TestApi    本地全格式 HTTP 测试服务器（联调用，端点参考 httpbin）
+doc/                   需求、设计、契约与联调手册
+tasks/                 任务交接档案
+```
+
+## 环境要求
+
+- 开发：.NET 11 SDK（本机 `dotnet --version` 需为 11.x）。
+- 运行发布产物：自包含单文件 exe 免装运行时；framework-dependent 包需目标机安装 .NET 11 Desktop Runtime。
+- 仅支持 `win-x64`。
+
+## 快速开始
+
+```powershell
+dotnet build ApixPress.slnx          # 构建整个解决方案
+dotnet run --project src/ApixPress.App   # 开发态启动主程序
+dotnet test tests/ApixPress.App.Tests    # 运行单元测试
+```
+
+联调时先启动测试服务器，再在 ApixPress 中建环境变量 `baseURL = http://127.0.0.1:5180`：
+
+```powershell
+dotnet run --project tools/ApixPress.TestApi
+```
+
+完整回归步骤见 `doc/ApixPress-TestApi-联调测试流程.md`。
+
+## 使用说明
+
+### 打包发布
+
+| 脚本 | 形态 | 输出 |
+| --- | --- | --- |
+| `.\package.ps1` | 自包含单文件（默认，推荐） | `artifacts/package/win-x64/ApixPress.exe` |
+| `.\package-selfcontained.bat` | 自包含文件夹 + zip | `dist\apixpress-selfcontained`、`dist\ApixPress-selfcontained-win-x64.zip` |
+| `.\package-framework.bat` | framework-dependent + zip | `dist\apixpress-framework`、`dist\ApixPress-framework-win-x64.zip` |
+| `.\package-aot.bat` | NativeAOT 实验链路 | `dist\apixpress-aot`、`dist\ApixPress-aot-win-x64.zip` |
+
+`package.ps1` 可用 `-OutputDirectory`、`-Runtime`、`-Configuration` 覆盖输出目录、运行时与构建配置。更新流程内置在主程序的隐藏更新模式中，无独立更新器程序。
+
+### 配置与数据
+
+- 默认配置 `appsettings.json` 与迁移脚本 `Data/Migrations/001_Initial.sql` 内嵌到程序集；发布目录旁若再放一份 `appsettings.json`，程序先读内嵌默认值再叠加外部文件覆盖，便于按环境调整更新源或本地路径。
+- 数据库目录可在设置中心「存储」分组选择；默认为 `%LOCALAPPDATA%\ApixPress\data`，数据库文件名固定为 `ApixPress.db`。目录设置写在用户数据目录下的 `app-shell-settings.json`，重启后生效。
+- 崩溃与性能日志：`%LOCALAPPDATA%\ApixPress\logs`。
+- 设置中心支持一键清空系统数据（二次确认后删除全部项目、接口、用例、环境配置与请求历史）。
+
+开发验证的临时产物统一放仓库根 `artifacts/`，构建规则已排除该目录，不参与提交。
+
+### 快捷键
+
+| 快捷键 | 作用 |
+| --- | --- |
+| `Ctrl+Enter` | 发送当前请求 |
+| `Ctrl+S` | 保存当前请求；已保存的快捷请求直接更新，首次保存填写名称 |
+| `Ctrl+Shift+S` | 另存为独立副本 |
+| `Ctrl+W` | 关闭请求标签 |
+| `Ctrl+Shift+T` | 恢复本项目最近关闭的标签（最多 10 项，保留未保存配置与响应，仅当前项目会话） |
+| `Ctrl+F` | 聚焦响应正文查找，`Enter` / `Shift+Enter` 跳下一个 / 上一个匹配 |
+
+### 请求能力
+
+- 请求方法 GET/POST/PUT/DELETE；URL 支持路径参数占位符（如 `/api/users/:id`）与 `{{变量}}` 环境变量替换。
+- 参数：Query 键值对批量编辑、Path 参数自动提取、Header 常用预设与自定义、Cookie 设置与自动携带。
+- 请求体：Raw（Text/JSON/XML/HTML）、Form-data（含文件上传）、x-www-form-urlencoded、二进制文件。
+- 响应：状态码、耗时、大小、格式化 JSON/XML、响应头、下载文件、网络日志；大响应截断时正文与复制菜单标明当前为预览。
+- 多个标签可并发发送，取消只影响当前标签；网络失败同样写入历史并保留请求快照与错误信息。
+- SSL 证书忽略选项（开发环境用）。
+
+## 相关文档
+
+- 需求基线：[`doc/requirements/baseline.md`](doc/requirements/baseline.md)
+- 架构总览：[`doc/design/architecture.md`](doc/design/architecture.md)
+- 文档索引：[`doc/index.md`](doc/index.md)
+- 联调测试手册：[`doc/ApixPress-TestApi-联调测试流程.md`](doc/ApixPress-TestApi-联调测试流程.md)
+- AI 协作规则：[`AGENTS.md`](AGENTS.md)；活动任务：[`TASK.md`](TASK.md)
+- 发布工作流：`.github/workflows/release.yml`（仅发布主程序，发布目录压缩为更新包）
