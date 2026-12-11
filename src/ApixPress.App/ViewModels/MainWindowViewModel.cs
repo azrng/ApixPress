@@ -1,6 +1,6 @@
 using System.Collections.ObjectModel;
-using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
+using ApixPress.App.Helpers;
 using ApixPress.App.Services.Interfaces;
 using ApixPress.App.ViewModels.Base;
 using Irihi.Avalonia.Shared.Contracts;
@@ -206,7 +206,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
             syncService,
             () => this,
             () => RequestClose?.Invoke(this, DialogResult.None),
-            ResolveCurrentAppVersion(),
+            AppVersions.ResolveCurrentAppVersion(),
             message => StatusMessage = message,
             NotifyShellState,
             ClearSystemDataViews,
@@ -307,31 +307,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
         ProjectPanel.ProjectCreated -= OnProjectCreated;
         ProjectPanel.PropertyChanged -= OnProjectPanelPropertyChanged;
         ProjectPanel.Projects.CollectionChanged -= OnProjectsCollectionChanged;
-    }
-
-    private static string ResolveCurrentAppVersion()
-    {
-        var assembly = typeof(MainWindowViewModel).Assembly;
-        var informationalVersion = assembly
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-            ?.InformationalVersion;
-
-        if (!string.IsNullOrWhiteSpace(informationalVersion))
-        {
-            var metadataSeparatorIndex = informationalVersion.IndexOf('+');
-            if (metadataSeparatorIndex >= 0)
-            {
-                informationalVersion = informationalVersion[..metadataSeparatorIndex];
-            }
-
-            informationalVersion = informationalVersion.Trim();
-            if (!string.IsNullOrWhiteSpace(informationalVersion))
-            {
-                return informationalVersion;
-            }
-        }
-
-        return assembly.GetName().Version?.ToString() ?? "1.0.0.0";
     }
 
     private void ClearSystemDataViews()

@@ -299,7 +299,8 @@ public sealed partial class MainWindowViewModelTests
                 PackageFilePath = Path.Combine(workspaceDirectory, "package.zip"),
                 ExtractDirectory = Path.Combine(workspaceDirectory, "package"),
                 TargetDirectory = Path.GetTempPath(),
-                RestartExecutablePath = Path.Combine(Path.GetTempPath(), "ApixPress.exe")
+                RestartExecutablePath = Path.Combine(Path.GetTempPath(), "ApixPress.exe"),
+                TargetVersion = updateInfo.LatestVersion
             }));
         }
 
@@ -307,6 +308,36 @@ public sealed partial class MainWindowViewModelTests
         {
             ApplyCalls++;
             return Task.FromResult(ApplyResult ?? ResultModel<bool>.Success(true));
+        }
+
+        // 默认无待安装登记；置为 StagedPackage 可模拟"上次下载完还没装"的启动状态
+        public AppUpdateStagedPackageDto? PendingUpdate { get; set; }
+
+        public AppUpdateStagedPackageDto? TryReadPendingUpdate(string currentVersion)
+        {
+            return PendingUpdate;
+        }
+
+        public int WritePendingCalls { get; private set; }
+
+        public AppUpdateStagedPackageDto? WrittenPendingUpdate { get; private set; }
+
+        public void WritePendingUpdate(AppUpdateStagedPackageDto stagedPackage)
+        {
+            WritePendingCalls++;
+            WrittenPendingUpdate = stagedPackage;
+            PendingUpdate = stagedPackage;
+        }
+
+        public void ClearPendingUpdate()
+        {
+            PendingUpdate = null;
+        }
+
+        public bool TryApplyPendingUpdate(AppUpdateStagedPackageDto pendingUpdate)
+        {
+            ApplyCalls++;
+            return ApplyResult?.IsSuccess ?? true;
         }
     }
 

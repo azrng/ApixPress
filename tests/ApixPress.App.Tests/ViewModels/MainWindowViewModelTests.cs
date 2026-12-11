@@ -405,17 +405,23 @@ public sealed partial class MainWindowViewModelTests
 
         await viewModel.InitializeAsync();
 
-        Assert.True(SpinWait.SpinUntil(() => notificationService.Notifications.Count == 1, TimeSpan.FromSeconds(1)));
+        // 启动链现在会走完"发现→后台下载→登记"：先后发出"发现新版本"（开始下载）与"更新包已就绪"两条通知
+        Assert.True(SpinWait.SpinUntil(() => notificationService.Notifications.Count == 2, TimeSpan.FromSeconds(2)));
         Assert.Equal(1, updateService.CheckCalls);
-        var toast = Assert.Single(notificationService.Notifications);
-        Assert.Equal("发现新版本", toast.Title);
-        Assert.Contains("1.2.0.0", toast.Content);
+        Assert.Equal(1, updateService.PrepareCalls);
+        Assert.Equal(1, updateService.WritePendingCalls);
+        Assert.Equal("发现新版本", notificationService.Notifications[0].Title);
+        Assert.Contains("1.2.0.0", notificationService.Notifications[0].Content);
+        Assert.Equal("更新包已就绪", notificationService.Notifications[1].Title);
+        Assert.Contains("1.2.0.0", notificationService.Notifications[1].Content);
 
         var notification = viewModel.ShellPanels.Notifications[0];
         Assert.True(notification.IsUnread);
-        Assert.Equal("发现新版本", notification.Title);
+        Assert.Equal("更新包已就绪", notification.Title);
         Assert.Contains("1.2.0.0", notification.Message);
         Assert.True(viewModel.ShellPanels.HasUnreadNotifications);
+        Assert.True(viewModel.SettingsCenter.HasPendingUpdate);
+        Assert.Equal("1.2.0.0", viewModel.SettingsCenter.PendingUpdateVersion);
     }
 
     [Fact]

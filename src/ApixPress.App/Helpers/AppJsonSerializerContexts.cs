@@ -29,6 +29,7 @@ public sealed partial class AppPersistedJsonSerializerContext : JsonSerializerCo
 [JsonSerializable(typeof(List<FormFieldDto>))]
 [JsonSerializable(typeof(IEnumerable<FormFieldDto>))]
 [JsonSerializable(typeof(List<AppUpdateManifestItemDto>))]
+[JsonSerializable(typeof(AppUpdateStagedPackageDto))]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(System.Text.Json.Nodes.JsonNode))]
 public sealed partial class AppDocumentJsonSerializerContext : JsonSerializerContext;
