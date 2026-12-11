@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:skin="using:ApixPress.App.Theming"
+             x:Class="ApixPress.App.Views.Controls.AppAppearanceSettingsView"
+             x:DataType="vm:AppAppearanceSettingsViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox.AppearanceSkinList">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="ListBox.AppearanceSkinList ListBoxItem">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Margin" Value="{StaticResource Appearance.Card.Margin}" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    </Style>
+    <Style Selector="Border.AppearanceSkinCard">
+      <Setter Property="Width" Value="{StaticResource Appearance.Card.Width}" />
+      <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+      <Setter Property="Padding" Value="{StaticResource Pad.2}" />
+    </Style>
+    <Style Selector="ListBoxItem:pointerover Border.AppearanceSkinCard">
+      <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected Border.AppearanceSkinCard">
+      <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
+    </Style>
+    <Style Selector="ListBoxItem:focus-visible Border.AppearanceSkinCard">
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Focus.Ring}" />
+    </Style>
+    <Style Selector="TextBlock.AppearanceSelectedMark">
+      <Setter Property="Opacity" Value="0" />
+      <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Primary}" />
+    </Style>
+    <Style Selector="ListBoxItem:selected TextBlock.AppearanceSelectedMark">
+      <Setter Property="Opacity" Value="1" />
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="{StaticResource Space.3}">
+    <TextBlock Classes="SettingsGroupTitle" Text="应用皮肤" />
+    <ListBox Classes="AppearanceSkinList"
+             AutomationProperties.Name="应用皮肤"
+             SelectionMode="AlwaysSelected"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+             ItemsSource="{Binding Skins}"
+             SelectedItem="{Binding SelectedSkin, Mode=TwoWay}">
+      <ListBox.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+      </ListBox.ItemsPanel>
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="skin:AppSkin">
+          <Border Classes="AppearanceSkinCard" AutomationProperties.Name="{Binding Name}">
+            <StackPanel Spacing="{StaticResource Space.2}">
+              <Border Height="{StaticResource Appearance.Card.PreviewHeight}"
+                      Background="{Binding PreviewWindow}"
+                      CornerRadius="{StaticResource Radius.Sm}"
+                      ClipToBounds="True">
+                <Grid ColumnDefinitions="*,2.4*" RowDefinitions="12,*">
+                  <Border Grid.ColumnSpan="2" Background="{Binding PreviewSidebar}" />
+                  <Border Grid.Row="1" Background="{Binding PreviewSidebar}">
+                    <StackPanel Margin="{StaticResource Pad.1}" Spacing="{StaticResource Space.1}">
+                      <Border Height="2" Width="15" HorizontalAlignment="Left" Background="{Binding PreviewText}" Opacity="0.55" />
+                      <Border Height="2" Width="10" HorizontalAlignment="Left" Background="{Binding PreviewText}" Opacity="0.35" />
+                    </StackPanel>
+                  </Border>
+                  <Border Grid.Row="1" Grid.Column="1" Background="{Binding PreviewEditor}" Margin="{StaticResource Pad.1}">
+                    <StackPanel Margin="{StaticResource Pad.1}" Spacing="{StaticResource Space.1}">
+                      <Border Height="6" Width="19" HorizontalAlignment="Right"
+                              Background="{Binding PreviewAccent}" CornerRadius="{StaticResource Radius.Pill}" />
+                      <Border Height="2" Width="22" HorizontalAlignment="Left" Background="{Binding PreviewText}" Opacity="0.52" />
+                      <Border Height="2" Width="14" HorizontalAlignment="Left" Background="{Binding PreviewText}" Opacity="0.35" />
+                    </StackPanel>
+                  </Border>
+                </Grid>
+              </Border>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Name}"
+                           Foreground="{StaticResource Brush.Text.Primary}"
+                           FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Classes="AppearanceSelectedMark" Text="✓" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.4}">
+      <TextBlock Text="强调色" Classes="SettingsGroupTitle" VerticalAlignment="Center" />
+      <ComboBox Grid.Column="1" MinWidth="145" AutomationProperties.Name="强调色"
+                ItemsSource="{Binding AccentOptions}" SelectedItem="{Binding SelectedAccent, Mode=TwoWay}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:AppAccentOption">
+            <TextBlock Text="{Binding Name}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+    </Grid>
+
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+      <TextBlock Classes="CaptionText" VerticalAlignment="Center"
+                 AutomationProperties.LiveSetting="Polite"
+                 Text="{Binding AppearanceSaveStatus}" />
+      <Button Grid.Column="1" Content="重试" IsVisible="{Binding HasSaveError}" Command="{Binding SaveCommand}" />
+    </Grid>
+  </StackPanel>
+</UserControl>

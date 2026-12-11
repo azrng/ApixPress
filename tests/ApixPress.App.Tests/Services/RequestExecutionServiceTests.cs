@@ -872,6 +872,10 @@ public sealed class RequestExecutionServiceTests
 
         public Task<IResultModel<AppShellSettingsDto>> SaveAsync(AppShellSettingsDto settings, CancellationToken cancellationToken) =>
             Task.FromResult<IResultModel<AppShellSettingsDto>>(ResultModel<AppShellSettingsDto>.Success(settings));
+
+        public Task<IResultModel<AppShellSettingsDto>> UpdateAsync(
+            Func<AppShellSettingsDto, AppShellSettingsDto> update, CancellationToken cancellationToken) =>
+            SaveAsync(update(Settings), cancellationToken);
     }
 
     private sealed class CapturingHttpMessageHandler : HttpMessageHandler

@@ -69,6 +69,7 @@ dotnet run --project tools/ApixPress.TestApi
 ### 配置与数据
 
 - 默认配置 `appsettings.json` 与迁移脚本 `Data/Migrations/001_Initial.sql` 内嵌到程序集；发布目录旁若再放一份 `appsettings.json`，程序先读内嵌默认值再叠加外部文件覆盖，便于按环境调整更新源或本地路径。
+- 设置中心「通用 → 外观」提供五套内置皮肤，可即时切换皮肤和强调色，偏好保存在本地并在下次启动时恢复。
 - 数据库目录可在设置中心「存储」分组选择；默认为 `%LOCALAPPDATA%\ApixPress\data`，数据库文件名固定为 `ApixPress.db`。目录设置写在用户数据目录下的 `app-shell-settings.json`，重启后生效。
 - 云同步（设置中心「云同步」）：支持坚果云等 WebDAV 网盘的自动备份与手动拉取。整库快照经口令加密（AES-GCM）后上传到网盘 `ApixPress/` 目录，按保留数量自动清理旧快照；拉取覆盖前会先把本机现状上传为回退点，覆盖后需重启应用。备份口令缺失时不会执行任何上传/拉取。
 - 崩溃与性能日志：`%LOCALAPPDATA%\ApixPress\logs`。

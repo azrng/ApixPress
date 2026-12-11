@@ -56,6 +56,11 @@ public sealed class AccentPaletteService : IAccentPaletteService, ISingletonDepe
         }
     };
 
+    public void ApplySkin(string skinId, string accentTheme)
+    {
+        App.AppearancePalette?.Apply(Theming.AppSkins.Resolve(skinId), accentTheme);
+    }
+
     public void Apply(string accentTheme)
     {
         var resources = Application.Current?.Resources;

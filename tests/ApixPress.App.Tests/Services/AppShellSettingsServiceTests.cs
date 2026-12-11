@@ -20,7 +20,9 @@ public sealed class AppShellSettingsServiceTests
                 AutoFollowRedirects = false,
                 SendNoCacheHeader = true,
                 EnableVerboseLogging = true,
-                EnableUpdateReminder = false
+                EnableUpdateReminder = false,
+                SkinId = "rose-pink",
+                AccentTheme = "skin-default"
             }, CancellationToken.None);
 
             Assert.True(saveResult.IsSuccess);
@@ -36,6 +38,11 @@ public sealed class AppShellSettingsServiceTests
             Assert.True(loadResult.Data.SendNoCacheHeader);
             Assert.True(loadResult.Data.EnableVerboseLogging);
             Assert.False(loadResult.Data.EnableUpdateReminder);
+            Assert.Equal("rose-pink", loadResult.Data.SkinId);
+            Assert.Equal("skin-default", loadResult.Data.AccentTheme);
+
+            var restarted = await new AppShellSettingsService(tempFile).LoadAsync(CancellationToken.None);
+            Assert.Equal("rose-pink", restarted.Data!.SkinId);
         }
         finally
         {
@@ -43,6 +50,32 @@ public sealed class AppShellSettingsServiceTests
             {
                 File.Delete(tempFile);
             }
+        }
+    }
+
+    [Fact]
+    public async Task AppShellSettingsService_CancelledSave_ShouldPreservePreviousSettings()
+    {
+        var tempFile = Path.Combine(Path.GetTempPath(), $"app-shell-settings-cancel-{Guid.NewGuid():N}.json");
+        var service = new AppShellSettingsService(tempFile);
+
+        try
+        {
+            var saved = await service.SaveAsync(new AppShellSettingsDto { SkinId = "rose-pink" }, CancellationToken.None);
+            Assert.True(saved.IsSuccess);
+
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            var cancelled = await service.SaveAsync(new AppShellSettingsDto { SkinId = "mist-blue" }, cancellation.Token);
+
+            Assert.False(cancelled.IsSuccess);
+            var reloaded = await new AppShellSettingsService(tempFile).LoadAsync(CancellationToken.None);
+            Assert.Equal("rose-pink", reloaded.Data!.SkinId);
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+                File.Delete(tempFile);
         }
     }
 
@@ -68,6 +101,8 @@ public sealed class AppShellSettingsServiceTests
             var firstLoad = await service.LoadAsync(CancellationToken.None);
             Assert.True(firstLoad.IsSuccess);
             Assert.Equal(30000, firstLoad.Data!.RequestTimeoutMilliseconds);
+            Assert.Equal("classic-dark", firstLoad.Data.SkinId);
+            Assert.Equal("teal", firstLoad.Data.AccentTheme);
 
             await File.WriteAllTextAsync(tempFile, """
                                               {

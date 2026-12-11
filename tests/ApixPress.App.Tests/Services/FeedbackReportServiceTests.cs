@@ -163,6 +163,10 @@ public sealed class FeedbackReportServiceTests : IDisposable
 
         public Task<IResultModel<AppShellSettingsDto>> SaveAsync(AppShellSettingsDto settings, CancellationToken cancellationToken) =>
             Task.FromResult<IResultModel<AppShellSettingsDto>>(ResultModel<AppShellSettingsDto>.Success(settings));
+
+        public Task<IResultModel<AppShellSettingsDto>> UpdateAsync(
+            Func<AppShellSettingsDto, AppShellSettingsDto> update, CancellationToken cancellationToken) =>
+            SaveAsync(update(new AppShellSettingsDto()), cancellationToken);
     }
 
     private sealed class StubProjectWorkspaceService : IProjectWorkspaceService

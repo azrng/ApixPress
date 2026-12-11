@@ -98,7 +98,8 @@ public sealed class AutoSyncService : IAutoSyncService, ISingletonDependency
                 : $"自动备份失败：{result.Message}";
 
             // 失败也记 LastAt：距上次尝试（含失败）满间隔才再试，天然退避
-            await _appShellSettingsService.SaveAsync(WithSyncResult(settings, result.IsSuccess, message, completedAt), CancellationToken.None);
+            await _appShellSettingsService.UpdateAsync(
+                current => WithSyncResult(current, result.IsSuccess, message, completedAt), CancellationToken.None);
             UploadCompleted?.Invoke(result.IsSuccess, message);
             if (!result.IsSuccess)
             {
@@ -156,6 +157,7 @@ public sealed class AutoSyncService : IAutoSyncService, ISingletonDependency
         SendNoCacheHeader = settings.SendNoCacheHeader,
         EnableVerboseLogging = settings.EnableVerboseLogging,
         EnableUpdateReminder = settings.EnableUpdateReminder,
+        SkinId = settings.SkinId,
         AccentTheme = settings.AccentTheme,
         FeedbackMaskNames = settings.FeedbackMaskNames,
         FeedbackIncludeLogs = settings.FeedbackIncludeLogs,

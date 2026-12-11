@@ -174,6 +174,10 @@ public sealed partial class MainWindowViewModelTests
             return Task.FromResult<IResultModel<AppShellSettingsDto>>(ResultModel<AppShellSettingsDto>.Success(CloneSettings(CurrentSettings)));
         }
 
+        public Task<IResultModel<AppShellSettingsDto>> UpdateAsync(
+            Func<AppShellSettingsDto, AppShellSettingsDto> update, CancellationToken cancellationToken) =>
+            SaveAsync(update(CurrentSettings), cancellationToken);
+
         private static AppShellSettingsDto CloneSettings(AppShellSettingsDto settings)
         {
             return new AppShellSettingsDto
@@ -185,6 +189,8 @@ public sealed partial class MainWindowViewModelTests
                 SendNoCacheHeader = settings.SendNoCacheHeader,
                 EnableVerboseLogging = settings.EnableVerboseLogging,
                 EnableUpdateReminder = settings.EnableUpdateReminder,
+                SkinId = settings.SkinId,
+                AccentTheme = settings.AccentTheme,
                 FeedbackMaskNames = settings.FeedbackMaskNames,
                 FeedbackIncludeLogs = settings.FeedbackIncludeLogs
             };

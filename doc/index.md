@@ -15,6 +15,7 @@ last_updated: 2026-10-14
 - UI 重设计方案：[`design/ui/overall-redesign.md`](design/ui/overall-redesign.md)
 - UI 整体视觉统一需求：[`requirements/ui/overall-ui-refresh.md`](requirements/ui/overall-ui-refresh.md)
 - UI 整体视觉统一方案：[`design/ui/overall-ui-refresh.md`](design/ui/overall-ui-refresh.md)
+- 应用皮肤切换：[需求](requirements/ui/app-skins.md) · [设计](design/ui/app-skins.md) · [外观设置契约](contracts/ui/app-skins.md)
 - 契约：[`contracts/project-data-export.md`](contracts/project-data-export.md)
 - 请求用例交付需求：[`requirements/project-data/request-case-delivery.md`](requirements/project-data/request-case-delivery.md)
 - 请求用例交付设计：[`design/project-data/request-case-delivery.md`](design/project-data/request-case-delivery.md)
