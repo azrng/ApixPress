@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -89,14 +89,27 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<HistorySummaryRow>(
-            new CommandDefinition(sql, new
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new HistorySummaryRow
             {
-                ProjectId = projectId,
-                BeforeTimestamp = beforeTimestamp,
-                BeforeId = beforeId,
-                Limit = limit
-            }, cancellationToken: cancellationToken)));
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                Timestamp = reader.GetTime("Timestamp"),
+                RequestName = reader.GetText("RequestName") ?? string.Empty,
+                RequestMethod = reader.GetText("RequestMethod") ?? string.Empty,
+                RequestUrl = reader.GetText("RequestUrl") ?? string.Empty,
+                HasResponse = reader.GetBool("HasResponse"),
+                StatusCode = reader.IsDBNull(reader.GetOrdinal("StatusCode")) ? null : reader.GetLong("StatusCode"),
+                DurationMs = reader.GetLong("DurationMs"),
+                SizeBytes = reader.GetLong("SizeBytes"),
+            },
+            new SqlParams()
+                .Add("@ProjectId", projectId)
+                .Add("@BeforeTimestamp", beforeTimestamp)
+                .Add("@BeforeId", beforeId)
+                .Add("@Limit", limit),
+            cancellationToken: cancellationToken));
         return items.Select(row => new RequestHistoryEntity
         {
             Id = row.Id,
@@ -112,7 +125,7 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
         }).ToList();
     }
 
-    // SQLite INTEGER 实际返回 Int64。首行状态为空时 Dapper 无法推断后续值的 Int32 转换，
+    // SQLite INTEGER 实际返回 Int64。首行状态为空时无法推断后续值的 Int32 转换，
     // 投影先按数据库整数类型读取，再显式转为领域状态码，避免依赖行顺序与映射缓存。
     private sealed class HistorySummaryRow
     {
@@ -138,19 +151,29 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
         using var connection = _connectionFactory.CreateConnection();
         var items = await Task.Run(async () =>
         {
-            var size = await connection.ExecuteScalarAsync<long>(new CommandDefinition("""
+            var size = await connection.ExecuteScalarAsync<long>("""
                 select coalesce(sum(length(cast(request_snapshot_json as blob)) +
                                     length(cast(response_snapshot_json as blob))), 0)
                 from request_history where project_id = @ProjectId
-                """, new { ProjectId = projectId }, cancellationToken: cancellationToken));
+                """, new SqlParams().Add("@ProjectId", projectId), cancellationToken: cancellationToken);
             if (size > 20 * 1024 * 1024)
             {
                 throw new InvalidOperationException("请求历史超过 20MB 数据包上限，请减少导出范围。");
             }
-            return await connection.QueryAsync<RequestHistoryEntity>(
-                new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken));
+            return await connection.QueryAsync(
+                sql,
+                static reader => new RequestHistoryEntity
+                {
+                    Id = reader.GetText("Id") ?? string.Empty,
+                    ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                    Timestamp = reader.GetTime("Timestamp"),
+                    RequestSnapshotJson = reader.GetText("RequestSnapshotJson") ?? string.Empty,
+                    ResponseSnapshotJson = reader.GetText("ResponseSnapshotJson") ?? string.Empty,
+                },
+                new SqlParams().Add("@ProjectId", projectId),
+                cancellationToken: cancellationToken);
         });
-        return items.ToList();
+        return items;
     }
 
     public async Task<RequestHistoryEntity?> GetByIdAsync(string projectId, string id, CancellationToken cancellationToken)
@@ -168,8 +191,18 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QueryFirstOrDefaultAsync<RequestHistoryEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId, Id = id }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QueryFirstOrDefaultAsync(
+            sql,
+            static reader => new RequestHistoryEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                Timestamp = reader.GetTime("Timestamp"),
+                RequestSnapshotJson = reader.GetText("RequestSnapshotJson") ?? string.Empty,
+                ResponseSnapshotJson = reader.GetText("ResponseSnapshotJson") ?? string.Empty,
+            },
+            new SqlParams().Add("@ProjectId", projectId).Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
 
     public async Task UpsertAsync(RequestHistoryEntity entity, CancellationToken cancellationToken)
@@ -183,42 +216,47 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(sql, entity, cancellationToken: cancellationToken)));
+        await Task.Run(async () => await connection.ExecuteAsync(sql, new SqlParams()
+            .Add("@Id", entity.Id)
+            .Add("@ProjectId", entity.ProjectId)
+            .Add("@Timestamp", entity.Timestamp)
+            .Add("@RequestSnapshotJson", entity.RequestSnapshotJson)
+            .Add("@ResponseSnapshotJson", entity.ResponseSnapshotJson), cancellationToken: cancellationToken));
     }
 
     public async Task DeleteAsync(string projectId, string id, CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(
+        await Task.Run(async () => await connection.ExecuteAsync(
             "delete from request_history where project_id = @ProjectId and id = @Id",
-            new { ProjectId = projectId, Id = id },
-            cancellationToken: cancellationToken)));
+            new SqlParams().Add("@ProjectId", projectId).Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
 
     public async Task ClearAsync(string projectId, CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(
+        await Task.Run(async () => await connection.ExecuteAsync(
             "delete from request_history where project_id = @ProjectId",
-            new { ProjectId = projectId },
-            cancellationToken: cancellationToken)));
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
     }
 
     public async Task ClearAllAsync(CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(
+        await Task.Run(async () => await connection.ExecuteAsync(
             "delete from request_history",
-            cancellationToken: cancellationToken)));
+            cancellationToken: cancellationToken));
     }
 
     public async Task<int> DeleteOlderThanAsync(DateTime cutoff, CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
         // timestamp 以 UTC ISO-8601 TEXT 存储，按字典序比较与时间序一致
-        return await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(
+        return await Task.Run(async () => await connection.ExecuteAsync(
             "delete from request_history where timestamp < @Cutoff",
-            new { Cutoff = cutoff },
-            cancellationToken: cancellationToken)));
+            new SqlParams().Add("@Cutoff", cutoff),
+            cancellationToken: cancellationToken));
     }
 }

@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -31,8 +31,19 @@ public sealed class ProjectHttpSettingsRepository : IProjectHttpSettingsReposito
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync<ProjectHttpAuthSettingsEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync(
+            sql,
+            static reader => new ProjectHttpAuthSettingsEntity
+            {
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                AuthMode = reader.GetText("AuthMode") ?? string.Empty,
+                BearerToken = reader.GetText("BearerToken") ?? string.Empty,
+                BasicUsername = reader.GetText("BasicUsername") ?? string.Empty,
+                BasicPassword = reader.GetText("BasicPassword") ?? string.Empty,
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
     }
 
     public async Task UpsertAuthSettingsAsync(ProjectHttpAuthSettingsEntity entity, CancellationToken cancellationToken)
@@ -52,6 +63,15 @@ public sealed class ProjectHttpSettingsRepository : IProjectHttpSettingsReposito
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(sql, entity, cancellationToken: cancellationToken)));
+        await Task.Run(() => connection.ExecuteAsync(
+            sql,
+            new SqlParams()
+                .Add("@ProjectId", entity.ProjectId)
+                .Add("@AuthMode", entity.AuthMode)
+                .Add("@BearerToken", entity.BearerToken)
+                .Add("@BasicUsername", entity.BasicUsername)
+                .Add("@BasicPassword", entity.BasicPassword)
+                .Add("@UpdatedAt", entity.UpdatedAt),
+            cancellationToken: cancellationToken));
     }
 }

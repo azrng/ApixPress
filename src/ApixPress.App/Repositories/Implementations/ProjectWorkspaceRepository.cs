@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -31,9 +31,20 @@ public sealed class ProjectWorkspaceRepository : IProjectWorkspaceRepository, IT
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<ProjectWorkspaceEntity>(
-            new CommandDefinition(sql, cancellationToken: cancellationToken)));
-        return items.ToList();
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new ProjectWorkspaceEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                IsDefault = reader.GetBool("IsDefault"),
+                SortOrder = reader.GetInt("SortOrder"),
+                CreatedAt = reader.GetTime("CreatedAt"),
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            cancellationToken: cancellationToken));
+        return items;
     }
 
     public async Task<ProjectWorkspaceEntity?> GetByIdAsync(string id, CancellationToken cancellationToken)
@@ -53,8 +64,20 @@ public sealed class ProjectWorkspaceRepository : IProjectWorkspaceRepository, IT
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync<ProjectWorkspaceEntity>(
-            new CommandDefinition(sql, new { Id = id }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync(
+            sql,
+            static reader => new ProjectWorkspaceEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                IsDefault = reader.GetBool("IsDefault"),
+                SortOrder = reader.GetInt("SortOrder"),
+                CreatedAt = reader.GetTime("CreatedAt"),
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
 
     public async Task<ProjectWorkspaceEntity?> GetByNameAsync(string name, CancellationToken cancellationToken)
@@ -74,8 +97,20 @@ public sealed class ProjectWorkspaceRepository : IProjectWorkspaceRepository, IT
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync<ProjectWorkspaceEntity>(
-            new CommandDefinition(sql, new { Name = name }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync(
+            sql,
+            static reader => new ProjectWorkspaceEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                IsDefault = reader.GetBool("IsDefault"),
+                SortOrder = reader.GetInt("SortOrder"),
+                CreatedAt = reader.GetTime("CreatedAt"),
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@Name", name),
+            cancellationToken: cancellationToken));
     }
 
     public async Task UpsertAsync(ProjectWorkspaceEntity entity, CancellationToken cancellationToken)
@@ -94,7 +129,17 @@ public sealed class ProjectWorkspaceRepository : IProjectWorkspaceRepository, IT
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(sql, entity, cancellationToken: cancellationToken)));
+        await Task.Run(async () => await connection.ExecuteAsync(
+            sql,
+            new SqlParams()
+                .Add("@Id", entity.Id)
+                .Add("@Name", entity.Name)
+                .Add("@Description", entity.Description)
+                .Add("@IsDefault", entity.IsDefault)
+                .Add("@SortOrder", entity.SortOrder)
+                .Add("@CreatedAt", entity.CreatedAt)
+                .Add("@UpdatedAt", entity.UpdatedAt),
+            cancellationToken: cancellationToken));
     }
 
     public async Task SetProjectOrderAsync(IReadOnlyList<string> projectIds, CancellationToken cancellationToken)
@@ -105,10 +150,11 @@ public sealed class ProjectWorkspaceRepository : IProjectWorkspaceRepository, IT
             connection.Open();
             using var transaction = connection.BeginTransaction();
 
-            var currentIds = (await connection.QueryAsync<string>(new CommandDefinition(
+            var currentIds = (await connection.QueryAsync(
                 "select id from projects",
+                static reader => reader.GetText("id") ?? string.Empty,
                 transaction: transaction,
-                cancellationToken: cancellationToken))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                cancellationToken: cancellationToken)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var requestedIds = projectIds.ToHashSet(StringComparer.OrdinalIgnoreCase);
             if (requestedIds.Count != projectIds.Count || !currentIds.SetEquals(requestedIds))
             {
@@ -117,11 +163,13 @@ public sealed class ProjectWorkspaceRepository : IProjectWorkspaceRepository, IT
 
             for (var index = 0; index < projectIds.Count; index++)
             {
-                await connection.ExecuteAsync(new CommandDefinition(
+                await connection.ExecuteAsync(
                     "update projects set sort_order = @SortOrder where id = @Id",
-                    new { Id = projectIds[index], SortOrder = index + 1 },
+                    new SqlParams()
+                        .Add("@Id", projectIds[index])
+                        .Add("@SortOrder", index + 1),
                     transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken: cancellationToken);
             }
 
             transaction.Commit();
@@ -137,15 +185,17 @@ public sealed class ProjectWorkspaceRepository : IProjectWorkspaceRepository, IT
             connection.Open();
             using var transaction = connection.BeginTransaction();
 
-            await connection.ExecuteAsync(new CommandDefinition(
+            await connection.ExecuteAsync(
                 "update projects set is_default = 0 where is_default = 1",
                 transaction: transaction,
-                cancellationToken: cancellationToken));
-            await connection.ExecuteAsync(new CommandDefinition(
+                cancellationToken: cancellationToken);
+            await connection.ExecuteAsync(
                 "update projects set is_default = 1, updated_at = @UpdatedAt where id = @Id",
-                new { Id = id, UpdatedAt = DateTime.UtcNow },
+                new SqlParams()
+                    .Add("@Id", id)
+                    .Add("@UpdatedAt", DateTime.UtcNow),
                 transaction,
-                cancellationToken: cancellationToken));
+                cancellationToken: cancellationToken);
 
             transaction.Commit();
         });
@@ -154,9 +204,9 @@ public sealed class ProjectWorkspaceRepository : IProjectWorkspaceRepository, IT
     public async Task DeleteAsync(string id, CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(
+        await Task.Run(async () => await connection.ExecuteAsync(
             "delete from projects where id = @Id",
-            new { Id = id },
-            cancellationToken: cancellationToken)));
+            new SqlParams().Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
 }

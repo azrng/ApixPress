@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Repositories.Interfaces;
 using Azrng.Core.DependencyInjection;
@@ -25,11 +25,11 @@ public sealed class SystemDataRepository : ISystemDataRepository, ITransientDepe
 
             try
             {
-                var exists = await connection.ExecuteScalarAsync<long>(new CommandDefinition(
+                var exists = await connection.ExecuteScalarAsync<long>(
                     "select count(1) from projects where id = @ProjectId",
-                    new { ProjectId = projectId },
+                    new SqlParams().Add("@ProjectId", projectId),
                     transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken);
                 if (exists == 0)
                 {
                     transaction.Rollback();
@@ -72,14 +72,14 @@ public sealed class SystemDataRepository : ISystemDataRepository, ITransientDepe
                                          where project_id = @ProjectId;
                                          """;
 
-                await connection.ExecuteAsync(new CommandDefinition(
+                await connection.ExecuteAsync(
                     deleteSql,
-                    new { ProjectId = projectId },
+                    new SqlParams().Add("@ProjectId", projectId),
                     transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken);
 
                 var now = DateTime.UtcNow;
-                await connection.ExecuteAsync(new CommandDefinition(
+                await connection.ExecuteAsync(
                     """
                     insert into project_environments (
                         id, project_id, name, base_url, is_active, sort_order, created_at, updated_at
@@ -91,17 +91,15 @@ public sealed class SystemDataRepository : ISystemDataRepository, ITransientDepe
                     set updated_at = @UpdatedAt
                     where id = @ProjectId;
                     """,
-                    new
-                    {
-                        Id = Guid.NewGuid().ToString("N"),
-                        ProjectId = projectId,
-                        Name = "开发",
-                        BaseUrl = string.Empty,
-                        CreatedAt = now,
-                        UpdatedAt = now
-                    },
+                    new SqlParams()
+                        .Add("@Id", Guid.NewGuid().ToString("N"))
+                        .Add("@ProjectId", projectId)
+                        .Add("@Name", "开发")
+                        .Add("@BaseUrl", string.Empty)
+                        .Add("@CreatedAt", now)
+                        .Add("@UpdatedAt", now),
                     transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken);
 
                 transaction.Commit();
                 return true;
@@ -136,10 +134,11 @@ public sealed class SystemDataRepository : ISystemDataRepository, ITransientDepe
 
             try
             {
-                await connection.ExecuteAsync(new CommandDefinition(
+                await connection.ExecuteAsync(
                     sql,
-                    transaction: transaction,
-                    cancellationToken: cancellationToken));
+                    null,
+                    transaction,
+                    cancellationToken);
                 transaction.Commit();
             }
             catch

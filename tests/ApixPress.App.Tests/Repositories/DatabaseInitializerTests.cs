@@ -1,5 +1,5 @@
 using ApixPress.App.Data.Context;
-using Dapper;
+using ApixPress.App.Data.Ado;
 
 namespace ApixPress.App.Tests.Repositories;
 
@@ -16,20 +16,20 @@ public sealed class DatabaseInitializerTests
         using var connection = factory.CreateConnection();
         connection.Open();
 
-        var schemaVersion = connection.ExecuteScalar<long>("select max(version) from schema_migrations");
-        var projectCount = connection.ExecuteScalar<long>("select count(1) from projects");
-        var environmentCount = connection.ExecuteScalar<long>("select count(1) from project_environments");
-        var httpSettingsTableCount = connection.ExecuteScalar<long>(
+        var schemaVersion = connection.SelectScalar<long>("select max(version) from schema_migrations");
+        var projectCount = connection.SelectScalar<long>("select count(1) from projects");
+        var environmentCount = connection.SelectScalar<long>("select count(1) from project_environments");
+        var httpSettingsTableCount = connection.SelectScalar<long>(
             "select count(1) from sqlite_master where type = 'table' and name = 'project_http_settings'");
-        var basicColumnCount = connection.ExecuteScalar<long>(
+        var basicColumnCount = connection.SelectScalar<long>(
             "select count(1) from pragma_table_info('project_http_settings') where name in ('basic_username', 'basic_password')");
-        var exportSettingsTableCount = connection.ExecuteScalar<long>(
+        var exportSettingsTableCount = connection.SelectScalar<long>(
             "select count(1) from sqlite_master where type = 'table' and name = 'project_export_settings'");
-        var exportSettingsColumnCount = connection.ExecuteScalar<long>(
+        var exportSettingsColumnCount = connection.SelectScalar<long>(
             "select count(1) from pragma_table_info('project_export_settings') where name in ('format', 'include_interfaces', 'include_request_cases', 'include_environments', 'include_request_history', 'last_output_directory')");
-        var projectSortOrderColumnCount = connection.ExecuteScalar<long>(
+        var projectSortOrderColumnCount = connection.SelectScalar<long>(
             "select count(1) from pragma_table_info('projects') where name = 'sort_order'");
-        var historyPagingIndexCount = connection.ExecuteScalar<long>(
+        var historyPagingIndexCount = connection.SelectScalar<long>(
             "select count(1) from sqlite_master where type = 'index' and name = 'ix_request_history_project_timestamp_id'");
 
         Assert.Equal(10, schemaVersion);
@@ -153,10 +153,10 @@ public sealed class DatabaseInitializerTests
         using var verificationConnection = factory.CreateConnection();
         verificationConnection.Open();
 
-        var schemaVersion = verificationConnection.ExecuteScalar<long>("select max(version) from schema_migrations");
-        var httpSettingsTableCount = verificationConnection.ExecuteScalar<long>(
+        var schemaVersion = verificationConnection.SelectScalar<long>("select max(version) from schema_migrations");
+        var httpSettingsTableCount = verificationConnection.SelectScalar<long>(
             "select count(1) from sqlite_master where type = 'table' and name = 'project_http_settings'");
-        var basicColumnCount = verificationConnection.ExecuteScalar<long>(
+        var basicColumnCount = verificationConnection.SelectScalar<long>(
             "select count(1) from pragma_table_info('project_http_settings') where name in ('basic_username', 'basic_password')");
 
         Assert.Equal(10, schemaVersion);
@@ -190,8 +190,7 @@ public sealed class DatabaseInitializerTests
 
         using var verificationConnection = factory.CreateConnection();
         verificationConnection.Open();
-        var orderedIds = verificationConnection.Query<string>(
-            "select id from projects order by sort_order").ToArray();
+        var orderedIds = verificationConnection.Query("select id from projects order by sort_order", static reader => reader.GetText("id") ?? string.Empty).ToArray();
 
         Assert.Equal(new[] { "project-default", "project-new", "project-old" }, orderedIds);
     }
@@ -229,9 +228,9 @@ public sealed class DatabaseInitializerTests
 
         using var verificationConnection = factory.CreateConnection();
         verificationConnection.Open();
-        var folderPath = verificationConnection.ExecuteScalar<string>(
+        var folderPath = verificationConnection.SelectScalar<string>(
             "select folder_path from request_cases where id = 'c-legacy'");
-        var schemaVersion = verificationConnection.ExecuteScalar<long>(
+        var schemaVersion = verificationConnection.SelectScalar<long>(
             "select max(version) from schema_migrations");
 
         Assert.Equal(string.Empty, folderPath);
@@ -254,8 +253,8 @@ public sealed class DatabaseInitializerTests
 
         using var verificationConnection = factory.CreateConnection();
         verificationConnection.Open();
-        var schemaVersion = verificationConnection.ExecuteScalar<long>("select max(version) from schema_migrations");
-        var indexCount = verificationConnection.ExecuteScalar<long>(
+        var schemaVersion = verificationConnection.SelectScalar<long>("select max(version) from schema_migrations");
+        var indexCount = verificationConnection.SelectScalar<long>(
             "select count(1) from sqlite_master where type = 'index' and name = 'ix_request_history_project_timestamp_id'");
 
         Assert.Equal(10, schemaVersion);

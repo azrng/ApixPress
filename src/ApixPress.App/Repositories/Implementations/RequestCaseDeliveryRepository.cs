@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -33,34 +33,55 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
 
                 if (plan.EnvironmentIdsToClearVariables.Count > 0)
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
-                        "delete from environment_variables where environment_id in @EnvironmentIds",
-                        new { EnvironmentIds = plan.EnvironmentIdsToClearVariables },
+                    var placeholders = string.Join(", ", plan.EnvironmentIdsToClearVariables.Select((_, index) => $"@EnvironmentId{index}"));
+                    var parameters = new SqlParams();
+                    for (var index = 0; index < plan.EnvironmentIdsToClearVariables.Count; index++)
+                    {
+                        parameters.Add($"@EnvironmentId{index}", plan.EnvironmentIdsToClearVariables[index]);
+                    }
+
+                    await connection.ExecuteAsync(
+                        $"delete from environment_variables where environment_id in ({placeholders})",
+                        parameters,
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 if (plan.EndpointIdsToDelete.Count > 0)
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
-                        "delete from request_parameters where endpoint_id in @EndpointIds",
-                        new { EndpointIds = plan.EndpointIdsToDelete },
+                    var placeholders = string.Join(", ", plan.EndpointIdsToDelete.Select((_, index) => $"@EndpointId{index}"));
+                    var parameters = new SqlParams();
+                    for (var index = 0; index < plan.EndpointIdsToDelete.Count; index++)
+                    {
+                        parameters.Add($"@EndpointId{index}", plan.EndpointIdsToDelete[index]);
+                    }
+
+                    await connection.ExecuteAsync(
+                        $"delete from request_parameters where endpoint_id in ({placeholders})",
+                        parameters,
                         transaction,
-                        cancellationToken: cancellationToken));
-                    await connection.ExecuteAsync(new CommandDefinition(
-                        "delete from api_endpoints where id in @EndpointIds",
-                        new { EndpointIds = plan.EndpointIdsToDelete },
+                        cancellationToken: cancellationToken);
+                    await connection.ExecuteAsync(
+                        $"delete from api_endpoints where id in ({placeholders})",
+                        parameters,
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 if (plan.DocumentIdsToDelete.Count > 0)
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
-                        "delete from api_documents where id in @DocumentIds and not exists (select 1 from api_endpoints where document_id = api_documents.id)",
-                        new { DocumentIds = plan.DocumentIdsToDelete },
+                    var placeholders = string.Join(", ", plan.DocumentIdsToDelete.Select((_, index) => $"@DocumentId{index}"));
+                    var parameters = new SqlParams();
+                    for (var index = 0; index < plan.DocumentIdsToDelete.Count; index++)
+                    {
+                        parameters.Add($"@DocumentId{index}", plan.DocumentIdsToDelete[index]);
+                    }
+
+                    await connection.ExecuteAsync(
+                        $"delete from api_documents where id in ({placeholders}) and not exists (select 1 from api_endpoints where document_id = api_documents.id)",
+                        parameters,
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 foreach (var environment in plan.Environments)
@@ -68,14 +89,16 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                     cancellationToken.ThrowIfCancellationRequested();
                     if (environment.IsActive)
                     {
-                        await connection.ExecuteAsync(new CommandDefinition(
+                        await connection.ExecuteAsync(
                             "update project_environments set is_active = 0 where project_id = @ProjectId and id <> @EnvironmentId",
-                            new { ProjectId = plan.ProjectId, EnvironmentId = environment.Id },
+                            new SqlParams()
+                                .Add("@ProjectId", plan.ProjectId)
+                                .Add("@EnvironmentId", environment.Id),
                             transaction,
-                            cancellationToken: cancellationToken));
+                            cancellationToken: cancellationToken);
                     }
 
-                    await connection.ExecuteAsync(new CommandDefinition(
+                    await connection.ExecuteAsync(
                         """
                         insert into project_environments (
                             id, project_id, name, base_url, is_active, sort_order, source_project_id, source_id, created_at, updated_at
@@ -91,14 +114,24 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                             source_id = excluded.source_id,
                             updated_at = excluded.updated_at
                         """,
-                        environment,
+                        new SqlParams()
+                            .Add("@Id", environment.Id)
+                            .Add("@ProjectId", environment.ProjectId)
+                            .Add("@Name", environment.Name)
+                            .Add("@BaseUrl", environment.BaseUrl)
+                            .Add("@IsActive", environment.IsActive)
+                            .Add("@SortOrder", environment.SortOrder)
+                            .Add("@SourceProjectId", environment.SourceProjectId)
+                            .Add("@SourceId", environment.SourceId)
+                            .Add("@CreatedAt", environment.CreatedAt)
+                            .Add("@UpdatedAt", environment.UpdatedAt),
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 if (plan.Variables.Count > 0)
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
+                    await connection.ExecuteBatchAsync(
                         """
                         insert into environment_variables (
                             id, environment_id, environment_name, key, value, is_enabled
@@ -111,14 +144,22 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                             value = excluded.value,
                             is_enabled = excluded.is_enabled
                         """,
-                        plan.Variables,
+                        plan.Variables
+                            .Select(variable => new SqlParams()
+                                .Add("@Id", variable.Id)
+                                .Add("@EnvironmentId", variable.EnvironmentId)
+                                .Add("@EnvironmentName", variable.EnvironmentName)
+                                .Add("@Key", variable.Key)
+                                .Add("@Value", variable.Value)
+                                .Add("@IsEnabled", variable.IsEnabled))
+                            .ToList(),
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 if (plan.Document is not null)
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
+                    await connection.ExecuteAsync(
                         """
                         insert into api_documents (
                             id, project_id, name, source_type, source_value, base_url, raw_json, imported_at
@@ -126,14 +167,22 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                             @Id, @ProjectId, @Name, @SourceType, @SourceValue, @BaseUrl, @RawJson, @ImportedAt
                         )
                         """,
-                        plan.Document,
+                        new SqlParams()
+                            .Add("@Id", plan.Document.Id)
+                            .Add("@ProjectId", plan.Document.ProjectId)
+                            .Add("@Name", plan.Document.Name)
+                            .Add("@SourceType", plan.Document.SourceType)
+                            .Add("@SourceValue", plan.Document.SourceValue)
+                            .Add("@BaseUrl", plan.Document.BaseUrl)
+                            .Add("@RawJson", plan.Document.RawJson)
+                            .Add("@ImportedAt", plan.Document.ImportedAt),
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 if (plan.Endpoints.Count > 0)
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
+                    await connection.ExecuteBatchAsync(
                         """
                         insert into api_endpoints (
                             id, document_id, group_name, name, method, path, description, request_body_mode, request_body_template
@@ -141,14 +190,25 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                             @Id, @DocumentId, @GroupName, @Name, @Method, @Path, @Description, @RequestBodyMode, @RequestBodyTemplate
                         )
                         """,
-                        plan.Endpoints,
+                        plan.Endpoints
+                            .Select(endpoint => new SqlParams()
+                                .Add("@Id", endpoint.Id)
+                                .Add("@DocumentId", endpoint.DocumentId)
+                                .Add("@GroupName", endpoint.GroupName)
+                                .Add("@Name", endpoint.Name)
+                                .Add("@Method", endpoint.Method)
+                                .Add("@Path", endpoint.Path)
+                                .Add("@Description", endpoint.Description)
+                                .Add("@RequestBodyMode", endpoint.RequestBodyMode)
+                                .Add("@RequestBodyTemplate", endpoint.RequestBodyTemplate))
+                            .ToList(),
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 if (plan.Parameters.Count > 0)
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
+                    await connection.ExecuteBatchAsync(
                         """
                         insert into request_parameters (
                             id, endpoint_id, parameter_type, name, default_value, description, required
@@ -156,14 +216,23 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                             @Id, @EndpointId, @ParameterType, @Name, @DefaultValue, @Description, @Required
                         )
                         """,
-                        plan.Parameters,
+                        plan.Parameters
+                            .Select(parameter => new SqlParams()
+                                .Add("@Id", parameter.Id)
+                                .Add("@EndpointId", parameter.EndpointId)
+                                .Add("@ParameterType", parameter.ParameterType)
+                                .Add("@Name", parameter.Name)
+                                .Add("@DefaultValue", parameter.DefaultValue)
+                                .Add("@Description", parameter.Description)
+                                .Add("@Required", parameter.Required))
+                            .ToList(),
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 if (plan.RequestCases.Count > 0)
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
+                    await connection.ExecuteBatchAsync(
                         """
                         insert into request_cases (
                             id, project_id, entry_type, name, group_name, folder_path, parent_id, tags_json,
@@ -186,9 +255,24 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                             source_id = excluded.source_id,
                             updated_at = excluded.updated_at
                         """,
-                        plan.RequestCases,
+                        plan.RequestCases
+                            .Select(requestCase => new SqlParams()
+                                .Add("@Id", requestCase.Id)
+                                .Add("@ProjectId", requestCase.ProjectId)
+                                .Add("@EntryType", requestCase.EntryType)
+                                .Add("@Name", requestCase.Name)
+                                .Add("@GroupName", requestCase.GroupName)
+                                .Add("@FolderPath", requestCase.FolderPath)
+                                .Add("@ParentId", requestCase.ParentId)
+                                .Add("@TagsJson", requestCase.TagsJson)
+                                .Add("@Description", requestCase.Description)
+                                .Add("@RequestSnapshotJson", requestCase.RequestSnapshotJson)
+                                .Add("@SourceProjectId", requestCase.SourceProjectId)
+                                .Add("@SourceId", requestCase.SourceId)
+                                .Add("@UpdatedAt", requestCase.UpdatedAt))
+                            .ToList(),
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
 
                 cancellationToken.ThrowIfCancellationRequested();

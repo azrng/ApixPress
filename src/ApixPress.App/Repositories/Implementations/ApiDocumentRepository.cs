@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using Azrng.Core.DependencyInjection;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
@@ -34,9 +34,21 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<ApiDocumentEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken)));
-        return items.ToList();
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new ApiDocumentEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                SourceType = reader.GetText("SourceType") ?? string.Empty,
+                SourceValue = reader.GetText("SourceValue") ?? string.Empty,
+                BaseUrl = reader.GetText("BaseUrl") ?? string.Empty,
+                ImportedAt = reader.GetTime("ImportedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
+        return items;
     }
 
     public async Task<ApiDocumentEntity?> GetByIdAsync(string projectId, string documentId, CancellationToken cancellationToken)
@@ -57,8 +69,21 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync<ApiDocumentEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId, DocumentId = documentId }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync(
+            sql,
+            static reader => new ApiDocumentEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                SourceType = reader.GetText("SourceType") ?? string.Empty,
+                SourceValue = reader.GetText("SourceValue") ?? string.Empty,
+                BaseUrl = reader.GetText("BaseUrl") ?? string.Empty,
+                RawJson = reader.GetText("RawJson") ?? string.Empty,
+                ImportedAt = reader.GetTime("ImportedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId).Add("@DocumentId", documentId),
+            cancellationToken: cancellationToken));
     }
 
     public async Task<IReadOnlyList<ApiEndpointEntity>> GetEndpointsByDocumentIdAsync(string documentId, CancellationToken cancellationToken)
@@ -80,9 +105,23 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<ApiEndpointEntity>(
-            new CommandDefinition(sql, new { DocumentId = documentId }, cancellationToken: cancellationToken)));
-        return items.ToList();
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new ApiEndpointEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                DocumentId = reader.GetText("DocumentId") ?? string.Empty,
+                GroupName = reader.GetText("GroupName") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                Method = reader.GetText("Method") ?? string.Empty,
+                Path = reader.GetText("Path") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                RequestBodyMode = reader.GetText("RequestBodyMode") ?? string.Empty,
+                RequestBodyTemplate = reader.GetText("RequestBodyTemplate") ?? string.Empty,
+            },
+            new SqlParams().Add("@DocumentId", documentId),
+            cancellationToken: cancellationToken));
+        return items;
     }
 
     public async Task<IReadOnlyList<ApiProjectEndpointEntity>> GetEndpointsByProjectIdAsync(string projectId, CancellationToken cancellationToken)
@@ -104,9 +143,22 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<ApiProjectEndpointEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken)));
-        return items.ToList();
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new ApiProjectEndpointEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                DocumentId = reader.GetText("DocumentId") ?? string.Empty,
+                DocumentName = reader.GetText("DocumentName") ?? string.Empty,
+                GroupName = reader.GetText("GroupName") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                Method = reader.GetText("Method") ?? string.Empty,
+                Path = reader.GetText("Path") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+            },
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
+        return items;
     }
 
     public async Task<IReadOnlyList<ApiEndpointEntity>> GetEndpointDetailsByProjectIdAsync(string projectId, CancellationToken cancellationToken)
@@ -129,9 +181,23 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<ApiEndpointEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken)));
-        return items.ToList();
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new ApiEndpointEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                DocumentId = reader.GetText("DocumentId") ?? string.Empty,
+                GroupName = reader.GetText("GroupName") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                Method = reader.GetText("Method") ?? string.Empty,
+                Path = reader.GetText("Path") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                RequestBodyMode = reader.GetText("RequestBodyMode") ?? string.Empty,
+                RequestBodyTemplate = reader.GetText("RequestBodyTemplate") ?? string.Empty,
+            },
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
+        return items;
     }
 
     public async Task<IReadOnlyList<RequestParameterEntity>> GetParametersByEndpointIdsAsync(IEnumerable<string> endpointIds, CancellationToken cancellationToken)
@@ -149,21 +215,40 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
             var result = new List<RequestParameterEntity>();
             foreach (var batch in ids.Chunk(batchSize))
             {
-                const string sql = """
-                                   select
-                                       id Id,
-                                       endpoint_id EndpointId,
-                                       parameter_type ParameterType,
-                                       name Name,
-                                       default_value DefaultValue,
-                                       description Description,
-                                       required Required
-                                   from request_parameters
-                                   where endpoint_id in @EndpointIds
-                                   order by name
-                                   """;
-                var batchItems = await connection.QueryAsync<RequestParameterEntity>(
-                    new CommandDefinition(sql, new { EndpointIds = batch }, cancellationToken: cancellationToken));
+                var placeholders = string.Join(", ", batch.Select((_, index) => $"@EndpointId{index}"));
+                var sql = $"""
+                           select
+                               id Id,
+                               endpoint_id EndpointId,
+                               parameter_type ParameterType,
+                               name Name,
+                               default_value DefaultValue,
+                               description Description,
+                               required Required
+                           from request_parameters
+                           where endpoint_id in ({placeholders})
+                           order by name
+                           """;
+                var parameters = new SqlParams();
+                for (var index = 0; index < batch.Length; index++)
+                {
+                    parameters.Add($"@EndpointId{index}", batch[index]);
+                }
+
+                var batchItems = await connection.QueryAsync(
+                    sql,
+                    static reader => new RequestParameterEntity
+                    {
+                        Id = reader.GetText("Id") ?? string.Empty,
+                        EndpointId = reader.GetText("EndpointId") ?? string.Empty,
+                        ParameterType = reader.GetText("ParameterType") ?? string.Empty,
+                        Name = reader.GetText("Name") ?? string.Empty,
+                        DefaultValue = reader.GetText("DefaultValue") ?? string.Empty,
+                        Description = reader.GetText("Description") ?? string.Empty,
+                        Required = reader.GetBool("Required"),
+                    },
+                    parameters,
+                    cancellationToken: cancellationToken);
                 result.AddRange(batchItems);
             }
 
@@ -185,16 +270,6 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
             return;
         }
 
-        const string deleteParametersSql = """
-                                           delete from request_parameters
-                                           where endpoint_id in @EndpointIds
-                                           """;
-
-        const string deleteEndpointsSql = """
-                                         delete from api_endpoints
-                                         where id in @EndpointIds
-                                         """;
-
         // 连接打开、事务与提交整体放入线程池：Commit（WAL 下含 fsync）不再阻塞 UI 线程
         await Task.Run(async () =>
         {
@@ -204,16 +279,33 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
 
             foreach (var batch in ids.Chunk(250))
             {
-                await connection.ExecuteAsync(new CommandDefinition(
+                var placeholders = string.Join(", ", batch.Select((_, index) => $"@EndpointId{index}"));
+                var deleteParametersSql = $"""
+                                           delete from request_parameters
+                                           where endpoint_id in ({placeholders})
+                                           """;
+
+                var deleteEndpointsSql = $"""
+                                         delete from api_endpoints
+                                         where id in ({placeholders})
+                                         """;
+
+                var parameters = new SqlParams();
+                for (var index = 0; index < batch.Length; index++)
+                {
+                    parameters.Add($"@EndpointId{index}", batch[index]);
+                }
+
+                await connection.ExecuteAsync(
                     deleteParametersSql,
-                    new { EndpointIds = batch },
+                    parameters,
                     transaction,
-                    cancellationToken: cancellationToken));
-                await connection.ExecuteAsync(new CommandDefinition(
+                    cancellationToken: cancellationToken);
+                await connection.ExecuteAsync(
                     deleteEndpointsSql,
-                    new { EndpointIds = batch },
+                    parameters,
                     transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken: cancellationToken);
             }
 
             transaction.Commit();
@@ -226,16 +318,6 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
         IReadOnlyList<RequestParameterEntity> parameters,
         CancellationToken cancellationToken)
     {
-        const string deleteEndpointParametersSql = """
-                                                   delete from request_parameters
-                                                   where endpoint_id in @EndpointIds
-                                                   """;
-
-        const string deleteEndpointsSql = """
-                                          delete from api_endpoints
-                                          where id in @EndpointIds
-                                          """;
-
         const string deleteEmptyDocumentsSql = """
                                                delete from api_documents
                                                where project_id = @ProjectId
@@ -281,26 +363,83 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
             {
                 foreach (var batch in conflictingEndpointIds.Chunk(250))
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
+                    var placeholders = string.Join(", ", batch.Select((_, index) => $"@EndpointId{index}"));
+                    var deleteEndpointParametersSql = $"""
+                                                       delete from request_parameters
+                                                       where endpoint_id in ({placeholders})
+                                                       """;
+
+                    var deleteEndpointsSql = $"""
+                                              delete from api_endpoints
+                                              where id in ({placeholders})
+                                              """;
+
+                    var deleteParameters = new SqlParams();
+                    for (var index = 0; index < batch.Length; index++)
+                    {
+                        deleteParameters.Add($"@EndpointId{index}", batch[index]);
+                    }
+
+                    await connection.ExecuteAsync(
                         deleteEndpointParametersSql,
-                        new { EndpointIds = batch },
+                        deleteParameters,
                         transaction,
-                        cancellationToken: cancellationToken));
-                    await connection.ExecuteAsync(new CommandDefinition(
+                        cancellationToken: cancellationToken);
+                    await connection.ExecuteAsync(
                         deleteEndpointsSql,
-                        new { EndpointIds = batch },
+                        deleteParameters,
                         transaction,
-                        cancellationToken: cancellationToken));
+                        cancellationToken: cancellationToken);
                 }
-                await connection.ExecuteAsync(new CommandDefinition(
+                await connection.ExecuteAsync(
                     deleteEmptyDocumentsSql,
-                    new { document.ProjectId },
+                    new SqlParams().Add("@ProjectId", document.ProjectId),
                     transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken: cancellationToken);
             }
-            await connection.ExecuteAsync(new CommandDefinition(insertDocumentSql, document, transaction, cancellationToken: cancellationToken));
-            await connection.ExecuteAsync(new CommandDefinition(insertEndpointSql, endpoints, transaction, cancellationToken: cancellationToken));
-            await connection.ExecuteAsync(new CommandDefinition(insertParameterSql, parameters, transaction, cancellationToken: cancellationToken));
+            await connection.ExecuteAsync(
+                insertDocumentSql,
+                new SqlParams()
+                    .Add("@Id", document.Id)
+                    .Add("@ProjectId", document.ProjectId)
+                    .Add("@Name", document.Name)
+                    .Add("@SourceType", document.SourceType)
+                    .Add("@SourceValue", document.SourceValue)
+                    .Add("@BaseUrl", document.BaseUrl)
+                    .Add("@RawJson", document.RawJson)
+                    .Add("@ImportedAt", document.ImportedAt),
+                transaction,
+                cancellationToken: cancellationToken);
+            await connection.ExecuteBatchAsync(
+                insertEndpointSql,
+                endpoints
+                    .Select(endpoint => new SqlParams()
+                        .Add("@Id", endpoint.Id)
+                        .Add("@DocumentId", endpoint.DocumentId)
+                        .Add("@GroupName", endpoint.GroupName)
+                        .Add("@Name", endpoint.Name)
+                        .Add("@Method", endpoint.Method)
+                        .Add("@Path", endpoint.Path)
+                        .Add("@Description", endpoint.Description)
+                        .Add("@RequestBodyMode", endpoint.RequestBodyMode)
+                        .Add("@RequestBodyTemplate", endpoint.RequestBodyTemplate))
+                    .ToList(),
+                transaction,
+                cancellationToken: cancellationToken);
+            await connection.ExecuteBatchAsync(
+                insertParameterSql,
+                parameters
+                    .Select(parameter => new SqlParams()
+                        .Add("@Id", parameter.Id)
+                        .Add("@EndpointId", parameter.EndpointId)
+                        .Add("@ParameterType", parameter.ParameterType)
+                        .Add("@Name", parameter.Name)
+                        .Add("@DefaultValue", parameter.DefaultValue)
+                        .Add("@Description", parameter.Description)
+                        .Add("@Required", parameter.Required))
+                    .ToList(),
+                transaction,
+                cancellationToken: cancellationToken);
 
             transaction.Commit();
         });
@@ -331,12 +470,12 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
         {
             var batch = endpointKeys.Skip(offset).Take(keyBatchSize).ToList();
             var values = string.Join(", ", batch.Select((_, index) => $"(@Method{index}, @Path{index})"));
-            var parameters = new DynamicParameters();
-            parameters.Add("ProjectId", projectId);
+            var parameters = new SqlParams();
+            parameters.Add("@ProjectId", projectId);
             for (var index = 0; index < batch.Count; index++)
             {
-                parameters.Add($"Method{index}", batch[index].Method);
-                parameters.Add($"Path{index}", batch[index].Path);
+                parameters.Add($"@Method{index}", batch[index].Method);
+                parameters.Add($"@Path{index}", batch[index].Path);
             }
 
             var sql = $"""
@@ -348,11 +487,12 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
                        where ad.project_id = @ProjectId
                        """;
 
-            var ids = await connection.QueryAsync<string>(new CommandDefinition(
+            var ids = await connection.QueryAsync(
                 sql,
+                static reader => reader.GetText("id") ?? string.Empty,
                 parameters,
                 transaction,
-                cancellationToken: cancellationToken));
+                cancellationToken: cancellationToken);
             foreach (var id in ids)
             {
                 conflictingIds.Add(id);

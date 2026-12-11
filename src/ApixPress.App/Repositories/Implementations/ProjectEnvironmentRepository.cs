@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -35,8 +35,23 @@ public sealed class ProjectEnvironmentRepository : IProjectEnvironmentRepository
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<ProjectEnvironmentEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken)));
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new ProjectEnvironmentEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                BaseUrl = reader.GetText("BaseUrl") ?? string.Empty,
+                IsActive = reader.GetBool("IsActive"),
+                SortOrder = reader.GetInt("SortOrder"),
+                SourceProjectId = reader.GetText("SourceProjectId") ?? string.Empty,
+                SourceId = reader.GetText("SourceId") ?? string.Empty,
+                CreatedAt = reader.GetTime("CreatedAt"),
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
         return items.ToList();
     }
 
@@ -60,8 +75,23 @@ public sealed class ProjectEnvironmentRepository : IProjectEnvironmentRepository
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync<ProjectEnvironmentEntity>(
-            new CommandDefinition(sql, new { Id = id }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync(
+            sql,
+            static reader => new ProjectEnvironmentEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                BaseUrl = reader.GetText("BaseUrl") ?? string.Empty,
+                IsActive = reader.GetBool("IsActive"),
+                SortOrder = reader.GetInt("SortOrder"),
+                SourceProjectId = reader.GetText("SourceProjectId") ?? string.Empty,
+                SourceId = reader.GetText("SourceId") ?? string.Empty,
+                CreatedAt = reader.GetTime("CreatedAt"),
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
 
     public async Task<ProjectEnvironmentEntity?> GetByNameAsync(string projectId, string name, CancellationToken cancellationToken)
@@ -84,8 +114,23 @@ public sealed class ProjectEnvironmentRepository : IProjectEnvironmentRepository
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync<ProjectEnvironmentEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId, Name = name }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync(
+            sql,
+            static reader => new ProjectEnvironmentEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                Name = reader.GetText("Name") ?? string.Empty,
+                BaseUrl = reader.GetText("BaseUrl") ?? string.Empty,
+                IsActive = reader.GetBool("IsActive"),
+                SortOrder = reader.GetInt("SortOrder"),
+                SourceProjectId = reader.GetText("SourceProjectId") ?? string.Empty,
+                SourceId = reader.GetText("SourceId") ?? string.Empty,
+                CreatedAt = reader.GetTime("CreatedAt"),
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId).Add("@Name", name),
+            cancellationToken: cancellationToken));
     }
 
     public async Task UpsertAsync(ProjectEnvironmentEntity entity, CancellationToken cancellationToken)
@@ -115,14 +160,14 @@ public sealed class ProjectEnvironmentRepository : IProjectEnvironmentRepository
 
             if (entity.IsActive)
             {
-                await connection.ExecuteAsync(new CommandDefinition(
+                await connection.ExecuteAsync(
                     "update project_environments set is_active = 0 where project_id = @ProjectId and id <> @EnvironmentId and is_active = 1",
-                    new { entity.ProjectId, EnvironmentId = entity.Id },
+                    new SqlParams().Add("@ProjectId", entity.ProjectId).Add("@EnvironmentId", entity.Id),
                     transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken);
             }
 
-            await connection.ExecuteAsync(new CommandDefinition(sql, entity, transaction, cancellationToken: cancellationToken));
+            await connection.ExecuteAsync(sql, EntityParams(entity), transaction, cancellationToken);
             transaction.Commit();
         });
     }
@@ -147,17 +192,34 @@ public sealed class ProjectEnvironmentRepository : IProjectEnvironmentRepository
             using var transaction = connection.BeginTransaction();
             if (entity.IsActive)
             {
-                await connection.ExecuteAsync(new CommandDefinition(
+                await connection.ExecuteAsync(
                     "update project_environments set is_active = 0 where project_id = @ProjectId and id <> @Id",
-                    entity, transaction, cancellationToken: cancellationToken));
+                    new SqlParams().Add("@ProjectId", entity.ProjectId).Add("@Id", entity.Id),
+                    transaction,
+                    cancellationToken);
             }
 
-            await connection.ExecuteAsync(new CommandDefinition(environmentSql, entity, transaction, cancellationToken: cancellationToken));
-            await connection.ExecuteAsync(new CommandDefinition(
-                "delete from environment_variables where environment_id = @Id", entity, transaction, cancellationToken: cancellationToken));
+            await connection.ExecuteAsync(environmentSql, EntityParams(entity), transaction, cancellationToken);
+            await connection.ExecuteAsync(
+                "delete from environment_variables where environment_id = @Id",
+                new SqlParams().Add("@Id", entity.Id),
+                transaction,
+                cancellationToken);
             if (variables.Count > 0)
             {
-                await connection.ExecuteAsync(new CommandDefinition(variableSql, variables, transaction, cancellationToken: cancellationToken));
+                var rows = new List<SqlParams>(variables.Count);
+                foreach (var variable in variables)
+                {
+                    rows.Add(new SqlParams()
+                        .Add("@Id", variable.Id)
+                        .Add("@EnvironmentId", variable.EnvironmentId)
+                        .Add("@EnvironmentName", variable.EnvironmentName)
+                        .Add("@Key", variable.Key)
+                        .Add("@Value", variable.Value)
+                        .Add("@IsEnabled", variable.IsEnabled));
+                }
+
+                await connection.ExecuteBatchAsync(variableSql, rows, transaction, cancellationToken);
             }
             transaction.Commit();
         });
@@ -172,16 +234,16 @@ public sealed class ProjectEnvironmentRepository : IProjectEnvironmentRepository
             connection.Open();
             using var transaction = connection.BeginTransaction();
 
-            await connection.ExecuteAsync(new CommandDefinition(
+            await connection.ExecuteAsync(
                 "update project_environments set is_active = 0 where project_id = @ProjectId",
-                new { ProjectId = projectId },
+                new SqlParams().Add("@ProjectId", projectId),
                 transaction,
-                cancellationToken: cancellationToken));
-            await connection.ExecuteAsync(new CommandDefinition(
+                cancellationToken);
+            await connection.ExecuteAsync(
                 "update project_environments set is_active = 1, updated_at = @UpdatedAt where project_id = @ProjectId and id = @EnvironmentId",
-                new { ProjectId = projectId, EnvironmentId = environmentId, UpdatedAt = DateTime.UtcNow },
+                new SqlParams().Add("@ProjectId", projectId).Add("@EnvironmentId", environmentId).Add("@UpdatedAt", DateTime.UtcNow),
                 transaction,
-                cancellationToken: cancellationToken));
+                cancellationToken);
 
             transaction.Commit();
         });
@@ -190,9 +252,21 @@ public sealed class ProjectEnvironmentRepository : IProjectEnvironmentRepository
     public async Task DeleteAsync(string id, CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(
+        await Task.Run(async () => await connection.ExecuteAsync(
             "delete from project_environments where id = @Id",
-            new { Id = id },
-            cancellationToken: cancellationToken)));
+            new SqlParams().Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
+
+    private static SqlParams EntityParams(ProjectEnvironmentEntity entity) => new SqlParams()
+        .Add("@Id", entity.Id)
+        .Add("@ProjectId", entity.ProjectId)
+        .Add("@Name", entity.Name)
+        .Add("@BaseUrl", entity.BaseUrl)
+        .Add("@IsActive", entity.IsActive)
+        .Add("@SortOrder", entity.SortOrder)
+        .Add("@SourceProjectId", entity.SourceProjectId)
+        .Add("@SourceId", entity.SourceId)
+        .Add("@CreatedAt", entity.CreatedAt)
+        .Add("@UpdatedAt", entity.UpdatedAt);
 }

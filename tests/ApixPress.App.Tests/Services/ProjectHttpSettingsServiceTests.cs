@@ -2,7 +2,7 @@ using ApixPress.App.Data.Context;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Repositories.Implementations;
 using ApixPress.App.Services.Implementations;
-using Dapper;
+using ApixPress.App.Data.Ado;
 
 namespace ApixPress.App.Tests.Services;
 
@@ -64,12 +64,10 @@ public sealed class ProjectHttpSettingsServiceTests
             insert into projects (id, name, description, is_default, created_at, updated_at)
             values (@Id, @Name, '', 1, @Now, @Now)
             """,
-            new
-            {
-                Id = projectId,
-                Name = "Auth 项目",
-                Now = DateTime.UtcNow
-            });
+            new SqlParams()
+                .Add("@Id", projectId)
+                .Add("@Name", "Auth 项目")
+                .Add("@Now", DateTime.UtcNow));
 
         return projectId;
     }

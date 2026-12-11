@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -33,8 +33,21 @@ public sealed class ProjectExportSettingsRepository : IProjectExportSettingsRepo
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync<ProjectExportSettingsEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync(
+            sql,
+            static reader => new ProjectExportSettingsEntity
+            {
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                Format = reader.GetText("Format") ?? string.Empty,
+                IncludeInterfaces = reader.GetBool("IncludeInterfaces"),
+                IncludeRequestCases = reader.GetBool("IncludeRequestCases"),
+                IncludeEnvironments = reader.GetBool("IncludeEnvironments"),
+                IncludeRequestHistory = reader.GetBool("IncludeRequestHistory"),
+                LastOutputDirectory = reader.GetText("LastOutputDirectory") ?? string.Empty,
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
     }
 
     public async Task UpsertAsync(ProjectExportSettingsEntity entity, CancellationToken cancellationToken)
@@ -58,6 +71,17 @@ public sealed class ProjectExportSettingsRepository : IProjectExportSettingsRepo
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(sql, entity, cancellationToken: cancellationToken)));
+        await Task.Run(async () => await connection.ExecuteAsync(
+            sql,
+            new SqlParams()
+                .Add("@ProjectId", entity.ProjectId)
+                .Add("@Format", entity.Format)
+                .Add("@IncludeInterfaces", entity.IncludeInterfaces)
+                .Add("@IncludeRequestCases", entity.IncludeRequestCases)
+                .Add("@IncludeEnvironments", entity.IncludeEnvironments)
+                .Add("@IncludeRequestHistory", entity.IncludeRequestHistory)
+                .Add("@LastOutputDirectory", entity.LastOutputDirectory)
+                .Add("@UpdatedAt", entity.UpdatedAt),
+            cancellationToken: cancellationToken));
     }
 }

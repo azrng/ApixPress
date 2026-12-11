@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Helpers;
 using Azrng.Core.DependencyInjection;
 using System.Data;
@@ -79,7 +79,7 @@ public sealed class DatabaseInitializer : ISingletonDependency
 
     private static int GetAppliedMigrationVersion(IDbConnection connection)
     {
-        var version = connection.ExecuteScalar<long?>(
+        var version = connection.SelectScalar<long?>(
             $"select max(version) from {SchemaMigrationsTable}");
         return version.HasValue ? (int)version.Value : 0;
     }
@@ -91,11 +91,9 @@ public sealed class DatabaseInitializer : ISingletonDependency
              insert or ignore into {SchemaMigrationsTable} (version, applied_at)
              values (@Version, @AppliedAt)
              """,
-            new
-            {
-                Version = version,
-                AppliedAt = DateTime.UtcNow
-            });
+            new SqlParams()
+                .Add("@Version", version)
+                .Add("@AppliedAt", DateTime.UtcNow));
     }
 
     private static void UpgradeLegacyWorkspace(IDbConnection connection)
@@ -208,53 +206,49 @@ public sealed class DatabaseInitializer : ISingletonDependency
             insert into projects (id, name, description, is_default, created_at, updated_at)
             values (@Id, @Name, @Description, 1, @CreatedAt, @UpdatedAt)
             """,
-            new
-            {
-                Id = projectId,
-                Name = "默认项目",
-                Description = "从旧版单项目工作区自动迁移",
-                CreatedAt = now,
-                UpdatedAt = now
-            },
+            new SqlParams()
+                .Add("@Id", projectId)
+                .Add("@Name", "默认项目")
+                .Add("@Description", "从旧版单项目工作区自动迁移")
+                .Add("@CreatedAt", now)
+                .Add("@UpdatedAt", now),
             transaction);
         connection.Execute(
             """
             insert into project_environments (id, project_id, name, base_url, is_active, sort_order, created_at, updated_at)
             values (@Id, @ProjectId, @Name, @BaseUrl, 1, 1, @CreatedAt, @UpdatedAt)
             """,
-            new
-            {
-                Id = environmentId,
-                ProjectId = projectId,
-                Name = "默认环境",
-                BaseUrl = baseUrl,
-                CreatedAt = now,
-                UpdatedAt = now
-            },
+            new SqlParams()
+                .Add("@Id", environmentId)
+                .Add("@ProjectId", projectId)
+                .Add("@Name", "默认环境")
+                .Add("@BaseUrl", baseUrl)
+                .Add("@CreatedAt", now)
+                .Add("@UpdatedAt", now),
             transaction);
-        connection.Execute("update api_documents set project_id = @ProjectId where ifnull(project_id, '') = ''", new { ProjectId = projectId }, transaction);
-        connection.Execute("update request_cases set project_id = @ProjectId where ifnull(project_id, '') = ''", new { ProjectId = projectId }, transaction);
-        connection.Execute("update request_history set project_id = @ProjectId where ifnull(project_id, '') = ''", new { ProjectId = projectId }, transaction);
+        connection.Execute("update api_documents set project_id = @ProjectId where ifnull(project_id, '') = ''", new SqlParams().Add("@ProjectId", projectId), transaction);
+        connection.Execute("update request_cases set project_id = @ProjectId where ifnull(project_id, '') = ''", new SqlParams().Add("@ProjectId", projectId), transaction);
+        connection.Execute("update request_history set project_id = @ProjectId where ifnull(project_id, '') = ''", new SqlParams().Add("@ProjectId", projectId), transaction);
         connection.Execute(
             "update environment_variables set environment_id = @EnvironmentId, environment_name = @EnvironmentName where ifnull(environment_id, '') = ''",
-            new { EnvironmentId = environmentId, EnvironmentName = "默认环境" },
+            new SqlParams().Add("@EnvironmentId", environmentId).Add("@EnvironmentName", "默认环境"),
             transaction);
-        connection.Execute("delete from environment_variables where lower(key) = 'baseurl'", transaction: transaction);
+        connection.Execute("delete from environment_variables where lower(key) = 'baseurl'", null, transaction);
         transaction.Commit();
     }
 
     private static void EnsureDefaultProject(IDbConnection connection)
     {
         if (CountRows(connection, "projects") == 0
-            || connection.ExecuteScalar<long>("select count(1) from projects where is_default = 1") > 0)
+            || connection.SelectScalar<long>("select count(1) from projects where is_default = 1") > 0)
         {
             return;
         }
 
-        var firstProjectId = connection.ExecuteScalar<string>("select id from projects order by updated_at desc, name limit 1");
+        var firstProjectId = connection.SelectScalar<string>("select id from projects order by updated_at desc, name limit 1");
         if (!string.IsNullOrWhiteSpace(firstProjectId))
         {
-            connection.Execute("update projects set is_default = case when id = @Id then 1 else 0 end", new { Id = firstProjectId });
+            connection.Execute("update projects set is_default = case when id = @Id then 1 else 0 end", new SqlParams().Add("@Id", firstProjectId));
         }
     }
 
@@ -266,9 +260,9 @@ public sealed class DatabaseInitializer : ISingletonDependency
             return;
         }
 
-        connection.Execute("update api_documents set project_id = @ProjectId where ifnull(project_id, '') = ''", new { ProjectId = defaultProjectId });
-        connection.Execute("update request_cases set project_id = @ProjectId where ifnull(project_id, '') = ''", new { ProjectId = defaultProjectId });
-        connection.Execute("update request_history set project_id = @ProjectId where ifnull(project_id, '') = ''", new { ProjectId = defaultProjectId });
+        connection.Execute("update api_documents set project_id = @ProjectId where ifnull(project_id, '') = ''", new SqlParams().Add("@ProjectId", defaultProjectId));
+        connection.Execute("update request_cases set project_id = @ProjectId where ifnull(project_id, '') = ''", new SqlParams().Add("@ProjectId", defaultProjectId));
+        connection.Execute("update request_history set project_id = @ProjectId where ifnull(project_id, '') = ''", new SqlParams().Add("@ProjectId", defaultProjectId));
     }
 
     private static void EnsureActiveEnvironment(IDbConnection connection)
@@ -279,9 +273,9 @@ public sealed class DatabaseInitializer : ISingletonDependency
             return;
         }
 
-        var activeEnvironmentId = connection.ExecuteScalar<string?>(
+        var activeEnvironmentId = connection.SelectScalar<string?>(
             "select id from project_environments where project_id = @ProjectId and is_active = 1 order by sort_order, name limit 1",
-            new { ProjectId = defaultProjectId });
+            new SqlParams().Add("@ProjectId", defaultProjectId));
 
         if (string.IsNullOrWhiteSpace(activeEnvironmentId))
         {
@@ -291,35 +285,33 @@ public sealed class DatabaseInitializer : ISingletonDependency
                 insert into project_environments (id, project_id, name, base_url, is_active, sort_order, created_at, updated_at)
                 values (@Id, @ProjectId, @Name, @BaseUrl, 1, 1, @CreatedAt, @UpdatedAt)
                 """,
-                new
-                {
-                    Id = activeEnvironmentId,
-                    ProjectId = defaultProjectId,
-                    Name = "默认环境",
-                    BaseUrl = ResolveLegacyBaseUrl(connection),
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow
-                });
+                new SqlParams()
+                    .Add("@Id", activeEnvironmentId)
+                    .Add("@ProjectId", defaultProjectId)
+                    .Add("@Name", "默认环境")
+                    .Add("@BaseUrl", ResolveLegacyBaseUrl(connection))
+                    .Add("@CreatedAt", DateTime.UtcNow)
+                    .Add("@UpdatedAt", DateTime.UtcNow));
         }
 
         connection.Execute(
             "update environment_variables set environment_id = @EnvironmentId, environment_name = @EnvironmentName where ifnull(environment_id, '') = ''",
-            new { EnvironmentId = activeEnvironmentId, EnvironmentName = "默认环境" });
+            new SqlParams().Add("@EnvironmentId", activeEnvironmentId).Add("@EnvironmentName", "默认环境"));
 
         var legacyBaseUrl = ResolveLegacyBaseUrl(connection);
         if (!string.IsNullOrWhiteSpace(legacyBaseUrl))
         {
             connection.Execute(
                 "update project_environments set base_url = @BaseUrl where id = @EnvironmentId and ifnull(base_url, '') = ''",
-                new { BaseUrl = legacyBaseUrl, EnvironmentId = activeEnvironmentId });
+                new SqlParams().Add("@BaseUrl", legacyBaseUrl).Add("@EnvironmentId", activeEnvironmentId));
         }
     }
 
     private static string? ResolveDefaultProjectId(IDbConnection connection)
     {
-        return connection.ExecuteScalar<string?>(
+        return connection.SelectScalar<string?>(
             "select id from projects where is_default = 1 order by updated_at desc limit 1")
-            ?? connection.ExecuteScalar<string?>(
+            ?? connection.SelectScalar<string?>(
                 "select id from projects order by updated_at desc, name limit 1");
     }
 
@@ -330,8 +322,8 @@ public sealed class DatabaseInitializer : ISingletonDependency
             return;
         }
 
-        var columns = connection.Query<TableColumnInfo>($"pragma table_info('{tableName}')").ToList();
-        if (columns.Any(item => string.Equals(item.Name, columnName, StringComparison.OrdinalIgnoreCase)))
+        var columns = connection.Query($"pragma table_info('{tableName}')", static reader => reader.GetText("name") ?? string.Empty);
+        if (columns.Any(item => string.Equals(item, columnName, StringComparison.OrdinalIgnoreCase)))
         {
             return;
         }
@@ -349,9 +341,9 @@ public sealed class DatabaseInitializer : ISingletonDependency
 
     private static bool TableExists(IDbConnection connection, string tableName)
     {
-        return connection.ExecuteScalar<long>(
+        return connection.SelectScalar<long>(
             "select count(1) from sqlite_master where type = 'table' and name = @Name",
-            new { Name = tableName }) > 0;
+            new SqlParams().Add("@Name", tableName)) > 0;
     }
 
     private static void EnsureProjectWorkspaceTables(IDbConnection connection)
@@ -385,25 +377,20 @@ public sealed class DatabaseInitializer : ISingletonDependency
 
     private static long CountRows(IDbConnection connection, string tableName)
     {
-        return connection.ExecuteScalar<long>($"select count(1) from {tableName}");
+        return connection.SelectScalar<long>($"select count(1) from {tableName}");
     }
 
     private static string ResolveLegacyBaseUrl(IDbConnection connection)
     {
-        var environmentBaseUrl = connection.ExecuteScalar<string?>(
+        var environmentBaseUrl = connection.SelectScalar<string?>(
             "select value from environment_variables where lower(key) = 'baseurl' order by rowid desc limit 1");
         if (!string.IsNullOrWhiteSpace(environmentBaseUrl))
         {
             return environmentBaseUrl;
         }
 
-        return connection.ExecuteScalar<string?>(
+        return connection.SelectScalar<string?>(
                    "select base_url from api_documents where ifnull(base_url, '') <> '' order by imported_at desc limit 1")
                ?? string.Empty;
-    }
-
-    private sealed class TableColumnInfo
-    {
-        public string Name { get; set; } = string.Empty;
     }
 }

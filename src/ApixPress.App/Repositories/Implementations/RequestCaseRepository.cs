@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -52,8 +52,28 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<RequestCaseEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken)));
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new RequestCaseEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                EntryType = reader.GetText("EntryType") ?? "quick-request",
+                Name = reader.GetText("Name") ?? string.Empty,
+                GroupName = reader.GetText("GroupName") ?? string.Empty,
+                FolderPath = reader.GetText("FolderPath") ?? string.Empty,
+                ParentId = reader.GetText("ParentId") ?? string.Empty,
+                TagsJson = reader.GetText("TagsJson") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                SourceProjectId = reader.GetText("SourceProjectId") ?? string.Empty,
+                SourceId = reader.GetText("SourceId") ?? string.Empty,
+                EndpointId = reader.GetText("EndpointId") ?? string.Empty,
+                Method = reader.GetText("Method") ?? string.Empty,
+                Url = reader.GetText("Url") ?? string.Empty,
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
         return items.ToList();
     }
 
@@ -95,8 +115,29 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<RequestCaseEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId }, cancellationToken: cancellationToken)));
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new RequestCaseEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                EntryType = reader.GetText("EntryType") ?? "quick-request",
+                Name = reader.GetText("Name") ?? string.Empty,
+                GroupName = reader.GetText("GroupName") ?? string.Empty,
+                FolderPath = reader.GetText("FolderPath") ?? string.Empty,
+                ParentId = reader.GetText("ParentId") ?? string.Empty,
+                TagsJson = reader.GetText("TagsJson") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                RequestSnapshotJson = reader.GetText("RequestSnapshotJson") ?? string.Empty,
+                SourceProjectId = reader.GetText("SourceProjectId") ?? string.Empty,
+                SourceId = reader.GetText("SourceId") ?? string.Empty,
+                EndpointId = reader.GetText("EndpointId") ?? string.Empty,
+                Method = reader.GetText("Method") ?? string.Empty,
+                Url = reader.GetText("Url") ?? string.Empty,
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId),
+            cancellationToken: cancellationToken));
         return items.ToList();
     }
 
@@ -123,8 +164,26 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync<RequestCaseEntity>(
-            new CommandDefinition(sql, new { ProjectId = projectId, Id = id }, cancellationToken: cancellationToken)));
+        return await Task.Run(async () => await connection.QuerySingleOrDefaultAsync(
+            sql,
+            static reader => new RequestCaseEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                EntryType = reader.GetText("EntryType") ?? "quick-request",
+                Name = reader.GetText("Name") ?? string.Empty,
+                GroupName = reader.GetText("GroupName") ?? string.Empty,
+                FolderPath = reader.GetText("FolderPath") ?? string.Empty,
+                ParentId = reader.GetText("ParentId") ?? string.Empty,
+                TagsJson = reader.GetText("TagsJson") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                RequestSnapshotJson = reader.GetText("RequestSnapshotJson") ?? string.Empty,
+                SourceProjectId = reader.GetText("SourceProjectId") ?? string.Empty,
+                SourceId = reader.GetText("SourceId") ?? string.Empty,
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams().Add("@ProjectId", projectId).Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
 
     public async Task UpsertAsync(RequestCaseEntity entity, CancellationToken cancellationToken)
@@ -151,7 +210,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(sql, entity, cancellationToken: cancellationToken)));
+        await Task.Run(async () => await connection.ExecuteAsync(sql, EntityParams(entity), cancellationToken: cancellationToken));
     }
 
     public async Task UpsertRangeAsync(IReadOnlyList<RequestCaseEntity> entities, CancellationToken cancellationToken)
@@ -188,11 +247,11 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
             using var connection = _connectionFactory.CreateConnection();
             connection.Open();
             using var transaction = connection.BeginTransaction();
-            await connection.ExecuteAsync(new CommandDefinition(
+            await connection.ExecuteBatchAsync(
                 sql,
-                entities,
+                [.. entities.Select(EntityParams)],
                 transaction,
-                cancellationToken: cancellationToken));
+                cancellationToken);
             transaction.Commit();
         });
     }
@@ -200,10 +259,10 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
     public async Task DeleteAsync(string projectId, string id, CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(
+        await Task.Run(async () => await connection.ExecuteAsync(
             "delete from request_cases where project_id = @ProjectId and id = @Id",
-            new { ProjectId = projectId, Id = id },
-            cancellationToken: cancellationToken)));
+            new SqlParams().Add("@ProjectId", projectId).Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
 
     public async Task DeleteRangeAsync(string projectId, IEnumerable<string> ids, CancellationToken cancellationToken)
@@ -222,10 +281,14 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
         {
             foreach (var batch in targetIds.Chunk(250))
             {
-                await connection.ExecuteAsync(new CommandDefinition(
-                    "delete from request_cases where project_id = @ProjectId and id in @Ids",
-                    new { ProjectId = projectId, Ids = batch },
-                    cancellationToken: cancellationToken));
+                var sql = $"delete from request_cases where project_id = @ProjectId and id in ({string.Join(", ", batch.Select((_, index) => $"@Id{index}"))})";
+                var parameters = new SqlParams().Add("@ProjectId", projectId);
+                for (var index = 0; index < batch.Length; index++)
+                {
+                    parameters.Add($"@Id{index}", batch[index]);
+                }
+
+                await connection.ExecuteAsync(sql, parameters, cancellationToken: cancellationToken);
             }
         });
     }
@@ -276,24 +339,42 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
             {
                 foreach (var batch in targetIds.Chunk(250))
                 {
-                    await connection.ExecuteAsync(new CommandDefinition(
-                        "delete from request_cases where project_id = @ProjectId and id in @Ids",
-                        new { ProjectId = projectId, Ids = batch },
-                        transaction,
-                        cancellationToken: cancellationToken));
+                    var sql = $"delete from request_cases where project_id = @ProjectId and id in ({string.Join(", ", batch.Select((_, index) => $"@Id{index}"))})";
+                    var parameters = new SqlParams().Add("@ProjectId", projectId);
+                    for (var index = 0; index < batch.Length; index++)
+                    {
+                        parameters.Add($"@Id{index}", batch[index]);
+                    }
+
+                    await connection.ExecuteAsync(sql, parameters, transaction, cancellationToken);
                 }
             }
 
             if (upserts.Count > 0)
             {
-                await connection.ExecuteAsync(new CommandDefinition(
+                await connection.ExecuteBatchAsync(
                     upsertSql,
-                    upserts,
+                    [.. upserts.Select(EntityParams)],
                     transaction,
-                    cancellationToken: cancellationToken));
+                    cancellationToken);
             }
 
             transaction.Commit();
         });
     }
+
+    private static SqlParams EntityParams(RequestCaseEntity entity) => new SqlParams()
+        .Add("@Id", entity.Id)
+        .Add("@ProjectId", entity.ProjectId)
+        .Add("@EntryType", entity.EntryType)
+        .Add("@Name", entity.Name)
+        .Add("@GroupName", entity.GroupName)
+        .Add("@FolderPath", entity.FolderPath)
+        .Add("@ParentId", entity.ParentId)
+        .Add("@TagsJson", entity.TagsJson)
+        .Add("@Description", entity.Description)
+        .Add("@RequestSnapshotJson", entity.RequestSnapshotJson)
+        .Add("@SourceProjectId", entity.SourceProjectId)
+        .Add("@SourceId", entity.SourceId)
+        .Add("@UpdatedAt", entity.UpdatedAt);
 }

@@ -1,4 +1,4 @@
-using Dapper;
+using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -31,9 +31,20 @@ public sealed class EnvironmentVariableRepository : IEnvironmentVariableReposito
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<EnvironmentVariableEntity>(
-            new CommandDefinition(sql, new { EnvironmentId = environmentId }, cancellationToken: cancellationToken)));
-        return items.ToList();
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new EnvironmentVariableEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                EnvironmentId = reader.GetText("EnvironmentId") ?? string.Empty,
+                EnvironmentName = reader.GetText("EnvironmentName") ?? "Default",
+                Key = reader.GetText("Key") ?? string.Empty,
+                Value = reader.GetText("Value") ?? string.Empty,
+                IsEnabled = reader.GetBool("IsEnabled"),
+            },
+            new SqlParams().Add("@EnvironmentId", environmentId),
+            cancellationToken: cancellationToken));
+        return items;
     }
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<EnvironmentVariableEntity>>> GetByEnvironmentIdsAsync(
@@ -49,22 +60,40 @@ public sealed class EnvironmentVariableRepository : IEnvironmentVariableReposito
             return new Dictionary<string, IReadOnlyList<EnvironmentVariableEntity>>(StringComparer.OrdinalIgnoreCase);
         }
 
-        const string sql = """
-                           select
-                               id Id,
-                               environment_id EnvironmentId,
-                               environment_name EnvironmentName,
-                               key Key,
-                               value Value,
-                               is_enabled IsEnabled
-                           from environment_variables
-                           where environment_id in @EnvironmentIds
-                           order by environment_id, key
-                           """;
+        var placeholders = string.Join(", ", ids.Select((_, index) => $"@EnvironmentId{index}"));
+        var sql = $"""
+                   select
+                       id Id,
+                       environment_id EnvironmentId,
+                       environment_name EnvironmentName,
+                       key Key,
+                       value Value,
+                       is_enabled IsEnabled
+                   from environment_variables
+                   where environment_id in ({placeholders})
+                   order by environment_id, key
+                   """;
+
+        var parameters = new SqlParams();
+        for (var index = 0; index < ids.Length; index++)
+        {
+            parameters.Add($"@EnvironmentId{index}", ids[index]);
+        }
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<EnvironmentVariableEntity>(
-            new CommandDefinition(sql, new { EnvironmentIds = ids }, cancellationToken: cancellationToken)));
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new EnvironmentVariableEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                EnvironmentId = reader.GetText("EnvironmentId") ?? string.Empty,
+                EnvironmentName = reader.GetText("EnvironmentName") ?? "Default",
+                Key = reader.GetText("Key") ?? string.Empty,
+                Value = reader.GetText("Value") ?? string.Empty,
+                IsEnabled = reader.GetBool("IsEnabled"),
+            },
+            parameters,
+            cancellationToken: cancellationToken));
         var result = new Dictionary<string, IReadOnlyList<EnvironmentVariableEntity>>(StringComparer.OrdinalIgnoreCase);
         foreach (var group in items.GroupBy(item => item.EnvironmentId, StringComparer.OrdinalIgnoreCase))
         {
@@ -90,7 +119,16 @@ public sealed class EnvironmentVariableRepository : IEnvironmentVariableReposito
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(sql, entity, cancellationToken: cancellationToken)));
+        await Task.Run(async () => await connection.ExecuteAsync(
+            sql,
+            new SqlParams()
+                .Add("@Id", entity.Id)
+                .Add("@EnvironmentId", entity.EnvironmentId)
+                .Add("@EnvironmentName", entity.EnvironmentName)
+                .Add("@Key", entity.Key)
+                .Add("@Value", entity.Value)
+                .Add("@IsEnabled", entity.IsEnabled),
+            cancellationToken: cancellationToken));
     }
 
     public async Task UpsertRangeAsync(IReadOnlyList<EnvironmentVariableEntity> entities, CancellationToken cancellationToken)
@@ -117,16 +155,22 @@ public sealed class EnvironmentVariableRepository : IEnvironmentVariableReposito
             using var connection = _connectionFactory.CreateConnection();
             connection.Open();
             using var transaction = connection.BeginTransaction();
-            await connection.ExecuteAsync(new CommandDefinition(
+            await connection.ExecuteAsync(
                 "delete from environment_variables where environment_id = @EnvironmentId",
-                new { EnvironmentId = entities[0].EnvironmentId },
+                new SqlParams().Add("@EnvironmentId", entities[0].EnvironmentId),
                 transaction,
-                cancellationToken: cancellationToken));
-            await connection.ExecuteAsync(new CommandDefinition(
+                cancellationToken: cancellationToken);
+            await connection.ExecuteBatchAsync(
                 insertSql,
-                entities,
+                entities.Select(entity => new SqlParams()
+                    .Add("@Id", entity.Id)
+                    .Add("@EnvironmentId", entity.EnvironmentId)
+                    .Add("@EnvironmentName", entity.EnvironmentName)
+                    .Add("@Key", entity.Key)
+                    .Add("@Value", entity.Value)
+                    .Add("@IsEnabled", entity.IsEnabled)).ToList(),
                 transaction,
-                cancellationToken: cancellationToken));
+                cancellationToken: cancellationToken);
             transaction.Commit();
         });
     }
@@ -144,8 +188,15 @@ public sealed class EnvironmentVariableRepository : IEnvironmentVariableReposito
                            """;
 
         using var connection = _connectionFactory.CreateConnection();
-        var items = await Task.Run(async () => await connection.QueryAsync<EnvironmentVariableKeyValueRow>(
-            new CommandDefinition(sql, new { EnvironmentId = environmentId }, cancellationToken: cancellationToken)));
+        var items = await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new EnvironmentVariableKeyValueRow
+            {
+                Key = reader.GetText("Key") ?? string.Empty,
+                Value = reader.GetText("Value") ?? string.Empty,
+            },
+            new SqlParams().Add("@EnvironmentId", environmentId),
+            cancellationToken: cancellationToken));
         return items
             .GroupBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.OrdinalIgnoreCase);
@@ -154,10 +205,10 @@ public sealed class EnvironmentVariableRepository : IEnvironmentVariableReposito
     public async Task DeleteAsync(string id, CancellationToken cancellationToken)
     {
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(new CommandDefinition(
+        await Task.Run(async () => await connection.ExecuteAsync(
             "delete from environment_variables where id = @Id",
-            new { Id = id },
-            cancellationToken: cancellationToken)));
+            new SqlParams().Add("@Id", id),
+            cancellationToken: cancellationToken));
     }
 
     private sealed class EnvironmentVariableKeyValueRow
