@@ -72,7 +72,9 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             async id => await backgroundStore.LoadAsync(id),
             async (id, overlay) => (await _appShellSettingsService.UpdateAsync(
                 current => WithAppearance(current, current, id, overlay), CancellationToken.None)).IsSuccess,
-            backgroundStore.DeleteManaged);
+            backgroundStore.DeleteManaged,
+            Services.Implementations.BackgroundImageStore.Presets);
+        RequestProxy = new RequestProxySettingsViewModel(appShellSettingsService);
         _feedbackReportService = feedbackReportService;
         _clipboardService = clipboardService;
         _syncService = syncService;
@@ -93,6 +95,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     }
 
     public AppAppearanceSettingsViewModel Appearance { get; }
+
+    public RequestProxySettingsViewModel RequestProxy { get; }
 
     private string _skinId = "classic-dark";
 
@@ -938,6 +942,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         {
             var result = await _appShellSettingsService.LoadAsync(CancellationToken.None);
             var settings = result.Data ?? new AppShellSettingsDto();
+            RequestProxy.Load(settings);
 
             _skinId = settings.SkinId;
             StorageDirectoryPath = settings.StorageDirectoryPath;
@@ -998,32 +1003,12 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private static AppShellSettingsDto WithAppearance(AppShellSettingsDto current, AppShellSettingsDto appearance,
         string? backgroundId = null, int? backgroundOverlay = null)
     {
-        return new AppShellSettingsDto
+        return current with
         {
-            StorageDirectoryPath = current.StorageDirectoryPath,
-            RequestTimeoutMilliseconds = current.RequestTimeoutMilliseconds,
-            ValidateSslCertificate = current.ValidateSslCertificate,
-            AutoFollowRedirects = current.AutoFollowRedirects,
-            SendNoCacheHeader = current.SendNoCacheHeader,
-            EnableVerboseLogging = current.EnableVerboseLogging,
-            EnableUpdateReminder = current.EnableUpdateReminder,
             SkinId = appearance.SkinId,
             AccentTheme = appearance.AccentTheme,
             BackgroundImageFileName = backgroundId ?? current.BackgroundImageFileName,
-            BackgroundOverlayPercent = backgroundOverlay ?? current.BackgroundOverlayPercent,
-            FeedbackMaskNames = current.FeedbackMaskNames,
-            FeedbackIncludeLogs = current.FeedbackIncludeLogs,
-            SyncEnabled = current.SyncEnabled,
-            SyncUrl = current.SyncUrl,
-            SyncUser = current.SyncUser,
-            SyncToken = current.SyncToken,
-            SyncBackupKey = current.SyncBackupKey,
-            SyncIntervalMinutes = current.SyncIntervalMinutes,
-            SyncKeepCount = current.SyncKeepCount,
-            SyncIncludeHistory = current.SyncIncludeHistory,
-            SyncLastAt = current.SyncLastAt,
-            SyncLastOk = current.SyncLastOk,
-            SyncLastError = current.SyncLastError,
+            BackgroundOverlayPercent = backgroundOverlay ?? current.BackgroundOverlayPercent
         };
     }
 
@@ -1061,7 +1046,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         await _shellSettingsSaveSemaphore.WaitAsync(cancellationToken);
         try
         {
-            var result = await _appShellSettingsService.UpdateAsync(current => new AppShellSettingsDto
+            var result = await _appShellSettingsService.UpdateAsync(current => current with
             {
                 StorageDirectoryPath = StorageDirectoryPath,
                 RequestTimeoutMilliseconds = (int)RequestTimeoutMilliseconds,
@@ -1072,8 +1057,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 EnableUpdateReminder = EnableUpdateReminder,
                 SkinId = _skinId,
                 AccentTheme = AccentTheme,
-                BackgroundImageFileName = current.BackgroundImageFileName,
-                BackgroundOverlayPercent = current.BackgroundOverlayPercent,
                 FeedbackMaskNames = FeedbackMaskNames,
                 FeedbackIncludeLogs = FeedbackIncludeLogs,
                 SyncEnabled = SyncEnabled,

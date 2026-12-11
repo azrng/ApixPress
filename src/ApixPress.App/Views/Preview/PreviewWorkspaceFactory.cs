@@ -7,22 +7,30 @@ namespace ApixPress.App.Views.Preview;
 
 internal static class PreviewWorkspaceFactory
 {
-    internal static ProjectTabViewModel Create(IAppearancePreviewData data)
+    internal static ProjectTabViewModel Create(IAppearancePreviewData data, bool isHttpInterface = false)
     {
         var workspace = new ProjectTabViewModel(
             new ProjectWorkspaceItemViewModel { Id = "preview", Name = data.ProjectName },
             Fake<IRequestExecutionService>(), Fake<IRequestCaseService>(), Fake<IRequestHistoryService>(),
             Fake<ISystemDataService>(), Fake<IProjectWorkspaceService>(), Fake<IEnvironmentVariableService>(),
             Fake<IApiWorkspaceService>(), Fake<IFilePickerService>(), Fake<IAppNotificationService>(),
-            Fake<IProjectDataExportService>(), Fake<IProjectHttpSettingsService>(), Fake<IClipboardService>(),
+            Fake<IProjectDataExportService>(), data, Fake<IClipboardService>(),
             Fake<IDialogService>(), _ => Task.CompletedTask);
 
-        workspace.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        if (isHttpInterface)
+        {
+            workspace.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        }
+        else
+        {
+            workspace.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        }
+
         if (workspace.ActiveWorkspaceTab is { } tab)
         {
-            tab.RequestUrl = data.RequestUrl;
+            tab.RequestUrl = isHttpInterface ? new Uri(data.RequestUrl).AbsolutePath : data.RequestUrl;
             tab.ConfigTab.SelectedBodyMode = BodyModes.RawJson;
-            tab.ConfigTab.SelectedTabIndex = 2;
+            tab.ConfigTab.SelectedTabIndex = isHttpInterface ? RequestConfigTabViewModel.AuthTabIndex : 2;
             tab.ConfigTab.RequestBody = data.RequestBody;
             tab.ResponseSection.HasResponse = true;
             tab.ResponseSection.ShowPlaceholder = false;

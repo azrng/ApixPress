@@ -432,6 +432,7 @@ public static class ViewModelSharedTestDoubles
                     BodyMode = requestCase.RequestSnapshot.BodyMode,
                     BodyContent = requestCase.RequestSnapshot.BodyContent,
                     IgnoreSslErrors = requestCase.RequestSnapshot.IgnoreSslErrors,
+                    Auth = requestCase.RequestSnapshot.Auth,
                     QueryParameters = requestCase.RequestSnapshot.QueryParameters.ToList(),
                     PathParameters = requestCase.RequestSnapshot.PathParameters.ToList(),
                     Headers = requestCase.RequestSnapshot.Headers.ToList()
@@ -505,8 +506,16 @@ public static class ViewModelSharedTestDoubles
         public int SendCallCount { get; private set; }
 
         public RequestSnapshotDto? LastRequest { get; private set; }
+        public RequestAuthExecutionContext? LastAuthentication { get; private set; }
 
         public TaskCompletionSource<IResultModel<ResponseSnapshotDto>>? PendingSendResult { get; set; }
+
+        public Task<IResultModel<ResponseSnapshotDto>> SendAsync(RequestSnapshotDto request, ProjectEnvironmentDto environment,
+            RequestAuthExecutionContext authentication, Func<ResponseSnapshotDto, Task>? onHeadersReceived, CancellationToken cancellationToken)
+        {
+            LastAuthentication = authentication;
+            return SendAsync(request, environment, cancellationToken);
+        }
 
         public Task<IResultModel<ResponseSnapshotDto>> SendAsync(RequestSnapshotDto request, ProjectEnvironmentDto environment, CancellationToken cancellationToken)
         {

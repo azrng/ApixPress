@@ -29,7 +29,15 @@
             Padding="0"
             MinHeight="170"
             MaxHeight="{Binding ConfigTab.ConfigPanelMaxHeight}">
-      <Grid RowDefinitions="Auto,*">
+      <Grid RowDefinitions="Auto,Auto,*" Classes.AuthSelected="{Binding ConfigTab.IsAuthTabSelected}">
+        <Grid.Styles>
+          <Style Selector="Grid > TabControl.HttpRequestTabs">
+            <Setter Property="Grid.RowSpan" Value="2" />
+          </Style>
+          <Style Selector="Grid.AuthSelected > TabControl.HttpRequestTabs">
+            <Setter Property="Grid.RowSpan" Value="1" />
+          </Style>
+        </Grid.Styles>
         <views:HttpRequestUrlRowView Grid.Row="0" />
         <TabControl x:Name="RequestTabs"
                     Grid.Row="1"
@@ -66,7 +74,9 @@
               </StackPanel>
             </TabItem.Header>
           </TabItem>
+          <TabItem Header="Auth" IsVisible="{Binding ConfigTab.HasAuthPanel}" IsEnabled="{Binding ConfigTab.HasAuthPanel}" />
         </TabControl>
+        <views:RequestAuthTabView Grid.Row="2" IsVisible="{Binding ConfigTab.IsAuthTabSelected}" />
       </Grid>
     </Border>
 

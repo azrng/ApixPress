@@ -339,6 +339,95 @@ public sealed class RequestExecutionServiceTests
     }
 
     [Fact]
+    public async Task SendAsync_ShouldResolveRootBasicAuthBeforeEncodingAndMaskTheHeader()
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
+        var request = new RequestSnapshotDto
+        {
+            Method = "GET", Url = "https://example.test/", Auth = new RequestAuthDto { Mode = RequestAuthDto.Inherit },
+            Headers = [new RequestKeyValueDto { Name = "Authorization", Value = "disabled", IsEnabled = false }]
+        };
+        var environment = new ProjectEnvironmentDto
+        {
+            ExecutionVariables = [new EnvironmentVariableDto { Key = "user", Value = "demo", IsEnabled = true },
+                new EnvironmentVariableDto { Key = "password", Value = " secret ", IsEnabled = true }]
+        };
+        var context = new RequestAuthExecutionContext
+        {
+            InterfaceRoot = new ProjectHttpAuthSettingsDto
+            {
+                AuthMode = ProjectHttpAuthSettingsDto.ModeBasic, BasicUsername = "{{user}}", BasicPassword = "{{password}}"
+            }
+        };
+        var result = await service.SendAsync(request, environment, context, null, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Basic " + Convert.ToBase64String("demo: secret "u8), handler.LastRequest!.Headers.GetValues("Authorization").Single());
+        Assert.Equal("Basic ***", Assert.Single(result.Data!.ActualRequest!.Headers, h => h.Name == "Authorization").Value);
+        Assert.Equal("interfaceRoot", result.Data.ActualRequest.AppliedAuth?.Source);
+        Assert.False(Assert.Single(request.Headers).IsEnabled);
+    }
+
+    [Theory]
+    [InlineData("header")]
+    [InlineData("query")]
+    [InlineData("cookie")]
+    public async Task SendAsync_ShouldPlaceApiKeyAndMaskItInActualRequest(string location)
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var followsRedirect = true;
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, follow, _) => { followsRedirect = follow; return client; });
+        var request = new RequestSnapshotDto
+        {
+            Method = "GET", Url = "https://example.test/?page=1",
+            Auth = new RequestAuthDto { Mode = RequestAuthDto.ApiKey, ApiKeyLocation = location, ApiKeyName = "X-Key" },
+            Headers = [new RequestKeyValueDto { Name = "Cookie", Value = "locale=zh", IsEnabled = true }]
+        };
+        var result = await service.SendAsync(request, new ProjectEnvironmentDto { ExecutionVariables = [] },
+            new RequestAuthExecutionContext { TemporaryCredential = "key-value" }, null, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(followsRedirect);
+        Assert.Equal(location, result.Data!.ActualRequest!.AppliedAuth?.Location);
+        var outgoing = location switch
+        {
+            "query" => handler.LastRequest!.RequestUri!.Query,
+            "cookie" => handler.LastRequest!.Headers.GetValues("Cookie").Single(),
+            _ => handler.LastRequest!.Headers.GetValues("X-Key").Single()
+        };
+        Assert.Contains("key-value", outgoing);
+        if (location == "cookie")
+            Assert.Contains("locale=zh", outgoing);
+        Assert.DoesNotContain("key-value", result.Data.RequestSummary);
+        Assert.DoesNotContain("key-value", result.Data.ActualRequest.Url);
+        Assert.DoesNotContain(result.Data.ActualRequest.Headers, header => header.Value.Contains("key-value", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SendAsync_ShouldRejectMissingAuthReferenceBeforeSending()
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
+        var request = new RequestSnapshotDto
+        {
+            Method = "GET", Url = "https://example.test/",
+            Auth = new RequestAuthDto { Mode = RequestAuthDto.Bearer, CredentialVariable = "missing" }
+        };
+        var result = await service.SendAsync(request, new ProjectEnvironmentDto { ExecutionVariables = [] }, CancellationToken.None);
+
+        Assert.Equal("request_auth_invalid", result.Code);
+        Assert.Contains("missing", result.Message);
+        Assert.Null(handler.LastRequest);
+    }
+
+    [Fact]
     public async Task SendAsync_ShouldCaptureActualRequestSnapshot()
     {
         var handler = new CapturingHttpMessageHandler();

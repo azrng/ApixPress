@@ -14,6 +14,7 @@ public partial class HttpInterfaceWorkbenchView : UserControl
     private HttpInterfaceQueryTabView? _queryTabView;
     private HttpInterfaceBodyTabView? _bodyTabView;
     private HttpInterfaceHeadersTabView? _headersTabView;
+    private RequestAuthTabView? _authTabView;
     private int? _currentSelectedTabIndex;
     private bool _isSubscribed;
 
@@ -181,12 +182,12 @@ public partial class HttpInterfaceWorkbenchView : UserControl
         _currentSelectedTabIndex = selectedTabIndex;
         ConfigTabContentHost.Children.Clear();
 
-        // 页签顺序对齐原型 02：0=Params（路径参数）、1=Query、2=Body、3=Headers
         Control content = selectedTabIndex switch
         {
             1 => EnsureQueryTabView(),
             2 => EnsureBodyTabView(),
             3 => EnsureHeadersTabView(),
+            RequestConfigTabViewModel.AuthTabIndex => _authTabView ??= new RequestAuthTabView { DataContext = _viewModel },
             _ => EnsureParamsTabView()
         };
 
@@ -203,6 +204,7 @@ public partial class HttpInterfaceWorkbenchView : UserControl
         _queryTabView = null;
         _bodyTabView = null;
         _headersTabView = null;
+        _authTabView = null;
     }
 
     private void UpdateCachedViewDataContexts()
@@ -225,6 +227,11 @@ public partial class HttpInterfaceWorkbenchView : UserControl
         if (_headersTabView is not null)
         {
             _headersTabView.DataContext = _viewModel;
+        }
+
+        if (_authTabView is not null)
+        {
+            _authTabView.DataContext = _viewModel;
         }
     }
 

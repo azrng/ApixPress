@@ -64,6 +64,7 @@
                 </StackPanel>
               </TabItem.Header>
             </TabItem>
+            <TabItem Header="Auth" IsVisible="{Binding ConfigTab.HasAuthPanel}" IsEnabled="{Binding ConfigTab.HasAuthPanel}" />
           </TabControl>
           <Grid x:Name="ConfigTabContentHost"
                 Grid.Row="2"

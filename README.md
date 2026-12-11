@@ -70,7 +70,8 @@ dotnet run --project tools/ApixPress.TestApi
 
 - 默认配置 `appsettings.json` 与迁移脚本 `Data/Migrations/001_Initial.sql` 内嵌到程序集；发布目录旁若再放一份 `appsettings.json`，程序先读内嵌默认值再叠加外部文件覆盖，便于按环境调整更新源或本地路径。
 - 设置中心「通用 → 外观」提供五套内置皮肤，可即时切换皮肤和强调色，偏好保存在本地并在下次启动时恢复。
-- 工作台背景图默认关闭，可在「通用 → 外观」选择内置图或本地 PNG、JPEG、WebP 图片、调节遮罩并恢复纯色；设置与图片副本仅保存在本机。
+- 工作台背景图默认关闭，可在「通用 → 外观」切换六张内置背景，或选择本地 PNG、JPEG、WebP 图片、调节遮罩并恢复纯色；设置与图片副本仅保存在本机。
+- 网络代理在「通用 → 请求行为」中设置。调试请求和 OpenAPI URL 导入支持跟随系统、直连或手动使用 HTTP/SOCKS5 代理，可用指定地址测试连接。
 - 数据库目录可在设置中心「存储」分组选择；默认为 `%LOCALAPPDATA%\ApixPress\data`，数据库文件名固定为 `ApixPress.db`。目录设置写在用户数据目录下的 `app-shell-settings.json`，重启后生效。
 - 云同步（设置中心「云同步」）：支持坚果云等 WebDAV 网盘的自动备份与手动拉取。整库快照经口令加密（AES-GCM）后上传到网盘 `ApixPress/` 目录，按保留数量自动清理旧快照；拉取覆盖前会先把本机现状上传为回退点，覆盖后需重启应用。备份口令缺失时不会执行任何上传/拉取。
 - 崩溃与性能日志：`%LOCALAPPDATA%\ApixPress\logs`。
@@ -93,6 +94,7 @@ dotnet run --project tools/ApixPress.TestApi
 
 - 请求方法 GET/POST/PUT/DELETE；URL 支持路径参数占位符（如 `/api/users/:id`）与 `{{变量}}` 环境变量替换。
 - 参数：Query 键值对批量编辑、Path 参数自动提取、Header 常用预设与自定义、Cookie 设置与自动携带。
+- `Auth` 页支持继承接口根认证、无自动认证、Bearer Token、Basic Auth 和 API Key。认证字段可引用当前环境变量。
 - 请求体：Raw（Text/JSON/XML/HTML）、Form-data（含文件上传）、x-www-form-urlencoded、二进制文件。
 - 响应：状态码、耗时、大小、格式化 JSON/XML、响应头、下载文件、网络日志；大响应截断时正文与复制菜单标明当前为预览。
 - 多个标签可并发发送，取消只影响当前标签；网络失败同样写入历史并保留请求快照与错误信息。

@@ -920,6 +920,11 @@
     <Setter Property="Background" Value="Transparent" />
   </Style>
 
+  <Style Selector="views|RequestAuthTabView.BackgroundImageEnabled TextBox.SectionInput,
+                   views|RequestAuthTabView.BackgroundImageEnabled ComboBox.SectionInput">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
   <!-- 对齐原型 body-modes：选择器压薄并与内容类型提示同行 -->
   <Style Selector="u|SelectionList.HttpBodyModeSelector">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />

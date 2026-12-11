@@ -13,6 +13,7 @@ namespace ApixPress.App.ViewModels;
 
 public partial class RequestConfigTabViewModel : ViewModelBase
 {
+    internal const int AuthTabIndex = 4;
     private readonly IFilePickerService? _filePickerService;
     private readonly List<RequestParameterItemViewModel> _subscribedQueryParameterItems = [];
     private readonly List<RequestParameterItemViewModel> _subscribedPathParameterItems = [];
@@ -61,7 +62,15 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     private bool ignoreSslErrors;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAuthTabSelected))]
     private int selectedTabIndex;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAuthPanel), nameof(IsAuthTabSelected))]
+    private RequestAuthPanelViewModel? authPanel;
+
+    public bool HasAuthPanel => AuthPanel is not null;
+    public bool IsAuthTabSelected => HasAuthPanel && SelectedTabIndex == AuthTabIndex;
 
     /// <summary>Binary 模式已选文件名（由 RequestBody 路径推导）。</summary>
     [ObservableProperty]
@@ -156,7 +165,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     public bool HasBodyContent => SelectedBodyMode != BodyModes.None;
 
-    // 页签顺序对齐原型 02：0=Params（路径参数）、1=Query、2=Body、3=Headers
+    // 页签顺序：Params、Query、Body、Headers、Auth。
     public double ConfigPanelMaxHeight => SelectedTabIndex switch
     {
         0 when PathParameters.Count == 0 => CompactConfigPanelMaxHeight,
@@ -257,6 +266,8 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     partial void OnSelectedTabIndexChanged(int value)
     {
         OnPropertyChanged(nameof(ConfigPanelMaxHeight));
+        if (value == AuthTabIndex && AuthPanel is { IsInherited: true } auth)
+            _ = auth.RefreshInheritanceAsync();
     }
 
     partial void OnSelectedBodyModeOptionChanged(BodyModeOptionViewModel? value)
@@ -562,6 +573,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
             BodyMode = bodyMode,
             BodyContent = bodyContent,
             IgnoreSslErrors = IgnoreSslErrors,
+            Auth = AuthPanel?.BuildSnapshot(),
             QueryParameters = QueryParameters.Select(ToKeyValue).ToList(),
             PathParameters = PathParameters.Select(ToKeyValue).ToList(),
             Headers = Headers.Select(ToKeyValue).ToList(),

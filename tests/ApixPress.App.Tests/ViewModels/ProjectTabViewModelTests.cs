@@ -1778,7 +1778,7 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Fact]
-    public async Task SendRequestCommand_ShouldApplyGlobalBearerAuthOnlyForHttpInterface()
+    public async Task SendRequestCommand_ShouldLoadSavedRootAuthWithoutOpeningRootTab()
     {
         var requestExecutionService = new FakeRequestExecutionService();
         var projectHttpSettingsService = new FakeProjectHttpSettingsService
@@ -1804,10 +1804,9 @@ public sealed partial class ProjectTabViewModelTests
 
         var httpRequest = requestExecutionService.LastRequest;
         Assert.NotNull(httpRequest);
-        Assert.Contains(httpRequest!.Headers, item =>
-            item.Name == "Authorization"
-            && item.Value == "Bearer {{apiKey}}"
-            && item.IsEnabled);
+        Assert.Equal(RequestAuthDto.Inherit, httpRequest.Auth?.Mode);
+        Assert.DoesNotContain(httpRequest.Headers, item => item.Name == "Authorization");
+        Assert.Equal("{{apiKey}}", requestExecutionService.LastAuthentication?.InterfaceRoot?.BearerToken);
 
         viewModel.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
         viewModel.Editor.RequestUrl = "https://demo.local/ping";
@@ -1815,11 +1814,12 @@ public sealed partial class ProjectTabViewModelTests
 
         var quickRequest = requestExecutionService.LastRequest;
         Assert.NotNull(quickRequest);
-        Assert.DoesNotContain(quickRequest!.Headers, item => item.Name == "Authorization");
+        Assert.Equal(RequestAuthDto.None, quickRequest.Auth?.Mode);
+        Assert.Null(requestExecutionService.LastAuthentication?.InterfaceRoot);
     }
 
     [Fact]
-    public async Task SendRequestCommand_ShouldApplyGlobalBasicAuthForHttpInterface()
+    public async Task SendRequestCommand_ShouldReadLatestRootAuthAndPreferManualHeader()
     {
         var requestExecutionService = new FakeRequestExecutionService();
         var projectHttpSettingsService = new FakeProjectHttpSettingsService
@@ -1844,10 +1844,20 @@ public sealed partial class ProjectTabViewModelTests
 
         var httpRequest = requestExecutionService.LastRequest;
         Assert.NotNull(httpRequest);
-        Assert.Contains(httpRequest!.Headers, item =>
-            item.Name == "Authorization"
-            && item.Value == "Basic ZGVtbzpzZWNyZXQ="
-            && item.IsEnabled);
+        Assert.Equal("demo", requestExecutionService.LastAuthentication?.InterfaceRoot?.BasicUsername);
+        Assert.Empty(httpRequest.Headers);
+
+        projectHttpSettingsService.CurrentSettings = new ProjectHttpAuthSettingsDto
+        {
+            ProjectId = "project-1", AuthMode = ProjectHttpAuthSettingsDto.ModeBearer, BearerToken = "new-token"
+        };
+        await viewModel.SendRequestCommand.ExecuteAsync(null);
+        Assert.Equal("new-token", requestExecutionService.LastAuthentication?.InterfaceRoot?.BearerToken);
+
+        viewModel.ConfigTab.Headers.Add(new RequestParameterItemViewModel { Name = "authorization", Value = "manual", IsEnabled = true });
+        await viewModel.SendRequestCommand.ExecuteAsync(null);
+        Assert.Null(requestExecutionService.LastAuthentication?.InterfaceRoot);
+        Assert.Contains(requestExecutionService.LastRequest!.Headers, item => item.Name == "authorization" && item.Value == "manual");
     }
 
     [Fact]

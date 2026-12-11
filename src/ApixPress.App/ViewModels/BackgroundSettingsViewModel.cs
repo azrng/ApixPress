@@ -5,6 +5,8 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ApixPress.App.ViewModels;
 
+public sealed record BackgroundPresetOption(string Id, string DisplayName);
+
 public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly Func<Task<string?>> _chooseAsync;
@@ -21,12 +23,25 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
 
     internal BackgroundSettingsViewModel(Func<Task<string?>> chooseAsync,
         Func<string, Task<Bitmap?>>? loadAsync = null, Func<string, int, Task<bool>>? saveAsync = null,
-        Action<string>? cleanup = null)
+        Action<string>? cleanup = null, IReadOnlyList<BackgroundPresetOption>? presets = null)
     {
         _chooseAsync = chooseAsync;
         _loadAsync = loadAsync;
         _saveAsync = saveAsync;
         _cleanup = cleanup;
+        Presets = presets ?? [];
+    }
+
+    public IReadOnlyList<BackgroundPresetOption> Presets { get; }
+    public bool HasPresetChoices => Presets.Count > 0;
+
+    [ObservableProperty]
+    private BackgroundPresetOption? selectedPreset;
+
+    partial void OnSelectedPresetChanged(BackgroundPresetOption? value)
+    {
+        if (value is not null && value.Id != _selectedId && !_disposed)
+            _ = SelectPresetAsync(value.Id);
     }
 
     [ObservableProperty]
@@ -105,12 +120,14 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
     }
 
     [RelayCommand]
-    private async Task SelectPresetAsync()
+    private Task SelectPresetAsync() => SelectPresetAsync(BackgroundImageStore.PresetId);
+
+    private async Task SelectPresetAsync(string id)
     {
         if (_disposed) return;
         var revision = ++_selectionRevision;
         IsLoading = true;
-        try { await ApplyAsync(BackgroundImageStore.PresetId, save: true, revision); }
+        try { await ApplyAsync(id, save: true, revision); }
         finally { if (revision == _selectionRevision) IsLoading = false; }
     }
 
@@ -130,7 +147,8 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
             var previous = Image;
             Image = bitmap;
             _selectedId = selected;
-            ImageStatus = selected == BackgroundImageStore.PresetId ? "内置背景" : "已选择自定义图片";
+            SelectedPreset = Presets.FirstOrDefault(preset => preset.Id == selected);
+            ImageStatus = SelectedPreset?.DisplayName ?? (selected == BackgroundImageStore.PresetId ? "内置背景" : "已选择自定义图片");
             HasImage = true;
             Error = string.Empty;
             previous?.Dispose();
@@ -141,7 +159,10 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
             if (save && selected != _savedId && selected != _selectedId)
                 _cleanup?.Invoke(selected);
             if (currentRevision == _selectionRevision)
+            {
                 Error = "无法读取背景图片，请重新选择。";
+                SelectedPreset = Presets.FirstOrDefault(preset => preset.Id == _selectedId);
+            }
         }
     }
 
@@ -156,6 +177,7 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
         Image = null;
         previous?.Dispose();
         _selectedId = string.Empty;
+        SelectedPreset = null;
         ImageStatus = "未选择图片";
         Error = string.Empty;
         _ = SaveAsync();

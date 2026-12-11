@@ -390,7 +390,8 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
                     Name = item.Name,
                     Value = item.Value
                 })
-                .ToList()
+                .ToList(),
+            Auth = snapshot.Auth
         };
     }
 

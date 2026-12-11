@@ -129,13 +129,38 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         workspaceTab.ResponseSection.BeginLoading();
         try
         {
-            var snapshot = BuildRequestSnapshotForSend(workspaceTab);
+            var snapshot = workspaceTab.BuildSnapshot();
             var environment = BuildExecutionEnvironment();
             // 历史快照补记发送时环境上下文，供"继续请求/重发"回切环境；不影响发送语义
             snapshot.EnvironmentId = environment.Id;
             snapshot.EnvironmentName = environment.Name;
-            var result = await _requestExecutionService.SendAsync(snapshot, environment, ReportHeadersAsync, cancellationToken);
+            var authPanel = workspaceTab.ConfigTab.AuthPanel;
+            var temporaryCredential = authPanel is { HasTemporaryCredential: true } ? authPanel.Credential : string.Empty;
+            if (authPanel is not null)
+                authPanel.ValidationMessage = string.Empty;
+            ProjectHttpAuthSettingsDto? root = null;
+            if ((snapshot.Auth?.Mode == RequestAuthDto.Inherit || (snapshot.Auth is null && workspaceTab.IsHttpInterfaceTab))
+                && !snapshot.Headers.Any(header => header.IsEnabled && string.Equals(header.Name?.Trim(), "Authorization", StringComparison.OrdinalIgnoreCase)))
+            {
+                try { root = await _interfaceRoot.ReadSavedAuthAsync(cancellationToken); }
+                catch (Exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    ShowAuthError(workspaceTab, "无法读取接口根认证，请检查接口根配置后重试。", false);
+                    return;
+                }
+            }
+
+            var result = await _requestExecutionService.SendAsync(snapshot, environment, new RequestAuthExecutionContext
+            {
+                InterfaceRoot = root,
+                TemporaryCredential = temporaryCredential
+            }, ReportHeadersAsync, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            if (result.Code is "request_auth_invalid" or "request_auth_key_invalid")
+            {
+                ShowAuthError(workspaceTab, result.Message, result.Code == "request_auth_key_invalid");
+                return;
+            }
             workspaceTab.ResponseSection.ApplyResult(result, snapshot);
 
             // 无 HTTP 响应的网络失败同样保留请求和错误，方便追溯与重发。
@@ -147,7 +172,9 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             }
 
             _hostContext.Messenger.Send(new StatusMessageRequest(result.IsSuccess
-                ? (workspaceTab.IsHttpInterfaceTab ? "HTTP 接口请求发送完成。" : "快捷请求发送完成。")
+                ? (result.Data is { StatusCode: >= 300 and < 400, ActualRequest.AppliedAuth.Mode: RequestAuthDto.ApiKey }
+                    ? "请求携带 API Key，已显示首个重定向响应。"
+                    : workspaceTab.IsHttpInterfaceTab ? "HTTP 接口请求发送完成。" : "快捷请求发送完成。")
                 : result.Message));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -451,12 +478,15 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         };
     }
 
-    private RequestSnapshotDto BuildRequestSnapshotForSend(RequestWorkspaceTabViewModel workspaceTab)
+    private void ShowAuthError(RequestWorkspaceTabViewModel workspaceTab, string message, bool focusApiKeyName)
     {
-        var snapshot = workspaceTab.BuildSnapshot();
-        return workspaceTab.IsHttpInterfaceTab
-            ? _interfaceRoot.ApplyGlobalAuth(snapshot)
-            : snapshot;
+        if (workspaceTab.ConfigTab.AuthPanel is { } auth)
+        {
+            workspaceTab.ConfigTab.SelectedTabIndex = RequestConfigTabViewModel.AuthTabIndex;
+            auth.FocusApiKeyName = focusApiKeyName;
+            auth.ValidationMessage = message;
+        }
+        _hostContext.Messenger.Send(new StatusMessageRequest(message));
     }
 
     private async Task SaveHttpInterfaceAsync(RequestWorkspaceTabViewModel workspaceTab)

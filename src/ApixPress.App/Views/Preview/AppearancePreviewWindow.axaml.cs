@@ -3,6 +3,7 @@ using ApixPress.App.Theming;
 using ApixPress.App.Views.Controls;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 
 namespace ApixPress.App.Views.Preview;
@@ -14,6 +15,15 @@ public partial class AppearancePreviewWindow : Window
     public AppearancePreviewWindow()
     {
         InitializeComponent();
+        AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
+    }
+
+    private static void OnPreviewKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+        }
     }
 
     internal AppearancePreviewWindow(Application application, string? initialSkin) : this()

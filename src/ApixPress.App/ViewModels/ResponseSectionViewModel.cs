@@ -118,6 +118,12 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private string actualRequestUrl = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActualRequestAuth))]
+    private string actualRequestAuth = string.Empty;
+
+    public bool HasActualRequestAuth => ActualRequestAuth.Length > 0;
+
+    [ObservableProperty]
     private string actualRequestBodyContentType = string.Empty;
 
     [ObservableProperty]
@@ -609,6 +615,9 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
         ActualRequestMethod = actualRequest.Method;
         ActualRequestUrl = actualRequest.Url;
+        ActualRequestAuth = actualRequest.AppliedAuth is { } auth
+            ? $"{(auth.Source == "interfaceRoot" ? "接口根认证" : "请求级认证")} · {auth.Location switch { "query" => "Query", "cookie" => "Cookie", _ => "Header" }} · {auth.Name}"
+            : string.Empty;
         ActualRequestBodyContentType = actualRequest.BodyContentType;
         ActualRequestBodyText = LimitActualRequestBodyText(actualRequest.BodyText);
         SetActualRequestHeaderRows(actualRequest.Headers
@@ -661,6 +670,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     {
         ActualRequestMethod = string.Empty;
         ActualRequestUrl = string.Empty;
+        ActualRequestAuth = string.Empty;
         ActualRequestBodyContentType = string.Empty;
         ActualRequestBodyText = string.Empty;
         SetActualRequestHeaderRows([]);

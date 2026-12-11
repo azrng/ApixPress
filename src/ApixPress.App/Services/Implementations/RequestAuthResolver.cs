@@ -1,0 +1,165 @@
+using System.Text;
+using System.Text.RegularExpressions;
+using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Interfaces;
+
+namespace ApixPress.App.Services.Implementations;
+
+internal static partial class RequestAuthResolver
+{
+    internal static string? GetVariableReference(string input)
+    {
+        var match = Variable().Match(input);
+        return match.Success && match.Length == input.Length ? match.Groups[1].Value : null;
+    }
+
+    internal static OutgoingRequestAuth? Resolve(RequestSnapshotDto request, RequestAuthExecutionContext? authentication,
+        IReadOnlyDictionary<string, string> variables, string url)
+    {
+        var config = request.Auth;
+        switch (config?.Mode ?? (authentication?.InterfaceRoot is null ? RequestAuthDto.None : RequestAuthDto.Inherit))
+        {
+            case RequestAuthDto.None:
+                return null;
+            case RequestAuthDto.Inherit:
+                if (HasManualHeader(request, "Authorization"))
+                    return null;
+                var root = authentication?.InterfaceRoot;
+                if (root is { IsBearerEnabled: true })
+                    return Bearer(ResolveTemplate(root.BearerToken, variables, "接口根 Token"), "interfaceRoot");
+                if (root is { IsBasicEnabled: true })
+                    return Basic(ResolveTemplate(root.BasicUsername, variables, "接口根用户名"),
+                        ResolveTemplate(root.BasicPassword, variables, "接口根密码"), "interfaceRoot");
+                return null;
+            case RequestAuthDto.Bearer:
+                CheckHeaderConflict(request, "Authorization");
+                return Bearer(ResolveCredential(config!, authentication, variables, "Token"), "request");
+            case RequestAuthDto.Basic:
+                CheckHeaderConflict(request, "Authorization");
+                return Basic(ResolveTemplate(config!.BasicUsername ?? string.Empty, variables, "用户名"),
+                    ResolveCredential(config, authentication, variables, "密码"), "request");
+            case RequestAuthDto.ApiKey:
+                return ApiKey(request, config!, authentication, variables, url);
+            default:
+                throw new RequestAuthValidationException("当前版本不支持此认证方式，请在 Auth 中重新选择。");
+        }
+    }
+
+    private static OutgoingRequestAuth Bearer(string credential, string source)
+    {
+        if (!BearerToken().IsMatch(credential))
+            throw new RequestAuthValidationException("请输入有效的 Bearer Token，字段只填写 Token 值。");
+        return Create(RequestAuthDto.Bearer, source, "header", "Authorization", $"Bearer {credential}", "Bearer ***");
+    }
+
+    private static OutgoingRequestAuth Basic(string username, string password, string source)
+    {
+        if (string.IsNullOrWhiteSpace(username) || username.Contains(':') || username.Any(char.IsControl)
+            || string.IsNullOrEmpty(password) || password.Any(char.IsControl))
+            throw new RequestAuthValidationException("请填写有效的 Basic Auth 用户名和密码，用户名中不能含冒号。");
+        var value = Convert.ToBase64String(Encoding.UTF8.GetBytes($"{username}:{password}"));
+        return Create(RequestAuthDto.Basic, source, "header", "Authorization", $"Basic {value}", "Basic ***");
+    }
+
+    private static OutgoingRequestAuth ApiKey(RequestSnapshotDto request, RequestAuthDto config,
+        RequestAuthExecutionContext? authentication, IReadOnlyDictionary<string, string> variables, string url)
+    {
+        var location = config.ApiKeyLocation ?? "header";
+        var name = config.ApiKeyName?.Trim() ?? string.Empty;
+        if (name.Length == 0 || name.Any(char.IsControl) || (location != "query" && !HttpToken().IsMatch(name)))
+            throw new RequestAuthValidationException("请填写有效的 API Key 键名。", focusApiKeyName: true);
+
+        switch (location)
+        {
+            case "header":
+                CheckHeaderConflict(request, name, focusApiKeyName: true);
+                break;
+            case "query":
+                if (HasQueryKey(url, name))
+                    throw new RequestAuthValidationException($"URL 或 Query 已使用 {name}，请停用或改名。", focusApiKeyName: true);
+                break;
+            case "cookie":
+                var cookies = request.Headers.Where(item => item.IsEnabled && string.Equals(item.Name?.Trim(), "Cookie", StringComparison.OrdinalIgnoreCase));
+                if (cookies.Any(item => HasCookieKey(RequestExecutionService.ReplaceVariables(item.Value, variables), name)))
+                    throw new RequestAuthValidationException($"Cookie 已使用 {name}，请停用或改名。", focusApiKeyName: true);
+                break;
+            default:
+                throw new RequestAuthValidationException("请选择有效的 API Key 位置。", focusApiKeyName: true);
+        }
+
+        var credential = ResolveCredential(config, authentication, variables, "键值");
+        if (credential.Any(char.IsControl) || (location == "cookie" && !CookieValue().IsMatch(credential)))
+            throw new RequestAuthValidationException("API Key 键值包含当前位置不支持的字符。");
+        return Create(RequestAuthDto.ApiKey, "request", location, name, credential, "***");
+    }
+
+    private static string ResolveCredential(RequestAuthDto config, RequestAuthExecutionContext? authentication,
+        IReadOnlyDictionary<string, string> variables, string field)
+    {
+        if (config.CredentialVariable is { Length: > 0 } variable)
+            return variables.TryGetValue(variable, out var resolved) && !string.IsNullOrWhiteSpace(resolved)
+                ? resolved
+                : throw new RequestAuthValidationException($"当前环境缺少变量 {variable}。");
+        var temporary = authentication?.TemporaryCredential;
+        return !string.IsNullOrWhiteSpace(temporary) ? temporary : throw new RequestAuthValidationException($"请在 Auth 中填写{field}。");
+    }
+
+    private static string ResolveTemplate(string input, IReadOnlyDictionary<string, string> variables, string field) =>
+        Variable().Replace(input, match =>
+        {
+            var name = match.Groups[1].Value;
+            return variables.TryGetValue(name, out var value) && !string.IsNullOrWhiteSpace(value)
+                ? value : throw new RequestAuthValidationException($"{field}需要当前环境变量 {name}。");
+        });
+
+    private static bool HasManualHeader(RequestSnapshotDto request, string name) => request.Headers.Any(item =>
+        item.IsEnabled && string.Equals(item.Name?.Trim(), name, StringComparison.OrdinalIgnoreCase));
+
+    private static void CheckHeaderConflict(RequestSnapshotDto request, string name, bool focusApiKeyName = false)
+    {
+        if (HasManualHeader(request, name))
+            throw new RequestAuthValidationException($"Headers 已启用 {name}，请停用对应请求头或切换认证方式。", focusApiKeyName);
+    }
+
+    private static bool HasQueryKey(string url, string key) => new Uri(url).Query.TrimStart('?').Split('&')
+        .Any(part => string.Equals(Uri.UnescapeDataString(part.Split('=', 2)[0].Replace('+', ' ')), key, StringComparison.Ordinal));
+
+    private static bool HasCookieKey(string cookies, string key) => cookies.Split(';').Any(part =>
+        string.Equals(part.Split('=', 2)[0].Trim(), key, StringComparison.Ordinal));
+
+    internal static string AppendQuery(string url, string name, string value)
+    {
+        var hash = url.IndexOf('#');
+        var address = hash < 0 ? url : url[..hash];
+        var fragment = hash < 0 ? string.Empty : url[hash..];
+        var separator = !address.Contains('?') ? "?" : address.EndsWith('?') || address.EndsWith('&') ? string.Empty : "&";
+        return $"{address}{separator}{Uri.EscapeDataString(name)}={Uri.EscapeDataString(value)}{fragment}";
+    }
+
+    private static OutgoingRequestAuth Create(string mode, string source, string location, string name, string value, string masked) =>
+        new(new AppliedRequestAuthDto { Mode = mode, Source = source, Location = location, Name = name }, value, masked);
+
+    [GeneratedRegex(@"\{\{\s*([\w.-]+)\s*\}\}")]
+    private static partial Regex Variable();
+
+    [GeneratedRegex(@"\A[-A-Za-z0-9._~+/]+=*\z")]
+    private static partial Regex BearerToken();
+
+    [GeneratedRegex(@"\A[!#$%&'*+.^_`|~0-9A-Za-z-]+\z")]
+    private static partial Regex HttpToken();
+
+    [GeneratedRegex(@"\A[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+\z")]
+    private static partial Regex CookieValue();
+}
+
+internal sealed record OutgoingRequestAuth(AppliedRequestAuthDto Details, string Value, string MaskedValue);
+
+internal sealed class RequestAuthValidationException : InvalidOperationException
+{
+    internal RequestAuthValidationException(string message, bool focusApiKeyName = false) : base(message)
+    {
+        FocusApiKeyName = focusApiKeyName;
+    }
+
+    internal bool FocusApiKeyName { get; }
+}

@@ -42,6 +42,11 @@
       <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
     </Style>
     <Style Selector="Border.PreviewWorkbench Button.HttpSendButton">
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="Border.PreviewWorkbench Button.HttpSaveButton">
       <Setter Property="IsEnabled" Value="False" />
     </Style>
   </Window.Styles>
@@ -58,21 +63,37 @@
       <Border Classes="AppearancePreviewPanel">
         <TabControl>
           <TabItem Header="实际工作台">
-            <Border Classes="PreviewWorkbench" Classes.PreviewBackground="{Binding Appearance.BackgroundSettings.HasImage}"
-                    controls:BackgroundTransparencyScope.IsEnabled="{Binding Appearance.BackgroundSettings.HasImage}" ClipToBounds="True">
-              <Grid>
-                <Image Source="avares://ApixPress/Assets/Backgrounds/deepseek-workbench.png" Stretch="UniformToFill"
-                       IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
-                <Border Background="{StaticResource Brush.Background.App}"
-                        IsVisible="{Binding Appearance.BackgroundSettings.HasImage}"
-                        Opacity="{Binding Appearance.BackgroundSettings.OverlayOpacity}" />
-                <controls:QuickRequestWorkbenchView DataContext="{Binding Project}" />
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.2}">
+              <TabControl SelectedIndex="{Binding AuthWorkbenchIndex}" AutomationProperties.Name="工作台类型">
+                <TabItem Header="快捷请求" />
+                <TabItem Header="HTTP 接口" />
+              </TabControl>
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <ComboBox Classes="SectionInput" HorizontalAlignment="Stretch" AutomationProperties.Name="Auth 演示状态"
+                          ItemsSource="{Binding AuthScenarios}" SelectedIndex="{Binding AuthScenarioIndex}" />
+                <Button Grid.Column="1" Classes="SecondaryButton" Content="演示 Auth" Command="{Binding ShowAuthScenarioCommand}" />
               </Grid>
-            </Border>
+              <Border Grid.Row="2" Classes="PreviewWorkbench" Classes.PreviewBackground="{Binding Appearance.BackgroundSettings.HasImage}"
+                      controls:BackgroundTransparencyScope.IsEnabled="{Binding Appearance.BackgroundSettings.HasImage}" ClipToBounds="True">
+                <Grid>
+                  <Image Source="{Binding Appearance.BackgroundSettings.Image}" Stretch="UniformToFill"
+                         IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
+                  <Border Background="{StaticResource Brush.Background.App}"
+                          IsVisible="{Binding Appearance.BackgroundSettings.HasImage}"
+                          Opacity="{Binding Appearance.BackgroundSettings.OverlayOpacity}" />
+                  <controls:QuickRequestWorkbenchView DataContext="{Binding AuthProject}" />
+                  <controls:HttpInterfaceWorkbenchView DataContext="{Binding AuthProject}" />
+                  <Grid RowDefinitions="Auto,*" IsVisible="{Binding AuthProject.IsInterfaceRootWorkspaceActive}">
+                    <Button Classes="SecondaryButton" Content="返回请求" Command="{Binding ReturnFromRootAuthCommand}" />
+                    <controls:ProjectInterfaceRootWorkspaceView Grid.Row="1" DataContext="{Binding AuthProject}" />
+                  </Grid>
+                </Grid>
+              </Border>
+            </Grid>
           </TabItem>
           <TabItem Header="请求工作台">
             <Grid>
-              <Image Source="avares://ApixPress/Assets/Backgrounds/deepseek-workbench.png" Stretch="UniformToFill"
+              <Image Source="{Binding Appearance.BackgroundSettings.Image}" Stretch="UniformToFill"
                      IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
               <Border Background="{StaticResource Brush.Background.App}"
                       IsVisible="{Binding Appearance.BackgroundSettings.HasImage}"

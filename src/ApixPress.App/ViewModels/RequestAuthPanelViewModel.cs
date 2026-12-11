@@ -1,0 +1,214 @@
+using ApixPress.App.Services.Interfaces;
+using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Implementations;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace ApixPress.App.ViewModels;
+
+public sealed partial class RequestAuthPanelViewModel : ObservableObject
+{
+    internal const int Inherit = 0;
+    internal const int None = 1;
+    internal const int Bearer = 2;
+    internal const int Basic = 3;
+    internal const int ApiKey = 4;
+
+    private readonly IProjectHttpSettingsService _projectSettings;
+    private readonly string _projectId;
+    private readonly Dictionary<int, string> _credentials = [];
+    private int _inheritanceRequest;
+    private bool _loadingSnapshot;
+    private RequestAuthDto? _unsupportedAuth;
+
+    internal event Action? SavedConfigurationChanged;
+
+    public RequestAuthPanelViewModel(IProjectHttpSettingsService projectSettings, string projectId, Func<Task> openRootAsync, bool isHttpInterface)
+    {
+        _projectSettings = projectSettings;
+        _projectId = projectId;
+        OpenRootCommand = new AsyncRelayCommand(openRootAsync);
+        selectedMode = isHttpInterface ? Inherit : None;
+        InheritedStatus = "正在读取接口根认证…";
+    }
+
+    public IReadOnlyList<string> Modes { get; } = ["继承接口根认证", "无自动认证", "Bearer Token", "Basic Auth", "API Key"];
+    public IReadOnlyList<string> Locations { get; } = ["Header", "Query", "Cookie"];
+    public IAsyncRelayCommand OpenRootCommand { get; }
+    internal string? InheritedMode { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInherited), nameof(IsBasic), nameof(IsApiKey), nameof(HasCredential),
+        nameof(CredentialLabel), nameof(CredentialPlaceholder), nameof(Credential), nameof(HasTemporaryCredential))]
+    private int selectedMode;
+
+    [ObservableProperty]
+    private string basicUsername = string.Empty;
+
+    [ObservableProperty]
+    private string apiKeyName = string.Empty;
+
+    [ObservableProperty]
+    private int location;
+
+    [ObservableProperty]
+    private bool showCredential;
+
+    [ObservableProperty]
+    private string inheritedStatus;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasApiKeyNameError), nameof(HasCredentialError), nameof(HasModeError))]
+    private string validationMessage = string.Empty;
+
+    public bool IsInherited => SelectedMode == Inherit;
+    public bool IsBasic => SelectedMode == Basic;
+    public bool IsApiKey => SelectedMode == ApiKey;
+    public bool HasCredential => SelectedMode is Bearer or Basic or ApiKey;
+    public bool HasApiKeyNameError => FocusApiKeyName && ValidationMessage.Length > 0;
+    public bool HasCredentialError => !FocusApiKeyName && ValidationMessage.Length > 0;
+    public bool HasModeError => !HasCredential && ValidationMessage.Length > 0;
+    internal bool FocusApiKeyName { get; set; }
+    public bool HasTemporaryCredential => HasCredential && Credential.Length > 0
+        && RequestAuthResolver.GetVariableReference(Credential) is null;
+
+    public string CredentialLabel => SelectedMode switch { Basic => "密码", ApiKey => "键值", _ => "Token" };
+    public string CredentialPlaceholder => SelectedMode switch
+    {
+        Basic => "输入密码或 {{password}}",
+        ApiKey => "输入键值或 {{api_key}}",
+        _ => "输入 Token 或 {{access_token}}"
+    };
+
+    public string Credential
+    {
+        get => _credentials.GetValueOrDefault(SelectedMode, string.Empty);
+        set
+        {
+            value ??= string.Empty;
+            if (HasCredential && Credential != value)
+            {
+                var oldReference = RequestAuthResolver.GetVariableReference(Credential);
+                _credentials[SelectedMode] = value;
+                ValidationMessage = string.Empty;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasTemporaryCredential));
+                if (oldReference != RequestAuthResolver.GetVariableReference(value))
+                    NotifySavedConfigurationChanged();
+            }
+        }
+    }
+
+    partial void OnSelectedModeChanged(int value)
+    {
+        ShowCredential = false;
+        ValidationMessage = string.Empty;
+        if (_loadingSnapshot)
+            return;
+        _unsupportedAuth = null;
+        NotifySavedConfigurationChanged();
+        if (value == Inherit)
+            _ = RefreshInheritanceAsync();
+    }
+
+    partial void OnBasicUsernameChanged(string value) => OnFieldChanged();
+    partial void OnApiKeyNameChanged(string value) => OnFieldChanged();
+    partial void OnLocationChanged(int value) => OnFieldChanged();
+
+    internal void ApplySnapshot(RequestAuthDto? auth, bool isHttpInterface, bool keepTemporaryCredential = false)
+    {
+        _loadingSnapshot = true;
+        try
+        {
+            var temporary = keepTemporaryCredential && HasTemporaryCredential ? Credential : string.Empty;
+            var previousMode = SelectedMode;
+            _credentials.Clear();
+            _unsupportedAuth = null;
+            SelectedMode = auth?.Mode switch
+            {
+                RequestAuthDto.Inherit => Inherit,
+                RequestAuthDto.None => None,
+                RequestAuthDto.Bearer => Bearer,
+                RequestAuthDto.Basic => Basic,
+                RequestAuthDto.ApiKey => ApiKey,
+                null => isHttpInterface ? Inherit : None,
+                _ => -1
+            };
+            BasicUsername = auth?.BasicUsername ?? string.Empty;
+            ApiKeyName = auth?.ApiKeyName ?? string.Empty;
+            Location = auth?.ApiKeyLocation switch { "query" => 1, "cookie" => 2, _ => 0 };
+            Credential = auth?.CredentialVariable is { Length: > 0 } name ? $"{{{{{name}}}}}"
+                : SelectedMode == previousMode ? temporary : string.Empty;
+            ShowCredential = false;
+            _unsupportedAuth = SelectedMode < 0 ? auth : null;
+            ValidationMessage = _unsupportedAuth is null ? string.Empty : "此请求使用了当前版本不支持的认证方式，请重新选择。";
+            OnPropertyChanged(nameof(Credential));
+            OnPropertyChanged(nameof(HasTemporaryCredential));
+        }
+        finally
+        {
+            _loadingSnapshot = false;
+        }
+    }
+
+    internal RequestAuthDto BuildSnapshot() => _unsupportedAuth ?? new RequestAuthDto
+    {
+        Mode = SelectedMode switch
+        {
+            Inherit => RequestAuthDto.Inherit,
+            Bearer => RequestAuthDto.Bearer,
+            Basic => RequestAuthDto.Basic,
+            ApiKey => RequestAuthDto.ApiKey,
+            _ => RequestAuthDto.None
+        },
+        CredentialVariable = RequestAuthResolver.GetVariableReference(Credential),
+        BasicUsername = IsBasic ? BasicUsername : null,
+        ApiKeyName = IsApiKey ? ApiKeyName?.Trim() : null,
+        ApiKeyLocation = IsApiKey ? Location switch { 1 => "query", 2 => "cookie", _ => "header" } : null
+    };
+
+    internal Task<ProjectHttpAuthSettingsDto> ReadRootAsync(CancellationToken cancellationToken) =>
+        _projectSettings.GetAuthSettingsAsync(_projectId, cancellationToken);
+
+    private void OnFieldChanged()
+    {
+        ValidationMessage = string.Empty;
+        NotifySavedConfigurationChanged();
+    }
+
+    private void NotifySavedConfigurationChanged()
+    {
+        if (!_loadingSnapshot)
+            SavedConfigurationChanged?.Invoke();
+    }
+
+    internal async Task RefreshInheritanceAsync()
+    {
+        var request = ++_inheritanceRequest;
+        InheritedMode = null;
+        InheritedStatus = "正在读取接口根认证…";
+        string status;
+        string? mode = null;
+        try
+        {
+            var settings = await ReadRootAsync(CancellationToken.None);
+            mode = settings.IsBearerEnabled ? RequestAuthDto.Bearer : settings.IsBasicEnabled ? RequestAuthDto.Basic : null;
+            status = mode switch
+            {
+                RequestAuthDto.Bearer => "接口根 · Bearer Token",
+                RequestAuthDto.Basic => "接口根 · Basic Auth",
+                _ => "接口根未配置认证"
+            };
+        }
+        catch (Exception)
+        {
+            status = "无法读取接口根认证，请查看根配置。";
+        }
+
+        if (request == _inheritanceRequest)
+        {
+            InheritedMode = mode;
+            InheritedStatus = status;
+        }
+    }
+}

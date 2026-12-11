@@ -245,6 +245,11 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
             return;
         }
 
+        var configTab = ConfigTab;
+        if (configTab.AuthPanel is { IsInherited: true } auth)
+            await auth.RefreshInheritanceAsync();
+        if (!ReferenceEquals(ConfigTab, configTab))
+            return;
         RefreshRequestCodeDialogContent();
         SelectedRequestCodeLanguage = 0;
         SelectedRequestCodeTab = 0;
@@ -335,8 +340,13 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         string curlCommand;
         try
         {
+            var configTab = ConfigTab;
+            if (configTab.AuthPanel is { IsInherited: true } auth)
+                await auth.RefreshInheritanceAsync();
+            if (!ReferenceEquals(ConfigTab, configTab))
+                return;
             curlCommand = ProjectHttpDocumentFormatter.BuildCurlSnippet(
-                SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
+                SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, configTab);
         }
         catch (Exception exception)
         {

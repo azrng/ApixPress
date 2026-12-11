@@ -832,7 +832,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                         IgnoreSslErrors = testCase.RequestSnapshot.IgnoreSslErrors,
                         QueryParameters = CloneKeyValues(testCase.RequestSnapshot.QueryParameters),
                         PathParameters = CloneKeyValues(testCase.RequestSnapshot.PathParameters),
-                        Headers = CloneKeyValues(testCase.RequestSnapshot.Headers)
+                        Headers = CloneKeyValues(testCase.RequestSnapshot.Headers),
+                        Auth = testCase.RequestSnapshot.Auth
                     },
                     UpdatedAt = testCase.UpdatedAt == default ? importTime : testCase.UpdatedAt
                 });
@@ -997,7 +998,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             IgnoreSslErrors = snapshot.IgnoreSslErrors,
             QueryParameters = CloneKeyValues(snapshot.QueryParameters),
             PathParameters = CloneKeyValues(snapshot.PathParameters),
-            Headers = CloneKeyValues(snapshot.Headers)
+            Headers = CloneKeyValues(snapshot.Headers),
+            Auth = snapshot.Auth
         };
     }
 
@@ -1460,7 +1462,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                     IgnoreSslErrors = sourceInterface.RequestSnapshot.IgnoreSslErrors,
                     QueryParameters = CloneKeyValues(sourceInterface.RequestSnapshot.QueryParameters),
                     PathParameters = CloneKeyValues(sourceInterface.RequestSnapshot.PathParameters),
-                    Headers = CloneKeyValues(sourceInterface.RequestSnapshot.Headers)
+                    Headers = CloneKeyValues(sourceInterface.RequestSnapshot.Headers),
+                    Auth = sourceInterface.RequestSnapshot.Auth
                 }, ExportContext.RequestSnapshotDto),
                 SourceProjectId = isDuplicate ? string.Empty : package.Source.ProjectId,
                 SourceId = isDuplicate ? string.Empty : sourceInterface.SourceId,
@@ -1533,7 +1536,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 IgnoreSslErrors = snapshot.IgnoreSslErrors,
                 QueryParameters = snapshot.QueryParameters,
                 PathParameters = snapshot.PathParameters,
-                Headers = snapshot.Headers
+                Headers = snapshot.Headers,
+                Auth = snapshot.Auth
             };
             var caseGroupName = string.IsNullOrWhiteSpace(sourceCase.GroupName) ? "用例" : sourceCase.GroupName;
             if (targetCase is not null)

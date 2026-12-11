@@ -16,4 +16,11 @@ public interface IRequestExecutionService
         ProjectEnvironmentDto environment,
         Func<ResponseSnapshotDto, Task>? onHeadersReceived,
         CancellationToken cancellationToken) => SendAsync(request, environment, cancellationToken);
+
+    Task<IResultModel<ResponseSnapshotDto>> SendAsync(
+        RequestSnapshotDto request,
+        ProjectEnvironmentDto environment,
+        RequestAuthExecutionContext authentication,
+        Func<ResponseSnapshotDto, Task>? onHeadersReceived,
+        CancellationToken cancellationToken) => SendAsync(request, environment, onHeadersReceived, cancellationToken);
 }

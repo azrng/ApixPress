@@ -8,6 +8,7 @@ public sealed class ActualRequestSnapshotDto
     public string Method { get; init; } = string.Empty;
 
     public string Url { get; init; } = string.Empty;
+    public AppliedRequestAuthDto? AppliedAuth { get; init; }
 
     /// <summary>实际携带的请求头（请求头 + 内容头），不含传输层自动补的 Host、Accept-Encoding 等</summary>
     public List<ResponseHeaderDto> Headers { get; init; } = [];

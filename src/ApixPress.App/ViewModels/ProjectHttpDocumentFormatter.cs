@@ -1,6 +1,7 @@
 using System.Text;
 using ApixPress.App.Helpers;
 using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Implementations;
 
 namespace ApixPress.App.ViewModels;
 
@@ -82,7 +83,7 @@ public static class ProjectHttpDocumentFormatter
             .Append(EscapeShellDoubleQuotedValue(resolvedUrl))
             .Append('"');
 
-        foreach (var header in configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+        foreach (var header in ResolveSnippetHeaders(configTab))
         {
             builder.Append(" \\\n  --header \"")
                 .Append(EscapeShellDoubleQuotedValue(header.Name.Trim()))
@@ -151,7 +152,7 @@ public static class ProjectHttpDocumentFormatter
             .Append(method)
             .Append(" \\\n  -O -");
 
-        foreach (var header in configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+        foreach (var header in ResolveSnippetHeaders(configTab))
         {
             builder.Append(" \\\n  --header=\"")
                 .Append(EscapeShellDoubleQuotedValue(header.Name.Trim()))
@@ -204,7 +205,7 @@ public static class ProjectHttpDocumentFormatter
         RequestConfigTabViewModel configTab)
     {
         var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab);
-        var headers = configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)).ToList();
+        var headers = ResolveSnippetHeaders(configTab);
         var builder = new StringBuilder();
 
         if (headers.Count > 0)
@@ -308,8 +309,7 @@ public static class ProjectHttpDocumentFormatter
 
         AppendCSharpContent(builder, configTab);
 
-        foreach (var header in configTab.Headers.Where(item =>
-                     item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+        foreach (var header in ResolveSnippetHeaders(configTab))
         {
             if (string.Equals(header.Name.Trim(), "Content-Type", StringComparison.OrdinalIgnoreCase))
             {
@@ -370,9 +370,49 @@ public static class ProjectHttpDocumentFormatter
         RequestConfigTabViewModel configTab)
     {
         var url = BuildUrl(requestUrl, currentBaseUrl, configTab.PathParameters, configTab.QueryParameters);
-        return url.StartsWith("未配置", StringComparison.OrdinalIgnoreCase)
-            ? requestUrl.Trim()
+        if (url.StartsWith("未配置", StringComparison.OrdinalIgnoreCase))
+            url = requestUrl.Trim();
+        var auth = configTab.AuthPanel?.BuildSnapshot();
+        return auth is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 }
+            ? RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, "API_KEY")
             : url;
+    }
+
+    private static List<RequestKeyValueDto> ResolveSnippetHeaders(RequestConfigTabViewModel configTab)
+    {
+        var headers = configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
+            .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value }).ToList();
+        var panel = configTab.AuthPanel;
+        var auth = panel?.BuildSnapshot();
+        var mode = auth?.Mode == RequestAuthDto.Inherit ? panel?.InheritedMode : auth?.Mode;
+        string? name = null;
+        string? value = null;
+        switch (mode)
+        {
+            case RequestAuthDto.Bearer:
+                name = "Authorization";
+                value = "Bearer <TOKEN>";
+                break;
+            case RequestAuthDto.Basic:
+                name = "Authorization";
+                value = "Basic <BASE64_CREDENTIALS>";
+                break;
+            case RequestAuthDto.ApiKey when auth is { ApiKeyLocation: "header", ApiKeyName.Length: > 0 }:
+                name = auth.ApiKeyName;
+                value = "<API_KEY>";
+                break;
+            case RequestAuthDto.ApiKey when auth is { ApiKeyLocation: "cookie", ApiKeyName.Length: > 0 }:
+                name = "Cookie";
+                var cookies = headers.Where(header => string.Equals(header.Name.Trim(), "Cookie", StringComparison.OrdinalIgnoreCase)).ToList();
+                value = string.Join("; ", cookies.Select(header => header.Value).Append($"{auth.ApiKeyName}=API_KEY"));
+                foreach (var cookie in cookies)
+                    headers.Remove(cookie);
+                break;
+        }
+
+        if (name is not null && value is not null && !headers.Any(header => string.Equals(header.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
+            headers.Add(new RequestKeyValueDto { Name = name, Value = value });
+        return headers;
     }
 
     private static string EscapeShellDoubleQuotedValue(string value)

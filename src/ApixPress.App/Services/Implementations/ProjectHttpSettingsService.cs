@@ -67,8 +67,8 @@ public sealed class ProjectHttpSettingsService : IProjectHttpSettingsService, IT
             ProjectId = settings.ProjectId.Trim(),
             AuthMode = authMode,
             BearerToken = authMode == ProjectHttpAuthSettingsDto.ModeBearer ? settings.BearerToken.Trim() : string.Empty,
-            BasicUsername = authMode == ProjectHttpAuthSettingsDto.ModeBasic ? settings.BasicUsername.Trim() : string.Empty,
-            BasicPassword = authMode == ProjectHttpAuthSettingsDto.ModeBasic ? settings.BasicPassword.Trim() : string.Empty,
+            BasicUsername = authMode == ProjectHttpAuthSettingsDto.ModeBasic ? settings.BasicUsername : string.Empty,
+            BasicPassword = authMode == ProjectHttpAuthSettingsDto.ModeBasic ? settings.BasicPassword : string.Empty,
             UpdatedAt = DateTime.UtcNow
         };
     }
