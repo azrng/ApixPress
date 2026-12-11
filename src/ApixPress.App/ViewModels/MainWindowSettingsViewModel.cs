@@ -62,6 +62,17 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             new AppShellSettingsDto(),
             (skin, accent) => _accentPaletteService.ApplySkin(skin.Id, accent),
             SaveAppearanceAsync);
+        var backgroundStore = new Services.Implementations.BackgroundImageStore();
+        Appearance.BackgroundSettings = new BackgroundSettingsViewModel(
+            async () =>
+            {
+                var files = await _filePickerService.PickOpenFilesAsync("选择背景图片", false);
+                return files?.FirstOrDefault() is { } file ? await backgroundStore.ImportAsync(file.Path) : null;
+            },
+            async id => await backgroundStore.LoadAsync(id),
+            async (id, overlay) => (await _appShellSettingsService.UpdateAsync(
+                current => WithAppearance(current, current, id, overlay), CancellationToken.None)).IsSuccess,
+            backgroundStore.DeleteManaged);
         _feedbackReportService = feedbackReportService;
         _clipboardService = clipboardService;
         _syncService = syncService;
@@ -74,6 +85,11 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         AboutUpdateStatus = _applicationUpdateService.IsConfigured
             ? $"当前通过 {UpdateChannelName} 检查更新。"
             : "尚未配置更新源，请先补充 appsettings.json 中的 Update 节点。";
+        // 上次会话下载完但还没装的更新包：进入设置界面即可看到「重启安装」
+        if (_applicationUpdateService.TryReadPendingUpdate(currentAppVersion) is { } pendingUpdate)
+        {
+            NotifyUpdatePackageStaged(pendingUpdate);
+        }
     }
 
     public AppAppearanceSettingsViewModel Appearance { get; }
@@ -263,6 +279,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     protected override void DisposeManaged()
     {
+        Appearance.BackgroundSettings?.Dispose();
         CancellationTokenSourceHelper.CancelAndDispose(ref _shellSettingsSaveCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _updateCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _feedbackReportCancellationTokenSource);
@@ -352,13 +369,105 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     partial void OnIsCheckingForUpdatesChanged(bool value)
     {
         OnPropertyChanged(nameof(CheckForUpdatesButtonText));
+        OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
+        InstallPendingUpdateCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnIsUpdatingChanged(bool value)
     {
         OnPropertyChanged(nameof(CheckForUpdatesButtonText));
+        OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
+        OnPropertyChanged(nameof(InstallPendingUpdateButtonText));
         CancelUpdateCommand.NotifyCanExecuteChanged();
+        InstallPendingUpdateCommand.NotifyCanExecuteChanged();
     }
+
+    /// <summary>已下载完成、等待安装（下次启动或点「重启安装」）的目标版本；空串表示无待安装更新。</summary>
+    [ObservableProperty]
+    private string pendingUpdateVersion = string.Empty;
+
+    public bool HasPendingUpdate => !string.IsNullOrEmpty(PendingUpdateVersion);
+
+    partial void OnPendingUpdateVersionChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasPendingUpdate));
+        OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
+        OnPropertyChanged(nameof(InstallPendingUpdateButtonText));
+        InstallPendingUpdateCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>「重启安装」按钮可见性：有待安装登记且没有其它更新/重启流程占用。</summary>
+    public bool ShowInstallPendingUpdateButton => HasPendingUpdate && !IsUpdating && !IsCheckingForUpdates && !IsRestartingApplication;
+
+    public string InstallPendingUpdateButtonText => IsUpdating ? "更新中..." : "重启安装";
+
+    /// <summary>
+    /// 刷新「已下载待安装」状态：启动后台下载完成、初始化发现有效登记或安装失败回退时调用。
+    /// 只更新展示属性，不清除登记（登记失效由服务层校验负责）。
+    /// </summary>
+    public void NotifyUpdatePackageStaged(AppUpdateStagedPackageDto stagedPackage)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        PendingUpdateVersion = stagedPackage.TargetVersion;
+        LatestAvailableVersion = stagedPackage.TargetVersion;
+        AboutUpdateStatus = $"新版本 {stagedPackage.TargetVersion} 更新包已就绪，下次启动自动安装，也可点击「重启安装」立即更新。";
+    }
+
+    /// <summary>手动安装已登记的更新包：立即应用脚本并关窗，脚本覆盖安装目录后自动重启新版本。</summary>
+    [RelayCommand(CanExecute = nameof(CanInstallPendingUpdate))]
+    private async Task InstallPendingUpdateAsync()
+    {
+        if (IsUpdating || IsRestartingApplication || !HasPendingUpdate || IsDisposed)
+        {
+            return;
+        }
+
+        var pending = _applicationUpdateService.TryReadPendingUpdate(CurrentAppVersion);
+        if (pending is null)
+        {
+            PendingUpdateVersion = string.Empty;
+            const string invalidMessage = "待安装更新包已失效，请重新检查更新。";
+            AboutUpdateStatus = invalidMessage;
+            PublishStatus(invalidMessage);
+            return;
+        }
+
+        IsUpdating = true;
+        IsUpdateProgressIndeterminate = true;
+        UpdateStageText = "正在应用更新...";
+        try
+        {
+            if (!_applicationUpdateService.TryApplyPendingUpdate(pending))
+            {
+                const string failedMessage = "启动更新脚本失败，更新包已保留，下次启动时会再次尝试安装。";
+                UpdateStageText = string.Empty;
+                IsUpdateProgressIndeterminate = false;
+                AboutUpdateStatus = failedMessage;
+                PublishStatus(failedMessage);
+                return;
+            }
+
+            IsUpdating = false;
+            var readyMessage = $"更新已就绪（{pending.TargetVersion}），即将退出并自动重启...";
+            UpdateStageText = readyMessage;
+            AboutUpdateStatus = readyMessage;
+            PublishStatus(readyMessage);
+
+            await Task.Delay(UpdateRestartDelayMilliseconds, CancellationToken.None);
+            _windowHostService.MainWindow?.Close();
+        }
+        finally
+        {
+            IsUpdating = false;
+            IsUpdateProgressIndeterminate = false;
+        }
+    }
+
+    private bool CanInstallPendingUpdate() => HasPendingUpdate && !IsUpdating && !IsRestartingApplication && !IsDisposed;
 
     partial void OnIsClearingSystemDataChanged(bool value)
     {
@@ -368,6 +477,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     partial void OnIsRestartingApplicationChanged(bool value)
     {
         OnPropertyChanged(nameof(RestartApplicationButtonText));
+        OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
+        InstallPendingUpdateCommand.NotifyCanExecuteChanged();
     }
 
     public string RestartApplicationButtonText => IsRestartingApplication ? "重启中..." : "立即重启";
@@ -840,6 +951,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 ? "teal"
                 : settings.AccentTheme;
             Appearance.Load(settings);
+            if (Appearance.BackgroundSettings is { } background)
+                await background.LoadAsync(settings.BackgroundImageFileName, settings.BackgroundOverlayPercent);
             FeedbackMaskNames = settings.FeedbackMaskNames;
             FeedbackIncludeLogs = settings.FeedbackIncludeLogs;
             ApplySyncSettings(settings);
@@ -882,7 +995,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
     }
 
-    private static AppShellSettingsDto WithAppearance(AppShellSettingsDto current, AppShellSettingsDto appearance)
+    private static AppShellSettingsDto WithAppearance(AppShellSettingsDto current, AppShellSettingsDto appearance,
+        string? backgroundId = null, int? backgroundOverlay = null)
     {
         return new AppShellSettingsDto
         {
@@ -895,6 +1009,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             EnableUpdateReminder = current.EnableUpdateReminder,
             SkinId = appearance.SkinId,
             AccentTheme = appearance.AccentTheme,
+            BackgroundImageFileName = backgroundId ?? current.BackgroundImageFileName,
+            BackgroundOverlayPercent = backgroundOverlay ?? current.BackgroundOverlayPercent,
             FeedbackMaskNames = current.FeedbackMaskNames,
             FeedbackIncludeLogs = current.FeedbackIncludeLogs,
             SyncEnabled = current.SyncEnabled,
@@ -945,7 +1061,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         await _shellSettingsSaveSemaphore.WaitAsync(cancellationToken);
         try
         {
-            var result = await _appShellSettingsService.SaveAsync(new AppShellSettingsDto
+            var result = await _appShellSettingsService.UpdateAsync(current => new AppShellSettingsDto
             {
                 StorageDirectoryPath = StorageDirectoryPath,
                 RequestTimeoutMilliseconds = (int)RequestTimeoutMilliseconds,
@@ -956,6 +1072,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 EnableUpdateReminder = EnableUpdateReminder,
                 SkinId = _skinId,
                 AccentTheme = AccentTheme,
+                BackgroundImageFileName = current.BackgroundImageFileName,
+                BackgroundOverlayPercent = current.BackgroundOverlayPercent,
                 FeedbackMaskNames = FeedbackMaskNames,
                 FeedbackIncludeLogs = FeedbackIncludeLogs,
                 SyncEnabled = SyncEnabled,

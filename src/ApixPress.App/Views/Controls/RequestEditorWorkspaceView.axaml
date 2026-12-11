@@ -7,6 +7,14 @@
              x:Class="ApixPress.App.Views.Controls.RequestEditorWorkspaceView"
              x:DataType="vm:ProjectTabViewModel"
              mc:Ignorable="d">
+  <UserControl.Styles>
+    <Style Selector="Grid.WorkbenchBackground.HasBackground Border.HttpWorkbenchConfigCard, Grid.WorkbenchBackground.HasBackground Border.HttpResponseCard, Grid.WorkbenchBackground.HasBackground Border.HttpResponseBodyCard, Grid.WorkbenchBackground.HasBackground Border.RawEditorCard">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Grid.WorkbenchBackground.HasBackground Grid.HttpRequestUrlRow">
+      <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+    </Style>
+  </UserControl.Styles>
   <!-- 上下文栏与工作区保持轻间距，URL 行继续并入请求配置区 -->
   <Grid RowDefinitions="Auto,*"
         RowSpacing="{StaticResource Space.2}"
@@ -86,9 +94,17 @@
       </Grid>
     </Border>
 
-    <Grid Grid.Row="1"
+    <Grid Grid.Row="1" Classes="WorkbenchBackground"
+          Classes.HasBackground="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ShellPanels.SettingsCenter.Appearance.BackgroundSettings.HasImage}"
+          views:BackgroundTransparencyScope.IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ShellPanels.SettingsCenter.Appearance.BackgroundSettings.HasImage}"
           MinHeight="0"
           ClipToBounds="True">
+      <Image Source="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ShellPanels.SettingsCenter.Appearance.BackgroundSettings.Image}"
+             IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ShellPanels.SettingsCenter.Appearance.BackgroundSettings.HasImage}"
+             Stretch="UniformToFill" />
+      <Border Background="{StaticResource Brush.Background.App}"
+              IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ShellPanels.SettingsCenter.Appearance.BackgroundSettings.HasImage}"
+              Opacity="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ShellPanels.SettingsCenter.Appearance.BackgroundSettings.OverlayOpacity}" />
       <!-- 工作台惰性实例化：首次显示才创建，纯快捷请求会话不再构造重量级 HTTP 工作台 -->
       <ContentControl x:Name="QuickRequestWorkbenchHost" IsVisible="{Binding Editor.IsQuickRequestEditor}" />
       <ContentControl x:Name="HttpWorkbenchHost" IsVisible="{Binding Editor.ShowHttpWorkbenchContent}" />

@@ -25,10 +25,13 @@ public sealed partial class AppPersistedJsonSerializerContext : JsonSerializerCo
 [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(AppShellSettingsDto))]
 [JsonSerializable(typeof(ProjectDataExportPackageDto))]
+[JsonSerializable(typeof(RequestSnapshotDto))]
+[JsonSerializable(typeof(List<string>))]
 [JsonSerializable(typeof(RequestCaseDeliveryPackageDto))]
 [JsonSerializable(typeof(List<FormFieldDto>))]
 [JsonSerializable(typeof(IEnumerable<FormFieldDto>))]
 [JsonSerializable(typeof(List<AppUpdateManifestItemDto>))]
+[JsonSerializable(typeof(AppUpdateStagedPackageDto))]
 [JsonSerializable(typeof(JsonElement))]
 [JsonSerializable(typeof(System.Text.Json.Nodes.JsonNode))]
 public sealed partial class AppDocumentJsonSerializerContext : JsonSerializerContext;

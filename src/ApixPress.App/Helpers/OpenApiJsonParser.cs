@@ -21,6 +21,8 @@ public static class OpenApiJsonParser
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
+    private static readonly AppDocumentJsonSerializerContext IndentedJsonContext = new(IndentedJsonOptions);
+
     public static ParsedDocumentGraph Parse(string json, string sourceType, string sourceValue)
     {
         using var document = JsonDocument.Parse(json);
@@ -241,7 +243,7 @@ public static class OpenApiJsonParser
         {
             if (jsonContent.TryGetProperty("example", out var example))
             {
-                return new RequestBodySeed(BodyModes.RawJson, JsonSerializer.Serialize(example, IndentedJsonOptions));
+                return new RequestBodySeed(BodyModes.RawJson, JsonSerializer.Serialize(example, IndentedJsonContext.JsonElement));
             }
 
             if (jsonContent.TryGetProperty("examples", out var examples)
@@ -251,7 +253,7 @@ public static class OpenApiJsonParser
                 {
                     if (exampleItem.Value.TryGetProperty("value", out var exampleValue))
                     {
-                        return new RequestBodySeed(BodyModes.RawJson, JsonSerializer.Serialize(exampleValue, IndentedJsonOptions));
+                        return new RequestBodySeed(BodyModes.RawJson, JsonSerializer.Serialize(exampleValue, IndentedJsonContext.JsonElement));
                     }
                 }
             }
@@ -261,7 +263,7 @@ public static class OpenApiJsonParser
                 var exampleValue = BuildSchemaExampleValue(jsonSchema, root, 0);
                 if (exampleValue is not null)
                 {
-                    return new RequestBodySeed(BodyModes.RawJson, JsonSerializer.Serialize(exampleValue, IndentedJsonOptions));
+                    return new RequestBodySeed(BodyModes.RawJson, JsonSerializer.Serialize(exampleValue, IndentedJsonContext.JsonNode));
                 }
             }
         }

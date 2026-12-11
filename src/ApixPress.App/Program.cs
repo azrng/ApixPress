@@ -38,8 +38,43 @@ class Program
         };
 
         App.Services = PerfLog.Measure("启动·DI容器构建", () => ServiceBootstrapper.Build());
+        TryInstallPendingUpdateBeforeLaunch();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
+    }
+
+    /// <summary>
+    /// 二段式自动更新的安装段：上次运行在后台下载并登记的新版本包在这里落地。
+    /// 替换脚本等本进程退出后 robocopy 覆盖安装目录并重启新版本，因此脚本启动成功即退出，
+    /// 不拉起主窗口（用户感知：双击 exe → 闪退 → 新版本启动）。
+    /// 任何异常都回落正常启动，登记保留到下次机会。
+    /// </summary>
+    private static void TryInstallPendingUpdateBeforeLaunch()
+    {
+        try
+        {
+            if (App.Services.GetService(typeof(Services.Interfaces.IApplicationUpdateService))
+                is not Services.Interfaces.IApplicationUpdateService updateService)
+            {
+                return;
+            }
+
+            var pending = updateService.TryReadPendingUpdate(AppVersions.ResolveCurrentAppVersion());
+            if (pending is null)
+            {
+                return;
+            }
+
+            if (updateService.TryApplyPendingUpdate(pending))
+            {
+                // 立即退出释放主程序文件锁，让替换脚本马上开始覆盖
+                Environment.Exit(0);
+            }
+        }
+        catch (Exception exception)
+        {
+            CrashLog.Write(exception, "PendingUpdate");
+        }
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.

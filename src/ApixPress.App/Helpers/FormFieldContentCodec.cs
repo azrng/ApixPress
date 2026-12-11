@@ -17,6 +17,8 @@ public static class FormFieldContentCodec
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
+    private static readonly AppDocumentJsonSerializerContext ParseContext = new(ParseOptions);
+
     /// <summary>按发送口径编码：文本字段走 URL 编码串，存在文件字段时整体转 JSON（由 FormData 模式调用）。</summary>
     public static string Encode(IReadOnlyList<FormFieldDto> fields)
     {
@@ -48,7 +50,7 @@ public static class FormFieldContentCodec
         {
             try
             {
-                return JsonSerializer.Deserialize<List<FormFieldDto>>(trimmed, ParseOptions) ?? [];
+                return JsonSerializer.Deserialize(trimmed, ParseContext.ListFormFieldDto) ?? [];
             }
             catch (JsonException)
             {

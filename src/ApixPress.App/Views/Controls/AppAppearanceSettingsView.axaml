@@ -111,5 +111,33 @@
                  Text="{Binding AppearanceSaveStatus}" />
       <Button Grid.Column="1" Content="重试" IsVisible="{Binding HasSaveError}" Command="{Binding SaveCommand}" />
     </Grid>
+
+    <StackPanel DataContext="{Binding BackgroundSettings}"
+                x:DataType="vm:BackgroundSettingsViewModel"
+                IsVisible="{Binding $parent[UserControl].((vm:AppAppearanceSettingsViewModel)DataContext).BackgroundSettings, Converter={x:Static ObjectConverters.IsNotNull}}"
+                Spacing="{StaticResource Space.3}">
+      <TextBlock Classes="SettingsGroupTitle" Text="工作台背景" />
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
+        <Button Content="选择图片" Command="{Binding ChooseCommand}"
+                ToolTip.Tip="推荐使用 1920 × 1080 像素的 16:9 横图" />
+        <Button Content="使用内置图" Command="{Binding SelectPresetCommand}" />
+        <Button Content="恢复默认" Command="{Binding ResetCommand}" IsEnabled="{Binding HasImage}" />
+      </StackPanel>
+      <TextBlock Classes="CaptionText" Text="推荐 1920 × 1080 像素的 16:9 横图" TextWrapping="Wrap" />
+      <TextBlock Classes="CaptionText" Text="{Binding ImageStatus}" />
+      <TextBlock Classes="CaptionText" Text="正在加载…" IsVisible="{Binding IsLoading}" />
+      <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Status.Error.Text}" />
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding HasSaveError}">
+        <TextBlock Classes="CaptionText" Text="背景设置未保存" VerticalAlignment="Center" />
+        <Button Content="重试" Command="{Binding SaveCommand}" />
+      </StackPanel>
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}" IsEnabled="{Binding HasImage}">
+        <TextBlock Text="遮罩强度" VerticalAlignment="Center" />
+        <Slider Grid.Column="1" Minimum="50" Maximum="90" TickFrequency="1" IsSnapToTickEnabled="True"
+                Value="{Binding OverlayPercent, Mode=TwoWay}" AutomationProperties.Name="遮罩强度" />
+        <TextBlock Grid.Column="2" Text="{Binding OverlayText}" VerticalAlignment="Center" />
+      </Grid>
+    </StackPanel>
+
   </StackPanel>
 </UserControl>

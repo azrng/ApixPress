@@ -50,7 +50,7 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Single(contentColumn.Children.OfType<ProjectInnerTabBarView>());
         Assert.Single(contentColumn.Children.OfType<WorkspaceLandingView>());
         // 历史视图实例跨切换复用，未被销毁重建
-        Assert.True(contentColumn.Children.Contains(historyView));
+        Assert.Contains(historyView, contentColumn.Children);
         Assert.False(historyView.IsVisible);
     }
 }

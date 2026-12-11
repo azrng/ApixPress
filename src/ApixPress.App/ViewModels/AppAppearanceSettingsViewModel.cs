@@ -38,6 +38,8 @@ public sealed partial class AppAppearanceSettingsViewModel : ObservableObject
 
     public IReadOnlyList<AppSkin> Skins => AppSkins.All;
 
+    public BackgroundSettingsViewModel? BackgroundSettings { get; internal set; }
+
     public IReadOnlyList<AppAccentOption> AccentOptions { get; } =
     [
         new(AppSkins.SkinAccentId, "使用皮肤配色"),

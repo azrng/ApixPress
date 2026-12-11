@@ -387,10 +387,10 @@
     <Setter Property="MaxHeight" Value="220" />
   </Style>
 
-  <Style Selector="TreeView.WorkspaceTreeView TreeViewItem">
+  <Style Selector="TreeView.WorkspaceTreeView TreeViewItem" x:DataType="vm:ExplorerItemViewModel">
     <Setter Property="Margin" Value="0" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="IsExpanded" Value="{ReflectionBinding IsExpanded, Mode=TwoWay}" />
+    <Setter Property="IsExpanded" Value="{CompiledBinding IsExpanded, Mode=TwoWay}" />
   </Style>
 
   <Style Selector="TreeView.ProjectSidebarTree TreeViewItem /template/ Panel#PART_ExpandCollapseChevronContainer">
@@ -811,6 +811,21 @@
     <Setter Property="HorizontalAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+  </Style>
+
+  <Style Selector="views|HttpInterfaceParamsTabView.BackgroundImageEnabled Border.HttpConfigTableSurface,
+                   views|HttpInterfaceParamsTabView.BackgroundImageEnabled Border.HttpConfigTableHeader,
+                   views|HttpInterfaceParamsTabView.BackgroundImageEnabled Border.HttpConfigEmptyState,
+                   views|HttpInterfaceQueryTabView.BackgroundImageEnabled Border.HttpConfigTableSurface,
+                   views|HttpInterfaceQueryTabView.BackgroundImageEnabled Border.HttpConfigTableHeader,
+                   views|HttpInterfaceQueryTabView.BackgroundImageEnabled Border.HttpConfigEmptyState,
+                   views|HttpInterfaceHeadersTabView.BackgroundImageEnabled Border.HttpConfigTableSurface,
+                   views|HttpInterfaceHeadersTabView.BackgroundImageEnabled Border.HttpConfigTableHeader,
+                   views|HttpInterfaceHeadersTabView.BackgroundImageEnabled Border.HttpConfigEmptyState,
+                   views|HttpInterfaceBodyTabView.BackgroundImageEnabled Border.HttpConfigTableSurface,
+                   views|HttpInterfaceBodyTabView.BackgroundImageEnabled Border.HttpConfigTableHeader,
+                   views|HttpInterfaceBodyTabView.BackgroundImageEnabled Border.HttpConfigEmptyState">
+    <Setter Property="Background" Value="Transparent" />
   </Style>
 
   <!-- 对齐原型 body-modes：选择器压薄并与内容类型提示同行 -->

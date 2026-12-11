@@ -18,6 +18,8 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
+    private static readonly AppDocumentJsonSerializerContext SerializerContext = new(SerializerOptions);
+
     private readonly string _settingsFilePath;
     private readonly Lock _cacheLock = new();
     private readonly SemaphoreSlim _saveSemaphore = new(1, 1);
@@ -60,7 +62,7 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
                 return ResultModel<AppShellSettingsDto>.Success(CacheFirstLoadedSettings(emptySettings));
             }
 
-            var settings = JsonSerializer.Deserialize<AppShellSettingsDto>(json, SerializerOptions) ?? new AppShellSettingsDto();
+            var settings = JsonSerializer.Deserialize(json, SerializerContext.AppShellSettingsDto) ?? new AppShellSettingsDto();
             return ResultModel<AppShellSettingsDto>.Success(CacheFirstLoadedSettings(settings));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -138,7 +140,7 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
             Directory.CreateDirectory(directory);
         }
 
-        var json = JsonSerializer.Serialize(settings, SerializerOptions);
+        var json = JsonSerializer.Serialize(settings, SerializerContext.AppShellSettingsDto);
         var temporaryPath = _settingsFilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -188,7 +190,7 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
             var json = File.ReadAllText(readableSettingsFilePath, Encoding.UTF8);
             return string.IsNullOrWhiteSpace(json)
                 ? new AppShellSettingsDto()
-                : JsonSerializer.Deserialize<AppShellSettingsDto>(json, SerializerOptions) ?? new AppShellSettingsDto();
+                : JsonSerializer.Deserialize(json, SerializerContext.AppShellSettingsDto) ?? new AppShellSettingsDto();
         }
         catch
         {
@@ -235,6 +237,8 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
             EnableUpdateReminder = settings.EnableUpdateReminder,
             SkinId = settings.SkinId,
             AccentTheme = settings.AccentTheme,
+            BackgroundImageFileName = settings.BackgroundImageFileName,
+            BackgroundOverlayPercent = settings.BackgroundOverlayPercent,
             FeedbackMaskNames = settings.FeedbackMaskNames,
             FeedbackIncludeLogs = settings.FeedbackIncludeLogs,
             SyncEnabled = settings.SyncEnabled,

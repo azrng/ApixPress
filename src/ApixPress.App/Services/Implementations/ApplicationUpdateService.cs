@@ -15,6 +15,8 @@ namespace ApixPress.App.Services.Implementations;
 
 public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingletonDependency
 {
+    private const string PendingDescriptorFileName = "pending-update.json";
+
     private readonly HttpClient _httpClient;
     private readonly Func<HttpClient> _downloadHttpClientFactory;
     private readonly Func<ProcessStartInfo, Process?> _processStarter;
@@ -88,8 +90,8 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
             return ResultModel<AppUpdateCheckResultDto>.Failure("尚未配置更新清单地址。", "app_update_not_configured");
         }
 
-        var normalizedCurrentVersion = NormalizeVersion(currentVersion);
-        if (!TryParseComparableVersion(normalizedCurrentVersion, out var parsedCurrentVersion))
+        var normalizedCurrentVersion = AppVersions.Normalize(currentVersion);
+        if (!AppVersions.TryParse(normalizedCurrentVersion, out var parsedCurrentVersion))
         {
             return ResultModel<AppUpdateCheckResultDto>.Failure($"当前版本号无效：{currentVersion}", "app_update_invalid_current_version");
         }
@@ -105,8 +107,8 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
             }
 
             var manifestVersions = manifest
-                .Where(item => TryParseComparableVersion(item.Version, out _))
-                .Select(item => ParseComparableVersion(item.Version))
+                .Where(item => AppVersions.TryParse(item.Version, out _))
+                .Select(item => AppVersions.Parse(item.Version))
                 .ToList();
             if (manifestVersions.Count == 0)
             {
@@ -117,14 +119,14 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
             // 同一版本有自包含/非自包含两条记录（Version、PubTime 相同），依赖排序顺序选中包不可靠
             var highestVersion = manifestVersions.Max();
             var latestRelease = manifest
-                .Where(item => TryParseComparableVersion(item.Version, out _)
-                    && ParseComparableVersion(item.Version) == highestVersion)
+                .Where(item => AppVersions.TryParse(item.Version, out _)
+                    && AppVersions.Parse(item.Version) == highestVersion)
                 .OrderByDescending(item => item.PacketName?.Contains("selfcontained", StringComparison.OrdinalIgnoreCase) == true)
                 .ThenByDescending(item => item.PubTime)
                 .First();
 
             var latestVersion = highestVersion;
-            var latestDisplayVersion = NormalizeVersion(latestRelease.Version);
+            var latestDisplayVersion = AppVersions.Normalize(latestRelease.Version);
             return ResultModel<AppUpdateCheckResultDto>.Success(new AppUpdateCheckResultDto
             {
                 PackageName = latestRelease.PacketName,
@@ -190,7 +192,12 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
             return ResultModel<AppUpdateStagedPackageDto>.Failure("更新包校验信息为空。", "app_update_package_hash_missing");
         }
 
-        var workspacePath = Path.Combine(_tempDirectoryProvider(), "ApixPress-Update", Guid.NewGuid().ToString("N"));
+        // 工作区按目标版本命名：下载完成后的登记可跨进程重启被 Program 识别，且同版本重复下载幂等复用
+        var stagedVersion = AppVersions.Normalize(updateInfo.LatestVersion);
+        var workspacePath = Path.Combine(
+            _tempDirectoryProvider(),
+            "ApixPress-Update",
+            stagedVersion.Length > 0 ? SanitizeFileName(stagedVersion) : Guid.NewGuid().ToString("N"));
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -294,6 +301,148 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
         catch (Exception exception)
         {
             return Task.FromResult(ResultModel<bool>.Failure($"应用更新失败：{exception.Message}", "app_update_apply_failed"));
+        }
+    }
+
+    public AppUpdateStagedPackageDto? TryReadPendingUpdate(string currentVersion)
+    {
+        var stagingRoot = GetStagingRoot();
+        var descriptorPath = Path.Combine(stagingRoot, PendingDescriptorFileName);
+        if (!File.Exists(descriptorPath))
+        {
+            return null;
+        }
+
+        AppUpdateStagedPackageDto? descriptor = null;
+        try
+        {
+            descriptor = JsonSerializer.Deserialize(
+                File.ReadAllText(descriptorPath),
+                AppDocumentJsonSerializerContext.Default.AppUpdateStagedPackageDto);
+        }
+        catch (Exception)
+        {
+            // 登记文件损坏按无登记处理
+        }
+
+        if (descriptor is null
+            || string.IsNullOrWhiteSpace(descriptor.WorkspaceDirectory)
+            || string.IsNullOrWhiteSpace(descriptor.ExtractDirectory) || !Directory.Exists(descriptor.ExtractDirectory)
+            || string.IsNullOrWhiteSpace(descriptor.RestartExecutablePath) || !File.Exists(descriptor.RestartExecutablePath))
+        {
+            ClearPendingUpdate();
+            return null;
+        }
+
+        // 目标版本不高于当前版本（含安装完成后新版本首次启动）时清掉登记
+        if (!AppVersions.TryParse(descriptor.TargetVersion, out var targetVersion)
+            || !AppVersions.TryParse(currentVersion, out var parsedCurrentVersion)
+            || targetVersion <= parsedCurrentVersion)
+        {
+            ClearPendingUpdate();
+            return null;
+        }
+
+        return descriptor;
+    }
+
+    public void WritePendingUpdate(AppUpdateStagedPackageDto stagedPackage)
+    {
+        ArgumentNullException.ThrowIfNull(stagedPackage);
+
+        var stagingRoot = GetStagingRoot();
+        Directory.CreateDirectory(stagingRoot);
+        var descriptorPath = Path.Combine(stagingRoot, PendingDescriptorFileName);
+        var tempPath = descriptorPath + ".tmp";
+
+        // 先写临时文件再原子替换，避免写一半断电留下损坏登记
+        File.WriteAllText(
+            tempPath,
+            JsonSerializer.Serialize(stagedPackage, AppDocumentJsonSerializerContext.Default.AppUpdateStagedPackageDto),
+            new UTF8Encoding(false));
+        File.Move(tempPath, descriptorPath, overwrite: true);
+
+        // 只保留本次版本的工作区，暂存根目录内其它目录一律视为旧版本残留
+        var keepDirectory = Path.GetFullPath(stagedPackage.WorkspaceDirectory);
+        foreach (var directory in Directory.EnumerateDirectories(stagingRoot))
+        {
+            if (!string.Equals(Path.GetFullPath(directory), keepDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                DeleteDirectoryIfExists(directory);
+            }
+        }
+    }
+
+    public void ClearPendingUpdate()
+    {
+        var stagingRoot = GetStagingRoot();
+        var descriptorPath = Path.Combine(stagingRoot, PendingDescriptorFileName);
+        AppUpdateStagedPackageDto? descriptor = null;
+        try
+        {
+            if (File.Exists(descriptorPath))
+            {
+                descriptor = JsonSerializer.Deserialize(
+                    File.ReadAllText(descriptorPath),
+                    AppDocumentJsonSerializerContext.Default.AppUpdateStagedPackageDto);
+            }
+        }
+        catch (Exception)
+        {
+            // 登记损坏时只删登记本身
+        }
+
+        // 只清理暂存根目录内的登记工作区，防止登记被篡改后误删无关目录
+        if (descriptor?.WorkspaceDirectory is { Length: > 0 } workspace
+            && Path.GetFullPath(workspace).StartsWith(stagingRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            && !Path.GetFullPath(workspace).Equals(stagingRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            DeleteDirectoryIfExists(workspace);
+        }
+
+        TryDeleteFile(descriptorPath);
+    }
+
+    public bool TryApplyPendingUpdate(AppUpdateStagedPackageDto pendingUpdate)
+    {
+        try
+        {
+            var scriptPath = CreateApplyScript(pendingUpdate, _processIdProvider());
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = scriptPath,
+                WorkingDirectory = pendingUpdate.TargetDirectory,
+                UseShellExecute = true,
+                WindowStyle = ProcessWindowStyle.Hidden
+            };
+            return _processStarter(startInfo) is not null;
+        }
+        catch (Exception)
+        {
+            // 安装脚本启动失败时保留登记，下次启动继续重试
+            return false;
+        }
+    }
+
+    private string GetStagingRoot()
+    {
+        return Path.Combine(_tempDirectoryProvider(), "ApixPress-Update");
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
         }
     }
 
@@ -426,46 +575,6 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
     private static string ReadValue(IConfiguration configuration, string key, string defaultValue = "")
     {
         return configuration[key] ?? defaultValue;
-    }
-
-    private static string NormalizeVersion(string version)
-    {
-        if (string.IsNullOrWhiteSpace(version))
-        {
-            return string.Empty;
-        }
-
-        var normalized = version.Trim();
-        var metadataSeparatorIndex = normalized.IndexOf('+');
-        if (metadataSeparatorIndex >= 0)
-        {
-            normalized = normalized[..metadataSeparatorIndex];
-        }
-
-        return normalized.Trim();
-    }
-
-    private static Version ParseComparableVersion(string version)
-    {
-        return TryParseComparableVersion(version, out var parsedVersion)
-            ? parsedVersion
-            : new Version(0, 0, 0, 0);
-    }
-
-    private static bool TryParseComparableVersion(string version, out Version parsedVersion)
-    {
-        if (!Version.TryParse(NormalizeVersion(version), out var rawVersion))
-        {
-            parsedVersion = new Version(0, 0, 0, 0);
-            return false;
-        }
-
-        parsedVersion = new Version(
-            rawVersion.Major,
-            rawVersion.Minor,
-            rawVersion.Build < 0 ? 0 : rawVersion.Build,
-            rawVersion.Revision < 0 ? 0 : rawVersion.Revision);
-        return true;
     }
 
     private static async Task<List<AppUpdateManifestItemDto>?> ReadManifestAsync(

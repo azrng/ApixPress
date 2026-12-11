@@ -159,6 +159,8 @@ public sealed class AutoSyncService : IAutoSyncService, ISingletonDependency
         EnableUpdateReminder = settings.EnableUpdateReminder,
         SkinId = settings.SkinId,
         AccentTheme = settings.AccentTheme,
+        BackgroundImageFileName = settings.BackgroundImageFileName,
+        BackgroundOverlayPercent = settings.BackgroundOverlayPercent,
         FeedbackMaskNames = settings.FeedbackMaskNames,
         FeedbackIncludeLogs = settings.FeedbackIncludeLogs,
         SyncEnabled = settings.SyncEnabled,
