@@ -20,6 +20,7 @@ last_updated: 2026-10-14
 | DES-T063 | 项目数据导出 | in-review | [project-data-export.md](project-data-export.md) | [REQ-T063](../requirements/project-data-export.md) | [CON-T063](../contracts/project-data-export.md) |
 | DES-T077 | 请求用例交付 | implemented | [project-data/request-case-delivery.md](project-data/request-case-delivery.md) | [REQ-T077](../requirements/project-data/request-case-delivery.md) | [CON-T077](../contracts/project-data/request-case-delivery.md) |
 | DES-T142 | 反馈问题（诊断报告） | implemented | [feedback-report.md](feedback-report.md) | - | - |
+| DES-T145 | WebDAV 云同步 | draft | [sync/webdav-sync.md](sync/webdav-sync.md) | [REQ-T145](../requirements/sync/webdav-sync.md) | [CON-T145](../contracts/sync/webdav-sync.md)（草案） |
 
 > 历史单文件设计文档（622 行）于 2026-11-08 归档至 [archive/design-doc-v1.md](archive/design-doc-v1.md)，含勘误表。
 > `doc/design/prototype/` 下 HTML 原型（01–15 及 http-workbench 验证工程）于 2026-12-10 经用户确认废弃删除；全部页面基线转为正式工程内沉淀型页面（`src/ApixPress.App/Views/Controls/`，如工作台 `HttpInterfaceWorkbenchView.axaml`、`QuickRequestWorkbenchView.axaml`、起始页 `WorkspaceLandingView.axaml`、导入 `ProjectImportDialogView.axaml`、历史 `ProjectWorkspaceSidebarView.axaml` + `RequestHistoryDetailView.axaml`、环境 `EnvironmentDrawerView.axaml`、首页 `MainWindowHomeView.axaml`），后续界面变更按 ui-AGENTS.md「原型设计与确认」沉淀型口径走确认门控。
