@@ -37,7 +37,7 @@ tasks/                 任务交接档案
 ## 环境要求
 
 - 开发：.NET 11 SDK（本机 `dotnet --version` 需为 11.x）。
-- 运行发布产物：自包含单文件 exe 免装运行时；framework-dependent 包需目标机安装 .NET 11 Desktop Runtime。
+- 运行发布产物：自包含单文件 exe 免装运行时。
 - 仅支持 `win-x64`。
 
 ## 快速开始
@@ -60,14 +60,11 @@ dotnet run --project tools/ApixPress.TestApi
 
 ### 打包发布
 
-| 脚本 | 形态 | 输出 |
-| --- | --- | --- |
-| `.\package.ps1` | 自包含单文件（默认，推荐） | `artifacts/package/win-x64/ApixPress.exe` |
-| `.\package-selfcontained.bat` | 自包含文件夹 + zip | `dist\apixpress-selfcontained`、`dist\ApixPress-selfcontained-win-x64.zip` |
-| `.\package-framework.bat` | framework-dependent + zip | `dist\apixpress-framework`、`dist\ApixPress-framework-win-x64.zip` |
-| `.\package-aot.bat` | NativeAOT 实验链路 | `dist\apixpress-aot`、`dist\ApixPress-aot-win-x64.zip` |
+```powershell
+.\package.ps1
+```
 
-`package.ps1` 可用 `-OutputDirectory`、`-Runtime`、`-Configuration` 覆盖输出目录、运行时与构建配置。更新流程内置在主程序的隐藏更新模式中，无独立更新器程序。
+输出 `artifacts/package/win-x64/ApixPress.exe`（自包含单文件，目标机免装运行时）。可用 `-OutputDirectory`、`-Runtime`、`-Configuration` 覆盖输出目录、运行时与构建配置。更新流程内置在主程序的隐藏更新模式中，无独立更新器程序。
 
 ### 配置与数据
 
