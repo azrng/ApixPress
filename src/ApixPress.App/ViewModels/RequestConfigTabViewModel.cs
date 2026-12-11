@@ -1,6 +1,6 @@
 ﻿using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Text.Encodings.Web;
+using System.ComponentModel;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -22,7 +22,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     // 预算需覆盖整卡高度：URL 行（约 54px）+ 页签行（约 36px）+ 内容区（边距 12 + 区域栏 40 + 间距 8 + 表格最小高 114）
     private const double CompactConfigPanelMaxHeight = 288;
     private const double ExpandedConfigPanelMaxHeight = 420;
-    private static readonly JsonSerializerOptions FormattedJsonOptions = new()
+    private static readonly JsonSerializerOptions FormattedJsonOptions = new(AppDocumentJsonSerializerContext.Default.Options)
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping

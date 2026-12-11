@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using System.Text.Encodings.Web;
 using System.Diagnostics;
 using ApixPress.App.Helpers;
 using CommunityToolkit.Mvvm.Input;
@@ -6,7 +7,6 @@ using ApixPress.App.Models.DTOs;
 using ApixPress.App.ViewModels.Base;
 using Azrng.Core.Results;
 using System.Text;
-using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Xml.Linq;
 using Avalonia.Threading;
@@ -28,7 +28,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private const int MaxDisplayLineLength = 8 * 1024;
     private const string FormattingBodyPlaceholder = "正在格式化响应正文...";
 
-    private static readonly JsonSerializerOptions PrettyJsonOptions = new()
+    private static readonly JsonSerializerOptions PrettyJsonOptions = new(AppDocumentJsonSerializerContext.Default.Options)
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping

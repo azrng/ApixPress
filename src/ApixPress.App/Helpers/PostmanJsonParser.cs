@@ -1,6 +1,7 @@
+using System.Text.Encodings.Web;
 using System.Net;
 using System.Text.Json;
-using System.Text.Encodings.Web;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Models.Entities;
@@ -11,7 +12,7 @@ namespace ApixPress.App.Helpers;
 /// <summary>将 Postman Collection v2/v2.1 转换为项目通用的接口文档图。</summary>
 public static partial class PostmanJsonParser
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    private static readonly JsonSerializerOptions JsonOptions = new(AppDocumentJsonSerializerContext.Default.Options)
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
@@ -475,16 +476,16 @@ public static partial class PostmanJsonParser
             return RequestBodySeed.Empty;
         }
 
-        var content = new Dictionary<string, object?>
+        var content = new JsonObject
         {
-            ["query"] = ReadString(graphql, "query")
+            ["query"] = JsonValue.Create(ReadString(graphql, "query"))
         };
         if (graphql.TryGetProperty("variables", out var variables))
         {
-            content["variables"] = variables.Clone();
+            content["variables"] = variables.Deserialize(AppDocumentJsonSerializerContext.Default.JsonNode);
         }
 
-        return new RequestBodySeed(BodyModes.RawJson, JsonSerializer.Serialize(content, JsonOptions));
+        return new RequestBodySeed(BodyModes.RawJson, content.ToJsonString(JsonOptions));
     }
 
     private static void AddAuthenticationParameters(JsonElement? auth, ICollection<ParameterSeed> parameters)

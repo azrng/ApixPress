@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using ApixPress.App.Models.DTOs;
 
@@ -10,14 +11,18 @@ namespace ApixPress.App.Helpers;
 /// </summary>
 public static class FormFieldContentCodec
 {
-    private static readonly JsonSerializerOptions ParseOptions = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions ParseOptions = new(AppDocumentJsonSerializerContext.Default.Options)
+    {
+        PropertyNameCaseInsensitive = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
 
     /// <summary>按发送口径编码：文本字段走 URL 编码串，存在文件字段时整体转 JSON（由 FormData 模式调用）。</summary>
     public static string Encode(IReadOnlyList<FormFieldDto> fields)
     {
         if (fields.Any(field => field.FieldType == FormFieldTypes.File && field.Files.Count > 0))
         {
-            return JsonSerializer.Serialize(fields);
+            return JsonSerializer.Serialize(fields, AppDocumentJsonSerializerContext.Default.IEnumerableFormFieldDto);
         }
 
         return EncodeTextPairs(fields);

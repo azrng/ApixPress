@@ -1,6 +1,7 @@
 ﻿using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using ApixPress.App.Helpers;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
@@ -15,13 +16,13 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
     // 项目数据包大小上限，与 Swagger 导入的 20MB 保持一致
     private const long MaxProjectPackageFileBytes = 20 * 1024 * 1024;
 
-    private static readonly JsonSerializerOptions SerializerOptions = new()
+    private static readonly JsonSerializerOptions SerializerOptions = new(AppDocumentJsonSerializerContext.Default.Options)
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    private static readonly JsonSerializerOptions ImportSerializerOptions = new()
+    private static readonly JsonSerializerOptions ImportSerializerOptions = new(AppDocumentJsonSerializerContext.Default.Options)
     {
         PropertyNameCaseInsensitive = true
     };

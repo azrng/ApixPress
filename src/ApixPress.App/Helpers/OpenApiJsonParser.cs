@@ -1,8 +1,9 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Models.Entities;
 using Azrng.Core.Exceptions;
-using System.Text.Encodings.Web;
 
 namespace ApixPress.App.Helpers;
 
@@ -14,7 +15,7 @@ public static class OpenApiJsonParser
     ];
 
     // 复用序列化选项：System.Text.Json 按 options 缓存元数据，循环内每次 new 会反复重建缓存
-    private static readonly JsonSerializerOptions IndentedJsonOptions = new()
+    private static readonly JsonSerializerOptions IndentedJsonOptions = new(AppDocumentJsonSerializerContext.Default.Options)
     {
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
@@ -402,7 +403,7 @@ public static class OpenApiJsonParser
         return string.Join("&", parts);
     }
 
-    private static object? BuildSchemaExampleValue(JsonElement schema, JsonElement root, int depth, HashSet<string>? visitedRefs = null)
+    private static JsonNode? BuildSchemaExampleValue(JsonElement schema, JsonElement root, int depth, HashSet<string>? visitedRefs = null)
     {
         if (depth > 8 || schema.ValueKind != JsonValueKind.Object)
         {
@@ -431,32 +432,36 @@ public static class OpenApiJsonParser
 
         if (schema.TryGetProperty("example", out var example))
         {
-            return JsonSerializer.Deserialize<object>(example.GetRawText());
+            return ToNode(example);
         }
 
         if (schema.TryGetProperty("default", out var defaultValue))
         {
-            return JsonSerializer.Deserialize<object>(defaultValue.GetRawText());
+            return ToNode(defaultValue);
         }
 
         if (schema.TryGetProperty("enum", out var enumValues)
             && enumValues.ValueKind == JsonValueKind.Array
             && enumValues.GetArrayLength() > 0)
         {
-            return JsonSerializer.Deserialize<object>(enumValues[0].GetRawText());
+            return ToNode(enumValues[0]);
         }
 
         var type = ResolveSchemaType(schema);
         if (type == "array")
         {
-            return schema.TryGetProperty("items", out var items)
-                ? new[] { BuildSchemaExampleValue(items, root, depth + 1, visitedRefs) }
-                : Array.Empty<object>();
+            var array = new JsonArray();
+            if (schema.TryGetProperty("items", out var items))
+            {
+                array.Add(BuildSchemaExampleValue(items, root, depth + 1, visitedRefs));
+            }
+
+            return array;
         }
 
         if (type == "object" || schema.TryGetProperty("properties", out _))
         {
-            var result = new Dictionary<string, object?>(StringComparer.Ordinal);
+            var result = new JsonObject();
             if (schema.TryGetProperty("properties", out var properties) && properties.ValueKind == JsonValueKind.Object)
             {
                 foreach (var property in properties.EnumerateObject())
@@ -470,34 +475,36 @@ public static class OpenApiJsonParser
 
         return type switch
         {
-            "integer" => 0,
-            "number" => 0,
-            "boolean" => true,
-            _ => "string"
+            "integer" => JsonValue.Create(0),
+            "number" => JsonValue.Create(0),
+            "boolean" => JsonValue.Create(true),
+            _ => JsonValue.Create("string")
         };
     }
 
     private static string ResolveFormFieldExampleValue(JsonElement schema, JsonElement root)
     {
         var value = BuildSchemaExampleValue(schema, root, 0);
-        if (value is object?[] array)
+        if (value is JsonArray array)
         {
-            return array.Length == 0 ? string.Empty : ResolveScalarExampleText(array[0]);
+            return array.Count == 0 ? string.Empty : ResolveScalarExampleText(array[0]);
         }
 
         return ResolveScalarExampleText(value);
     }
 
-    private static string ResolveScalarExampleText(object? value)
+    /// <summary>JsonElement 转 JsonNode；走源生成上下文的 JsonNode 元数据，不依赖反射。</summary>
+    private static JsonNode? ToNode(JsonElement element)
+        => element.Deserialize(AppDocumentJsonSerializerContext.Default.JsonNode);
+
+    private static string ResolveScalarExampleText(JsonNode? value)
     {
         return value switch
         {
             null => string.Empty,
-            string text => text,
-            bool boolean => boolean ? "true" : "false",
-            JsonElement element when element.ValueKind == JsonValueKind.String => element.GetString() ?? string.Empty,
-            JsonElement element => element.GetRawText(),
-            _ => Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty
+            JsonValue jsonValue when jsonValue.TryGetValue(out string? text) => text ?? string.Empty,
+            JsonValue jsonValue when jsonValue.TryGetValue(out bool boolean) => boolean ? "true" : "false",
+            _ => value.ToJsonString()
         };
     }
 

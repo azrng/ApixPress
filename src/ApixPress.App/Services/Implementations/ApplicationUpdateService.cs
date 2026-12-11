@@ -4,6 +4,7 @@ using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using ApixPress.App.Helpers;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Interfaces;
 using Azrng.Core.DependencyInjection;
@@ -474,8 +475,8 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
         using var document = await JsonDocument.ParseAsync(manifestStream, cancellationToken: cancellationToken);
         return document.RootElement.ValueKind switch
         {
-            JsonValueKind.Array => document.RootElement.Deserialize<List<AppUpdateManifestItemDto>>(),
-            JsonValueKind.Object => document.RootElement.Deserialize<AppUpdateManifestItemDto>() is { } item
+            JsonValueKind.Array => document.RootElement.Deserialize(AppDocumentJsonSerializerContext.Default.ListAppUpdateManifestItemDto),
+            JsonValueKind.Object => document.RootElement.Deserialize(AppDocumentJsonSerializerContext.Default.AppUpdateManifestItemDto) is { } item
                 ? [item]
                 : null,
             _ => null

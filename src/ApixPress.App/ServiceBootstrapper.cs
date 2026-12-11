@@ -22,7 +22,7 @@ public static class ServiceBootstrapper
 
         var services = new ServiceCollection();
         services.AddSingleton<IConfiguration>(configuration);
-        services.ConfigureDefaultJson(_ => { });
+        services.ConfigureDefaultJson(options => options.PrependJsonSerializerContext(AppPersistedJsonSerializerContext.Default));
         services.RegisterBusinessServices(Assembly.GetExecutingAssembly());
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<DatabaseInitializer>();

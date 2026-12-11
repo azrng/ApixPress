@@ -1,3 +1,4 @@
+using System.Text.Encodings.Web;
 using System.Text;
 using System.Text.Json;
 using ApixPress.App.Helpers;
@@ -10,10 +11,11 @@ namespace ApixPress.App.Services.Implementations;
 
 public sealed class AppShellSettingsService : IAppShellSettingsService, ISingletonDependency
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
+    private static readonly JsonSerializerOptions SerializerOptions = new(AppDocumentJsonSerializerContext.Default.Options)
     {
         WriteIndented = true,
-        PropertyNameCaseInsensitive = true
+        PropertyNameCaseInsensitive = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
     private readonly string _settingsFilePath;
