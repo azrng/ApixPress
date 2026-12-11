@@ -20,6 +20,7 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
 
     private readonly string _settingsFilePath;
     private readonly Lock _cacheLock = new();
+    private readonly SemaphoreSlim _saveSemaphore = new(1, 1);
     private AppShellSettingsDto? _cachedSettings;
     private bool _hasLoaded;
 
@@ -83,16 +84,36 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
     {
         try
         {
-            var directory = Path.GetDirectoryName(_settingsFilePath);
-            if (!string.IsNullOrWhiteSpace(directory))
+            await _saveSemaphore.WaitAsync(cancellationToken);
+            try
             {
-                Directory.CreateDirectory(directory);
-            }
+                var directory = Path.GetDirectoryName(_settingsFilePath);
+                if (!string.IsNullOrWhiteSpace(directory))
+                {
+                    Directory.CreateDirectory(directory);
+                }
 
-            var json = JsonSerializer.Serialize(settings, SerializerOptions);
-            await File.WriteAllTextAsync(_settingsFilePath, json, Encoding.UTF8, cancellationToken);
-            CacheSettings(settings);
-            return ResultModel<AppShellSettingsDto>.Success(CloneSettings(settings));
+                var json = JsonSerializer.Serialize(settings, SerializerOptions);
+                var temporaryPath = _settingsFilePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    await File.WriteAllTextAsync(temporaryPath, json, Encoding.UTF8, cancellationToken);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    File.Move(temporaryPath, _settingsFilePath, overwrite: true);
+                }
+                finally
+                {
+                    if (File.Exists(temporaryPath))
+                        File.Delete(temporaryPath);
+                }
+
+                CacheSettings(settings);
+                return ResultModel<AppShellSettingsDto>.Success(CloneSettings(settings));
+            }
+            finally
+            {
+                _saveSemaphore.Release();
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -167,6 +188,7 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
             SendNoCacheHeader = settings.SendNoCacheHeader,
             EnableVerboseLogging = settings.EnableVerboseLogging,
             EnableUpdateReminder = settings.EnableUpdateReminder,
+            SkinId = settings.SkinId,
             AccentTheme = settings.AccentTheme,
             FeedbackMaskNames = settings.FeedbackMaskNames,
             FeedbackIncludeLogs = settings.FeedbackIncludeLogs

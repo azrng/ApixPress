@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Xml;
 using ApixPress.App.Helpers;
+using ApixPress.App.Theming;
 using ApixPress.App.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
@@ -18,7 +19,7 @@ namespace ApixPress.App.Views.Controls;
 /// <summary>
 /// 响应 Body 只读查看器：基于 AvaloniaEdit 只做可视区排版，大正文（界面截断上限 256K 字符）不再整页构建 Run 阻塞 UI 线程。
 /// JSON 语法高亮来自内嵌 Json.xshd；颜色与字体在挂树时从 Colors.axaml / Fonts.axaml 的 token 解析，不脱离设计 token 管线。
-/// 应用锁定 Dark 主题无运行时切换，token 采用一次性解析（而非动态订阅）。
+/// 换肤后只更新显示用的颜色，保留文档、折叠和滚动状态。
 /// </summary>
 public class ResponseBodyEditor : TextEditor
 {
@@ -288,12 +289,20 @@ public class ResponseBodyEditor : TextEditor
     {
         base.OnAttachedToLogicalTree(e);
         MapTokenBindings();
+        AppSkinPalette.Changed += RefreshAppearance;
         UpdateFolding(Document.Text);
         if (CurrentSearchMatchOffset >= 0) QueueSearchHighlight();
     }
 
+    private void RefreshAppearance()
+    {
+        MapTokenBindings();
+        TextArea.TextView.Redraw();
+    }
+
     protected override void OnDetachedFromLogicalTree(LogicalTreeAttachmentEventArgs e)
     {
+        AppSkinPalette.Changed -= RefreshAppearance;
         // FoldingManager 与当前 TextArea/Document 绑定，卸树即拆（换文档前必须卸载的契约）
         CancellationTokenSourceHelper.CancelAndDispose(ref _foldingCancellation);
         UninstallFolding();

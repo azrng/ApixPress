@@ -184,6 +184,8 @@ public sealed partial class MainWindowViewModelTests
                 SendNoCacheHeader = settings.SendNoCacheHeader,
                 EnableVerboseLogging = settings.EnableVerboseLogging,
                 EnableUpdateReminder = settings.EnableUpdateReminder,
+                SkinId = settings.SkinId,
+                AccentTheme = settings.AccentTheme,
                 FeedbackMaskNames = settings.FeedbackMaskNames,
                 FeedbackIncludeLogs = settings.FeedbackIncludeLogs
             };

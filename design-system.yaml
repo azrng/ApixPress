@@ -49,7 +49,7 @@ product:
 
 design_principles:
   - "Fluent Design 为主，保持简洁、克制、可依赖"
-  - "统一使用深色主题作为默认主题（对标 Apifox 桌面端深色风格），浅色主题仅在项目明确要求时维护"
+  - "默认使用经典深色，五套皮肤共享布局和语义色资源"
   - "主流程优先，次级信息弱化，危险操作显著区分"
   - "所有用户可见状态必须可解释：成功、失败、为空、加载中"
 
@@ -120,6 +120,12 @@ tokens:
         subtle_background: "#8C2B2450"
         subtle_border: "#38A797FF"
         subtle_text: "#CFC6FF"
+    skin_presets:
+      classic-dark: {window: "#11171D", chrome: "#171E25", surface: "#1A222B", editor: "#131A20", text: "#F0F5F8", secondary: "#AEBCC9", accent: "#44E7D4"}
+      graphite-purple: {window: "#191A20", chrome: "#1D1E25", surface: "#23242C", editor: "#1A1B23", text: "#F0EFF5", secondary: "#B5B4C5", accent: "#B9A4FF"}
+      mist-blue: {window: "#EDF2F7", chrome: "#F3F7FB", surface: "#FFFFFF", editor: "#F8FAFD", text: "#18283C", secondary: "#4B5E74", accent: "#2459AD"}
+      warm-sand: {window: "#EFE7DA", chrome: "#F6EDDF", surface: "#FFFBF3", editor: "#FBF2E4", text: "#33271F", secondary: "#665144", accent: "#885239"}
+      rose-pink: {window: "#F3CBE0", chrome: "#F9DAEB", surface: "#FFEAF5", editor: "#FFF4FA", text: "#39243A", secondary: "#64475E", accent: "#AA1F63"}
     selection:
       primary: "#A797FF"
       hover: "#BDB2FF"

@@ -29,7 +29,7 @@ internal sealed class ResponseSearchHighlighter(ResponseBodyEditor editor) : Doc
             if (end <= start) continue;
             var active = offsets[i] == editor.CurrentSearchMatchOffset;
             var background = editor.FindResource(active ? "Brush.Brand.Primary" : "Brush.Background.Selected") as IBrush;
-            var foreground = editor.FindResource(active ? "Brush.Background.App" : "Brush.Text.Primary") as IBrush;
+            var foreground = editor.FindResource(active ? "Brush.Text.OnBrand" : "Brush.Text.Primary") as IBrush;
             ChangeLinePart(start, end, element =>
             {
                 if (background is not null) element.TextRunProperties.SetBackgroundBrush(background);
