@@ -11,6 +11,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 {
     private const string GeneralSection = "general";
     private const string StorageSection = "storage";
+    private const string FeedbackSection = "feedback";
     private const string AboutSection = "about";
 
     // 更新就绪后到关窗的停留时间：给用户看到“即将自动重启”的缓冲，避免窗口瞬间消失又被当成异常退出
@@ -23,6 +24,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private readonly IFilePickerService _filePickerService;
     private readonly ISystemDataService _systemDataService;
     private readonly IAccentPaletteService _accentPaletteService;
+    private readonly IFeedbackReportService _feedbackReportService;
+    private readonly IClipboardService _clipboardService;
     private readonly Action<string> _setStatusMessage;
     private readonly Action _notifyShellState;
     private readonly Action _clearSystemDataViews;
@@ -39,6 +42,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         IFilePickerService filePickerService,
         ISystemDataService systemDataService,
         IAccentPaletteService accentPaletteService,
+        IFeedbackReportService feedbackReportService,
+        IClipboardService clipboardService,
         string currentAppVersion,
         Action<string> setStatusMessage,
         Action notifyShellState,
@@ -51,10 +56,13 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         _filePickerService = filePickerService;
         _systemDataService = systemDataService;
         _accentPaletteService = accentPaletteService;
+        _feedbackReportService = feedbackReportService;
+        _clipboardService = clipboardService;
         _setStatusMessage = setStatusMessage;
         _notifyShellState = notifyShellState;
         _clearSystemDataViews = clearSystemDataViews;
         CurrentAppVersion = currentAppVersion;
+        FeedbackIssuesUrl = _feedbackReportService.IssuesUrl;
         UpdateChannelName = _applicationUpdateService.ChannelName;
         AboutUpdateStatus = _applicationUpdateService.IsConfigured
             ? $"当前通过 {UpdateChannelName} 检查更新。"
@@ -69,11 +77,14 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     public bool ShowStorageSettingsSection => CurrentSettingsSection == StorageSection;
 
+    public bool ShowFeedbackSettingsSection => CurrentSettingsSection == FeedbackSection;
+
     public bool ShowAboutSettingsSection => CurrentSettingsSection == AboutSection;
 
     public string CurrentSettingsTitle => CurrentSettingsSection switch
     {
         StorageSection => "存储",
+        FeedbackSection => "反馈",
         AboutSection => "关于",
         _ => "通用"
     };
@@ -81,6 +92,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     public string CurrentSettingsSubtitle => CurrentSettingsSection switch
     {
         StorageSection => "设置数据库保存目录，并管理本地系统数据。",
+        FeedbackSection => "生成诊断报告文本，粘贴到 GitHub Issue 反馈问题。",
         AboutSection => "查看版本信息和更新状态。",
         _ => "设置会自动保存到用户数据目录，并在后续请求中生效。"
     };
@@ -190,12 +202,56 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private string updateStageText = string.Empty;
 
+    /// <summary>反馈报告脱敏开关（隐藏项目名与绝对路径，T142）。</summary>
+    [ObservableProperty]
+    private bool feedbackMaskNames = true;
+
+    /// <summary>反馈报告是否附带最近日志尾部（T142）。</summary>
+    [ObservableProperty]
+    private bool feedbackIncludeLogs = true;
+
+    /// <summary>生成的 Markdown 反馈报告全文（只读展示，可编辑副本由用户复制后自行修改）。</summary>
+    [ObservableProperty]
+    private string feedbackReportText = string.Empty;
+
+    [ObservableProperty]
+    private string feedbackStatusText = "报告在打开本页时自动生成。";
+
+    [ObservableProperty]
+    private bool isBuildingFeedbackReport;
+
+    /// <summary>GitHub 反馈地址（服务配置，用于按钮提示与打开）。</summary>
+    [ObservableProperty]
+    private string feedbackIssuesUrl = string.Empty;
+
+    private string _feedbackSuggestedFileName = "apixpress-feedback.md";
+
+    partial void OnFeedbackMaskNamesChanged(bool value)
+    {
+        TriggerShellSettingsSave();
+    }
+
+    partial void OnFeedbackIncludeLogsChanged(bool value)
+    {
+        TriggerShellSettingsSave();
+    }
+
+    public string FeedbackReportActionButtonText => IsBuildingFeedbackReport ? "生成中..." : "刷新";
+
+    partial void OnIsBuildingFeedbackReportChanged(bool value)
+    {
+        OnPropertyChanged(nameof(FeedbackReportActionButtonText));
+        RefreshFeedbackReportCommand.NotifyCanExecuteChanged();
+    }
+
     private CancellationTokenSource? _updateCancellationTokenSource;
+    private CancellationTokenSource? _feedbackReportCancellationTokenSource;
 
     protected override void DisposeManaged()
     {
         CancellationTokenSourceHelper.CancelAndDispose(ref _shellSettingsSaveCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _updateCancellationTokenSource);
+        CancellationTokenSourceHelper.CancelAndDispose(ref _feedbackReportCancellationTokenSource);
     }
 
     public async Task InitializeAsync()
@@ -233,6 +289,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(ShowGeneralSettingsSection));
         OnPropertyChanged(nameof(ShowStorageSettingsSection));
+        OnPropertyChanged(nameof(ShowFeedbackSettingsSection));
         OnPropertyChanged(nameof(ShowAboutSettingsSection));
         OnPropertyChanged(nameof(CurrentSettingsTitle));
         OnPropertyChanged(nameof(CurrentSettingsSubtitle));
@@ -325,6 +382,131 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private void ShowAboutSettings()
     {
         CurrentSettingsSection = AboutSection;
+    }
+
+    [RelayCommand]
+    private void ShowFeedbackSettings()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        CurrentSettingsSection = FeedbackSection;
+        // 进入本页时自动刷新一次：报告内容（环境/设置/日志）以打开时刻为准
+        if (!IsBuildingFeedbackReport)
+        {
+            _ = RefreshFeedbackReportAsync();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanRefreshFeedbackReport))]
+    private async Task RefreshFeedbackReportAsync()
+    {
+        if (IsDisposed || IsBuildingFeedbackReport)
+        {
+            return;
+        }
+
+        IsBuildingFeedbackReport = true;
+        var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _feedbackReportCancellationTokenSource).Token;
+        try
+        {
+            var result = await _feedbackReportService.BuildReportAsync(
+                CurrentAppVersion,
+                new FeedbackReportOptionsDto
+                {
+                    MaskNames = FeedbackMaskNames,
+                    IncludeLogs = FeedbackIncludeLogs
+                },
+                cancellationToken);
+            if (result.IsSuccess && result.Data is { } report)
+            {
+                FeedbackReportText = report.Markdown;
+                _feedbackSuggestedFileName = report.SuggestedFileName;
+                FeedbackStatusText = FeedbackMaskNames
+                    ? $"已生成 {DateTime.Now:HH:mm:ss}，项目与文件名称已替换。"
+                    : $"已生成 {DateTime.Now:HH:mm:ss}。";
+            }
+            else
+            {
+                FeedbackStatusText = result.Message;
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            IsBuildingFeedbackReport = false;
+        }
+    }
+
+    private bool CanRefreshFeedbackReport() => !IsBuildingFeedbackReport;
+
+    [RelayCommand]
+    private async Task CopyFeedbackReportAsync()
+    {
+        if (IsDisposed || string.IsNullOrEmpty(FeedbackReportText))
+        {
+            return;
+        }
+
+        var copied = await _clipboardService.CopyTextAsync(FeedbackReportText, CancellationToken.None);
+        FeedbackStatusText = copied
+            ? $"已复制反馈内容 {DateTime.Now:HH:mm:ss}，粘贴到 GitHub Issue 即可。"
+            : "复制失败，剪贴板不可用。";
+    }
+
+    [RelayCommand]
+    private async Task SaveFeedbackReportFileAsync()
+    {
+        if (IsDisposed || string.IsNullOrEmpty(FeedbackReportText))
+        {
+            return;
+        }
+
+        var filePath = await _filePickerService.SaveFeedbackReportFileAsync(
+            _feedbackSuggestedFileName, CancellationToken.None);
+        if (string.IsNullOrWhiteSpace(filePath))
+        {
+            return;
+        }
+
+        var result = await _feedbackReportService.SaveReportAsync(filePath, FeedbackReportText, CancellationToken.None);
+        FeedbackStatusText = result.IsSuccess
+            ? $"已保存到 {filePath}"
+            : result.Message;
+    }
+
+    [RelayCommand]
+    private void OpenFeedbackIssues()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        var result = _feedbackReportService.OpenIssuesPage();
+        if (!result.IsSuccess)
+        {
+            FeedbackStatusText = result.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void OpenFeedbackLogDirectory()
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        var result = _feedbackReportService.OpenLogDirectory();
+        if (!result.IsSuccess)
+        {
+            FeedbackStatusText = result.Message;
+        }
     }
 
     [RelayCommand]
@@ -640,6 +822,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             AccentTheme = string.IsNullOrWhiteSpace(settings.AccentTheme)
                 ? "teal"
                 : settings.AccentTheme;
+            FeedbackMaskNames = settings.FeedbackMaskNames;
+            FeedbackIncludeLogs = settings.FeedbackIncludeLogs;
             GeneralSettingsSaveStatus = result.IsSuccess
                 ? "设置会自动保存到用户数据目录。"
                 : "设置读取失败，已回退默认值。";
@@ -696,7 +880,9 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 SendNoCacheHeader = SendNoCacheHeader,
                 EnableVerboseLogging = EnableVerboseLogging,
                 EnableUpdateReminder = EnableUpdateReminder,
-                AccentTheme = AccentTheme
+                AccentTheme = AccentTheme,
+                FeedbackMaskNames = FeedbackMaskNames,
+                FeedbackIncludeLogs = FeedbackIncludeLogs
             }, cancellationToken);
 
             GeneralSettingsSaveStatus = result.IsSuccess

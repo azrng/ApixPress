@@ -29,7 +29,10 @@ public sealed partial class MainWindowViewModelTests
         IEnvironmentVariableService? environmentVariableService = null,
         IApiWorkspaceService? apiWorkspaceService = null,
         FakeAppNotificationService? appNotificationService = null,
-        ViewModelSharedTestDoubles.FakeDialogService? dialogService = null)
+        ViewModelSharedTestDoubles.FakeDialogService? dialogService = null,
+        ViewModelSharedTestDoubles.FakeFeedbackReportService? feedbackReportService = null,
+        FakeFilePickerService? filePickerService = null,
+        ViewModelSharedTestDoubles.FakeClipboardService? clipboardService = null)
     {
         return new MainWindowViewModel(
             new FakeRequestExecutionService(),
@@ -43,11 +46,12 @@ public sealed partial class MainWindowViewModelTests
             applicationUpdateService ?? new FakeApplicationUpdateService(),
             applicationRestartService ?? new FakeApplicationRestartService(),
             apiWorkspaceService ?? new FakeApiWorkspaceService(),
-            new FakeFilePickerService(),
+            filePickerService ?? new FakeFilePickerService(),
             appNotificationService ?? new FakeAppNotificationService(),
             new FakeProjectDataExportService(),
             new FakeProjectHttpSettingsService(),
-            new ViewModelSharedTestDoubles.FakeClipboardService(),
+            clipboardService ?? new ViewModelSharedTestDoubles.FakeClipboardService(),
+            feedbackReportService ?? new ViewModelSharedTestDoubles.FakeFeedbackReportService(),
             new FakeWindowHostService(),
             dialogService ?? new ViewModelSharedTestDoubles.FakeDialogService());
     }
@@ -179,7 +183,9 @@ public sealed partial class MainWindowViewModelTests
                 AutoFollowRedirects = settings.AutoFollowRedirects,
                 SendNoCacheHeader = settings.SendNoCacheHeader,
                 EnableVerboseLogging = settings.EnableVerboseLogging,
-                EnableUpdateReminder = settings.EnableUpdateReminder
+                EnableUpdateReminder = settings.EnableUpdateReminder,
+                FeedbackMaskNames = settings.FeedbackMaskNames,
+                FeedbackIncludeLogs = settings.FeedbackIncludeLogs
             };
         }
     }

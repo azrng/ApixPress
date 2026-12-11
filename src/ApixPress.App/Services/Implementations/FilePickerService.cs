@@ -164,6 +164,32 @@ public sealed class FilePickerService : IFilePickerService, ITransientDependency
         return file?.TryGetLocalPath();
     }
 
+    public async Task<string?> SaveFeedbackReportFileAsync(string suggestedFileName, CancellationToken cancellationToken)
+    {
+        if (_windowHostService.MainWindow is null)
+        {
+            return null;
+        }
+
+        var file = await _windowHostService.MainWindow.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        {
+            Title = "保存反馈报告",
+            SuggestedFileName = suggestedFileName,
+            ShowOverwritePrompt = true,
+            DefaultExtension = "md",
+            FileTypeChoices =
+            [
+                new FilePickerFileType("Markdown 文档")
+                {
+                    Patterns = ["*.md"]
+                }
+            ]
+        });
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return file?.TryGetLocalPath();
+    }
+
     public async Task<string?> PickStorageDirectoryAsync(CancellationToken cancellationToken)
     {
         if (_windowHostService.MainWindow is null)

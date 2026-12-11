@@ -29,6 +29,11 @@
               <TextBlock Text="存储" />
             </ToggleButton>
             <ToggleButton Classes="SettingsNavButton"
+                          Command="{Binding ShellPanels.SettingsCenter.ShowFeedbackSettingsCommand}"
+                          IsChecked="{Binding ShellPanels.SettingsCenter.ShowFeedbackSettingsSection, Mode=OneWay}">
+              <TextBlock Text="反馈" />
+            </ToggleButton>
+            <ToggleButton Classes="SettingsNavButton"
                           Command="{Binding ShellPanels.SettingsCenter.ShowAboutSettingsCommand}"
                           IsChecked="{Binding ShellPanels.SettingsCenter.ShowAboutSettingsSection, Mode=OneWay}">
               <TextBlock Text="关于" />
@@ -244,6 +249,64 @@
                               Content="{Binding ShellPanels.SettingsCenter.ClearSystemDataButtonText}"
                               Command="{Binding ShellPanels.SettingsCenter.RequestClearSystemDataCommand}" />
                     </Grid>
+                  </Border>
+                </StackPanel>
+              </Grid>
+
+              <Grid IsVisible="{Binding ShellPanels.SettingsCenter.ShowFeedbackSettingsSection}">
+                <StackPanel Spacing="{StaticResource Space.4}">
+                  <Border Classes="SettingsPageSection">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                      <Grid ColumnDefinitions="*,Auto"
+                            ColumnSpacing="{StaticResource Space.4}">
+                        <StackPanel Spacing="4">
+                          <TextBlock Classes="SettingsGroupTitle"
+                                     Text="诊断报告" />
+                          <TextBlock Classes="CaptionText"
+                                     Text="报告自动收集环境与设置快照；勾选隐藏后，日志内的文件路径与项目名会被替换。"
+                                     TextWrapping="Wrap" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1"
+                                    Orientation="Horizontal"
+                                    Spacing="{StaticResource Space.2}">
+                          <CheckBox Content="隐藏文件和文件夹名称"
+                                    IsChecked="{Binding ShellPanels.SettingsCenter.FeedbackMaskNames}" />
+                          <CheckBox Content="附上最近的日志"
+                                    IsChecked="{Binding ShellPanels.SettingsCenter.FeedbackIncludeLogs}" />
+                          <Button Classes="DialogSecondaryButton"
+                                  Content="{Binding ShellPanels.SettingsCenter.FeedbackReportActionButtonText}"
+                                  Command="{Binding ShellPanels.SettingsCenter.RefreshFeedbackReportCommand}" />
+                        </StackPanel>
+                      </Grid>
+                      <TextBox Classes="FeedbackReportInput"
+                               Text="{Binding ShellPanels.SettingsCenter.FeedbackReportText}"
+                               IsReadOnly="True"
+                               AcceptsReturn="True"
+                               TextWrapping="NoWrap" />
+                      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto"
+                            ColumnSpacing="{StaticResource Space.2}">
+                        <Button Classes="PrimaryButton"
+                                Content="在 GitHub 上反馈"
+                                ToolTip.Tip="{Binding ShellPanels.SettingsCenter.FeedbackIssuesUrl}"
+                                Command="{Binding ShellPanels.SettingsCenter.OpenFeedbackIssuesCommand}" />
+                        <Button Grid.Column="1"
+                                Classes="DialogSecondaryButton"
+                                Content="复制反馈内容"
+                                Command="{Binding ShellPanels.SettingsCenter.CopyFeedbackReportCommand}" />
+                        <Button Grid.Column="2"
+                                Classes="DialogSecondaryButton"
+                                Content="保存为文本文件"
+                                Command="{Binding ShellPanels.SettingsCenter.SaveFeedbackReportFileCommand}" />
+                        <Button Grid.Column="3"
+                                Classes="DialogSecondaryButton"
+                                Content="打开日志目录"
+                                Command="{Binding ShellPanels.SettingsCenter.OpenFeedbackLogDirectoryCommand}" />
+                        <TextBlock Grid.Column="5"
+                                   Classes="CaptionText"
+                                   VerticalAlignment="Center"
+                                   Text="{Binding ShellPanels.SettingsCenter.FeedbackStatusText}" />
+                      </Grid>
+                    </StackPanel>
                   </Border>
                 </StackPanel>
               </Grid>

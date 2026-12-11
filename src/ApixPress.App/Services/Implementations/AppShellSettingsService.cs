@@ -165,7 +165,9 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
             SendNoCacheHeader = settings.SendNoCacheHeader,
             EnableVerboseLogging = settings.EnableVerboseLogging,
             EnableUpdateReminder = settings.EnableUpdateReminder,
-            AccentTheme = settings.AccentTheme
+            AccentTheme = settings.AccentTheme,
+            FeedbackMaskNames = settings.FeedbackMaskNames,
+            FeedbackIncludeLogs = settings.FeedbackIncludeLogs
         };
     }
 }

@@ -751,6 +751,7 @@ public static class ViewModelSharedTestDoubles
         public string? PickStorageDirectoryResult { get; set; }
         public string? PickRequestCaseDeliveryFileResult { get; set; }
         public string? SaveRequestCaseDeliveryFileResult { get; set; }
+        public string? SaveFeedbackReportFileResult { get; set; }
         public IReadOnlyList<FormFieldFileDto>? PickOpenFilesResult { get; set; }
 
         public Task<string?> PickSwaggerJsonFileAsync(CancellationToken cancellationToken)
@@ -783,6 +784,14 @@ public static class ViewModelSharedTestDoubles
             return Task.FromResult(SaveRequestCaseDeliveryFileResult);
         }
 
+        public string? LastFeedbackReportSuggestedFileName { get; private set; }
+
+        public Task<string?> SaveFeedbackReportFileAsync(string suggestedFileName, CancellationToken cancellationToken)
+        {
+            LastFeedbackReportSuggestedFileName = suggestedFileName;
+            return Task.FromResult(SaveFeedbackReportFileResult);
+        }
+
         public Task<string?> PickStorageDirectoryAsync(CancellationToken cancellationToken)
         {
             return Task.FromResult(PickStorageDirectoryResult);
@@ -792,6 +801,56 @@ public static class ViewModelSharedTestDoubles
         {
             return Task.FromResult(PickOpenFilesResult);
         }
+    }
+
+    public sealed class FakeFeedbackReportService : IFeedbackReportService
+    {
+        public string IssuesUrl { get; set; } = "https://github.com/azrng/ApixPress/issues/new";
+        public string LogDirectory { get; set; } = @"C:\logs";
+        public FeedbackReportOptionsDto? LastOptions { get; private set; }
+        public string LastVersion { get; private set; } = string.Empty;
+        public int BuildCallCount { get; private set; }
+        public string Markdown { get; set; } = "## 环境\n- 固定报告";
+        public string SuggestedFileName { get; set; } = "apixpress-feedback-test.md";
+        public string? SavedFilePath { get; private set; }
+        public string? SavedMarkdown { get; private set; }
+
+        public void Reset()
+        {
+            LastOptions = null;
+            LastVersion = string.Empty;
+            BuildCallCount = 0;
+            SavedFilePath = null;
+            SavedMarkdown = null;
+        }
+
+        public Task<IResultModel<FeedbackReportDto>> BuildReportAsync(
+            string currentAppVersion,
+            FeedbackReportOptionsDto options,
+            CancellationToken cancellationToken)
+        {
+            LastVersion = currentAppVersion;
+            LastOptions = options;
+            BuildCallCount++;
+            return Task.FromResult<IResultModel<FeedbackReportDto>>(ResultModel<FeedbackReportDto>.Success(
+                new FeedbackReportDto
+                {
+                    Markdown = Markdown,
+                    SuggestedFileName = SuggestedFileName,
+                    LogDirectory = LogDirectory
+                }));
+        }
+
+        public Task<IResultModel<bool>> SaveReportAsync(string filePath, string markdown, CancellationToken cancellationToken)
+        {
+            SavedFilePath = filePath;
+            SavedMarkdown = markdown;
+            return Task.FromResult<IResultModel<bool>>(ResultModel<bool>.Success(true));
+        }
+
+        public IResultModel<bool> OpenIssuesPage() => ResultModel<bool>.Success(true);
+
+        public IResultModel<bool> OpenLogDirectory() => ResultModel<bool>.Success(true);
     }
 
     public sealed class FakeClipboardService : IClipboardService

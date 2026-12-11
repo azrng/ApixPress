@@ -42,6 +42,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
         private readonly Action _notifyShellState;
         private readonly Action _clearSystemDataViews;
         private readonly Func<string> _getDefaultStatusMessage;
+        private readonly IFeedbackReportService _feedbackReportService;
+        private readonly IClipboardService _clipboardService;
 
         public Builder(
             IEnvironmentVariableService environmentVariableService,
@@ -56,6 +58,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
             IFilePickerService filePickerService,
             IWindowHostService windowHostService,
             IDialogService dialogService,
+            IFeedbackReportService feedbackReportService,
+            IClipboardService clipboardService,
             Func<object?> getShellDataContext,
             Action requestCloseShellDialog,
             string currentAppVersion,
@@ -76,6 +80,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
             _filePickerService = filePickerService;
             _windowHostService = windowHostService;
             _dialogService = dialogService;
+            _feedbackReportService = feedbackReportService;
+            _clipboardService = clipboardService;
             _getShellDataContext = getShellDataContext;
             _requestCloseShellDialog = requestCloseShellDialog;
             _currentAppVersion = currentAppVersion;
@@ -104,6 +110,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
                         _filePickerService,
                         _systemDataService,
                         _accentPaletteService,
+                        _feedbackReportService,
+                        _clipboardService,
                         _currentAppVersion,
                         _setStatusMessage,
                         _notifyShellState,
@@ -156,6 +164,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
         IProjectDataExportService projectDataExportService,
         IProjectHttpSettingsService projectHttpSettingsService,
         IClipboardService clipboardService,
+        IFeedbackReportService feedbackReportService,
         IWindowHostService windowHostService,
         IDialogService dialogService)
     {
@@ -187,6 +196,8 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
             filePickerService,
             windowHostService,
             dialogService,
+            feedbackReportService,
+            clipboardService,
             () => this,
             () => RequestClose?.Invoke(this, DialogResult.None),
             ResolveCurrentAppVersion(),

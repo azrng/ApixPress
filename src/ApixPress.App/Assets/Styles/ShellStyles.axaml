@@ -346,6 +346,18 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
   </Style>
 
+  <!-- T142 反馈报告预览：等宽只读 Markdown 文本域 -->
+  <Style Selector="TextBox.FeedbackReportInput">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="Padding" Value="{StaticResource Pad.3}" />
+    <Setter Property="FontFamily" Value="{StaticResource Font.Monospace}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
+    <Setter Property="MinHeight" Value="300" />
+  </Style>
+
   <Style Selector="ComboBox.SectionInput">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
