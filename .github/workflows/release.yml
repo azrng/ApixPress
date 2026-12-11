@@ -15,8 +15,8 @@ concurrency:
 
 env:
   APP_PROJECT_PATH: src/ApixPress.App/ApixPress.App.csproj
-  SC_PUBLISH_DIR: publish/win-x64/selfcontained
-  SC_PACKAGE_NAME: ApixPress-selfcontained-win-x64.zip
+  AOT_PUBLISH_DIR: publish/win-x64/aot
+  AOT_PACKAGE_NAME: ApixPress-aot-win-x64.zip
   FW_PUBLISH_DIR: publish/win-x64/framework
   FW_PACKAGE_NAME: ApixPress-framework-win-x64.zip
   MANIFEST_NAME: versions.json
@@ -31,10 +31,10 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Setup .NET 10
+      - name: Setup .NET 11
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: 11.0.x
 
       - name: Resolve release metadata
         id: release_meta
@@ -50,48 +50,59 @@ jobs:
           # version 已随 run_number 唯一递增，tag 无需再拼时间戳与 sha
           $tag = "v$version"
           $releaseName = "ApixPress $version ($timestamp)"
-          $scPackagePath = Join-Path "${{ github.workspace }}" "${{ env.SC_PACKAGE_NAME }}"
+          $aotPackagePath = Join-Path "${{ github.workspace }}" "${{ env.AOT_PACKAGE_NAME }}"
           $fwPackagePath = Join-Path "${{ github.workspace }}" "${{ env.FW_PACKAGE_NAME }}"
           $manifestPath = Join-Path "${{ github.workspace }}" "${{ env.MANIFEST_NAME }}"
-          $scPackageUrl = "https://github.com/${{ github.repository }}/releases/latest/download/${{ env.SC_PACKAGE_NAME }}"
+          $aotPackageUrl = "https://github.com/${{ github.repository }}/releases/latest/download/${{ env.AOT_PACKAGE_NAME }}"
           $fwPackageUrl = "https://github.com/${{ github.repository }}/releases/latest/download/${{ env.FW_PACKAGE_NAME }}"
           $manifestUrl = "https://github.com/${{ github.repository }}/releases/latest/download/${{ env.MANIFEST_NAME }}"
 
           "version=$version" >> $env:GITHUB_OUTPUT
           "tag_name=$tag" >> $env:GITHUB_OUTPUT
           "release_name=$releaseName" >> $env:GITHUB_OUTPUT
-          "sc_package_path=$scPackagePath" >> $env:GITHUB_OUTPUT
+          "aot_package_path=$aotPackagePath" >> $env:GITHUB_OUTPUT
           "fw_package_path=$fwPackagePath" >> $env:GITHUB_OUTPUT
           "manifest_path=$manifestPath" >> $env:GITHUB_OUTPUT
-          "sc_package_url=$scPackageUrl" >> $env:GITHUB_OUTPUT
+          "aot_package_url=$aotPackageUrl" >> $env:GITHUB_OUTPUT
           "fw_package_url=$fwPackageUrl" >> $env:GITHUB_OUTPUT
           "manifest_url=$manifestUrl" >> $env:GITHUB_OUTPUT
 
       - name: Restore
         run: dotnet restore ${{ env.APP_PROJECT_PATH }}
 
-      - name: Publish self-contained app
+      - name: Publish NativeAOT app
         shell: pwsh
         run: |
           $version = "${{ steps.release_meta.outputs.version }}"
 
-          if (Test-Path "${{ env.SC_PUBLISH_DIR }}") {
-            Remove-Item "${{ env.SC_PUBLISH_DIR }}" -Recurse -Force
+          if (Test-Path "${{ env.AOT_PUBLISH_DIR }}") {
+            Remove-Item "${{ env.AOT_PUBLISH_DIR }}" -Recurse -Force
           }
 
           dotnet publish "${{ env.APP_PROJECT_PATH }}" `
             -c Release `
             -r win-x64 `
             --self-contained true `
-            -o "${{ env.SC_PUBLISH_DIR }}" `
+            -o "${{ env.AOT_PUBLISH_DIR }}" `
             -p:ApixPressVersionDate=$version `
-            -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:PublishAot=false `
-            -p:PublishTrimmed=false `
+            -p:PublishAot=true `
+            -p:PublishTrimmed=true `
+            -p:PublishSingleFile=false `
             -p:DebugType=None `
             -p:DebugSymbols=false `
             -p:InformationalVersion=$version `
             -p:Version=$version
+
+      - name: Verify NativeAOT package files
+        shell: pwsh
+        run: |
+          # Avalonia/SkiaSharp 与 SQLite 缺任一原生库都会在启动时崩溃（BadImageFormatException），
+          # 中间产物目录（native\）不含这些库，必须在压缩前校验齐全
+          $required = @('ApixPress.exe', 'libSkiaSharp.dll', 'libHarfBuzzSharp.dll', 'av_libglesv2.dll', 'e_sqlite3.dll')
+          $missing = $required | Where-Object { -not (Test-Path (Join-Path '${{ env.AOT_PUBLISH_DIR }}' $_)) }
+          if ($missing) {
+            throw "NativeAOT 产物缺少文件: $($missing -join ', ')"
+          }
 
       - name: Publish framework-dependent app
         shell: pwsh
@@ -118,27 +129,28 @@ jobs:
       - name: Build packages and manifest
         shell: pwsh
         run: |
-          $scPackagePath = "${{ steps.release_meta.outputs.sc_package_path }}"
+          $aotPackagePath = "${{ steps.release_meta.outputs.aot_package_path }}"
           $fwPackagePath = "${{ steps.release_meta.outputs.fw_package_path }}"
           $manifestPath = "${{ steps.release_meta.outputs.manifest_path }}"
 
-          foreach ($publishDir in @("${{ env.SC_PUBLISH_DIR }}", "${{ env.FW_PUBLISH_DIR }}")) {
+          foreach ($publishDir in @("${{ env.AOT_PUBLISH_DIR }}", "${{ env.FW_PUBLISH_DIR }}")) {
             Get-ChildItem -Path $publishDir -Filter *.pdb -File -Recurse | Remove-Item -Force
           }
 
-          Compress-Archive -Path "${{ env.SC_PUBLISH_DIR }}\*" -DestinationPath $scPackagePath -Force
+          Compress-Archive -Path "${{ env.AOT_PUBLISH_DIR }}\*" -DestinationPath $aotPackagePath -Force
           Compress-Archive -Path "${{ env.FW_PUBLISH_DIR }}\*" -DestinationPath $fwPackagePath -Force
 
-          $scHash = (Get-FileHash -LiteralPath $scPackagePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $aotHash = (Get-FileHash -LiteralPath $aotPackagePath -Algorithm SHA256).Hash.ToLowerInvariant()
           $fwHash = (Get-FileHash -LiteralPath $fwPackagePath -Algorithm SHA256).Hash.ToLowerInvariant()
           $pubTime = (Get-Date).ToUniversalTime().ToString("o")
-          # 同一版本两包：自包含在前作为默认下载；应用更新服务取 Url 字段下载，PacketName 仅作展示
+          # 同一版本两包：AOT 在前作为默认下载（更新器整目录 robocopy，天然兼容多文件产物）；
+          # 应用更新服务取 Url 字段下载，PacketName 仅作展示；FW 保留为 JIT 兜底包
           $manifest = @(
             [ordered]@{
-              PacketName = [System.IO.Path]::GetFileName($scPackagePath)
-              Hash = $scHash
+              PacketName = [System.IO.Path]::GetFileName($aotPackagePath)
+              Hash = $aotHash
               Version = "${{ steps.release_meta.outputs.version }}"
-              Url = "${{ steps.release_meta.outputs.sc_package_url }}"
+              Url = "${{ steps.release_meta.outputs.aot_package_url }}"
               PubTime = $pubTime
             }
             [ordered]@{
@@ -157,7 +169,7 @@ jobs:
         with:
           name: ApixPress-win-x64-release
           path: |
-            ${{ steps.release_meta.outputs.sc_package_path }}
+            ${{ steps.release_meta.outputs.aot_package_path }}
             ${{ steps.release_meta.outputs.fw_package_path }}
             ${{ steps.release_meta.outputs.manifest_path }}
           retention-days: 30
@@ -169,7 +181,7 @@ jobs:
           name: ${{ steps.release_meta.outputs.release_name }}
           target_commitish: ${{ github.sha }}
           files: |
-            ${{ steps.release_meta.outputs.sc_package_path }}
+            ${{ steps.release_meta.outputs.aot_package_path }}
             ${{ steps.release_meta.outputs.fw_package_path }}
             ${{ steps.release_meta.outputs.manifest_path }}
           draft: false
