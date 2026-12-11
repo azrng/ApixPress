@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using Avalonia.Controls;
+using ApixPress.App.Helpers;
 using ApixPress.App.ViewModels;
 
 namespace ApixPress.App.Views.Controls;
@@ -15,6 +16,8 @@ public partial class ProjectWorkspaceContentHostView : UserControl
     private RequestHistoryDetailView? _requestHistoryView;
     private ProjectSettingsWorkspaceView? _projectSettingsView;
     private ProjectWorkspaceContentMode? _currentMode;
+    private Grid? _contentColumn;
+    private bool _layoutBuilt;
     private bool _isShellSubscribed;
 
     public ProjectWorkspaceContentHostView()
@@ -92,26 +95,30 @@ public partial class ProjectWorkspaceContentHostView : UserControl
             return;
         }
 
-        _currentMode = mode;
-        HostGrid.Children.Clear();
-        HostGrid.ColumnDefinitions.Clear();
+        PerfLog.Measure($"工作区·页签切换({mode})", () => UpdateHostedContentCore(mode));
+    }
 
-        if (mode == ProjectWorkspaceContentMode.ProjectSettings)
+    private void UpdateHostedContentCore(ProjectWorkspaceContentMode mode)
+    {
+        _currentMode = mode;
+        EnsureLayout();
+
+        var isSettings = mode == ProjectWorkspaceContentMode.ProjectSettings;
+        _sidebarView!.IsVisible = !isSettings;
+        _contentColumn!.IsVisible = !isSettings;
+
+        if (isSettings)
         {
-            var settingsView = EnsureProjectSettingsView();
-            DetachFromParent(settingsView);
-            HostGrid.Children.Add(settingsView);
+            EnsureProjectSettingsView().IsVisible = true;
             return;
         }
 
-        HostGrid.ColumnDefinitions = new ColumnDefinitions("0,280,*");
+        if (_projectSettingsView is not null)
+        {
+            _projectSettingsView.IsVisible = false;
+        }
 
-        var sidebarView = EnsureSidebarView();
-        DetachFromParent(sidebarView);
-        Grid.SetColumn(sidebarView, 1);
-        HostGrid.Children.Add(sidebarView);
-
-        Control contentView = mode switch
+        Control activeView = mode switch
         {
             ProjectWorkspaceContentMode.InterfaceRoot => EnsureInterfaceRootView(),
             ProjectWorkspaceContentMode.RequestEditor => EnsureRequestEditorView(),
@@ -119,30 +126,42 @@ public partial class ProjectWorkspaceContentHostView : UserControl
             _ => EnsureLandingView()
         };
 
-        // 项目内请求标签栏只在内容列顶部（对齐 Apifox：侧栏不被标签条压住）
-        var contentColumn = new Grid();
-        contentColumn.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        contentColumn.RowDefinitions.Add(new RowDefinition(GridLength.Star));
-        var tabBar = EnsureInnerTabBarView();
-        DetachFromParent(tabBar);
-        DetachFromParent(contentView);
-        Grid.SetRow(tabBar, 0);
-        Grid.SetRow(contentView, 1);
-        contentColumn.Children.Add(tabBar);
-        contentColumn.Children.Add(contentView);
-
-        Grid.SetColumn(contentColumn, 2);
-        HostGrid.Children.Add(contentColumn);
+        foreach (var contentView in new Control?[] { _landingView, _interfaceRootView, _requestEditorView, _requestHistoryView })
+        {
+            if (contentView is not null)
+            {
+                contentView.IsVisible = ReferenceEquals(contentView, activeView);
+            }
+        }
     }
 
-    // 缓存视图复用时可能仍挂在上一次构建的旧 contentColumn 上（HostGrid.Clear 只解除 HostGrid 一层，
-    // 旧中间容器对子控件的父级关系还在），不先解除会在 Children.Add 时抛“already has a visual parent”导致闪退
-    private static void DetachFromParent(Control control)
+    // 布局只搭一次：侧栏与内容列常驻，内容视图懒创建后同格叠放，切换只翻 IsVisible。
+    // 旧实现每次切换 Children.Clear + detach/re-attach，整棵子树被逐出再挂回，
+    // Avalonia 对整棵子树重新 measure/arrange，切页签明显卡顿。
+    private void EnsureLayout()
     {
-        if (control.Parent is Panel panel)
+        if (_layoutBuilt)
         {
-            panel.Children.Remove(control);
+            return;
         }
+
+        _layoutBuilt = true;
+        HostGrid.ColumnDefinitions = new ColumnDefinitions("0,280,*");
+
+        var sidebarView = EnsureSidebarView();
+        Grid.SetColumn(sidebarView, 1);
+        HostGrid.Children.Add(sidebarView);
+
+        // 项目内请求标签栏只在内容列顶部（对齐 Apifox：侧栏不被标签条压住）
+        _contentColumn = new Grid();
+        _contentColumn.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        _contentColumn.RowDefinitions.Add(new RowDefinition(GridLength.Star));
+        var tabBar = EnsureInnerTabBarView();
+        Grid.SetRow(tabBar, 0);
+        _contentColumn.Children.Add(tabBar);
+        Grid.SetColumn(_contentColumn, 2);
+        HostGrid.Children.Add(_contentColumn);
+
     }
 
     private void ClearCachedViews()
@@ -150,6 +169,8 @@ public partial class ProjectWorkspaceContentHostView : UserControl
         HostGrid.Children.Clear();
         HostGrid.ColumnDefinitions.Clear();
         _currentMode = null;
+        _layoutBuilt = false;
+        _contentColumn = null;
         _sidebarView = null;
         _innerTabBarView = null;
         _landingView = null;
@@ -197,6 +218,16 @@ public partial class ProjectWorkspaceContentHostView : UserControl
         }
     }
 
+    private T AttachContentView<T>(T view)
+        where T : Control
+    {
+        view.DataContext = _viewModel;
+        view.IsVisible = false;
+        Grid.SetRow(view, 1);
+        _contentColumn!.Children.Add(view);
+        return view;
+    }
+
     private ProjectWorkspaceSidebarView EnsureSidebarView()
     {
         _sidebarView ??= new ProjectWorkspaceSidebarView
@@ -217,46 +248,42 @@ public partial class ProjectWorkspaceContentHostView : UserControl
 
     private WorkspaceLandingView EnsureLandingView()
     {
-        _landingView ??= new WorkspaceLandingView
-        {
-            DataContext = _viewModel
-        };
+        _landingView ??= AttachContentView(new WorkspaceLandingView());
         return _landingView;
     }
 
     private ProjectInterfaceRootWorkspaceView EnsureInterfaceRootView()
     {
-        _interfaceRootView ??= new ProjectInterfaceRootWorkspaceView
-        {
-            DataContext = _viewModel
-        };
+        _interfaceRootView ??= AttachContentView(new ProjectInterfaceRootWorkspaceView());
         return _interfaceRootView;
     }
 
     private RequestEditorWorkspaceView EnsureRequestEditorView()
     {
-        _requestEditorView ??= new RequestEditorWorkspaceView
-        {
-            DataContext = _viewModel
-        };
+        _requestEditorView ??= AttachContentView(new RequestEditorWorkspaceView());
         return _requestEditorView;
     }
 
     private RequestHistoryDetailView EnsureRequestHistoryView()
     {
-        _requestHistoryView ??= new RequestHistoryDetailView
-        {
-            DataContext = _viewModel
-        };
+        _requestHistoryView ??= AttachContentView(new RequestHistoryDetailView());
         return _requestHistoryView;
     }
 
     private ProjectSettingsWorkspaceView EnsureProjectSettingsView()
     {
-        _projectSettingsView ??= new ProjectSettingsWorkspaceView
+        if (_projectSettingsView is null)
         {
-            DataContext = _viewModel
-        };
+            var settingsView = new ProjectSettingsWorkspaceView
+            {
+                DataContext = _viewModel
+            };
+            Grid.SetColumn(settingsView, 0);
+            Grid.SetColumnSpan(settingsView, 3);
+            HostGrid.Children.Add(settingsView);
+            _projectSettingsView = settingsView;
+        }
+
         return _projectSettingsView;
     }
 
