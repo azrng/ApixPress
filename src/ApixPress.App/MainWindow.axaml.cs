@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly IWindowHostService _windowHostService;
     private readonly DatabaseInitializer _databaseInitializer;
     private readonly IRequestHistoryRetentionService _historyRetentionService;
+    private readonly IAutoSyncService _autoSyncService;
     private bool _isEnvironmentDrawerOpen;
     private bool _isUseCasesDrawerOpen;
 
@@ -35,6 +36,7 @@ public partial class MainWindow : Window
         _windowHostService = null!;
         _databaseInitializer = null!;
         _historyRetentionService = null!;
+        _autoSyncService = null!;
         _appNotificationService = null!;
         InitializeComponent();
     }
@@ -44,12 +46,14 @@ public partial class MainWindow : Window
         IWindowHostService windowHostService,
         DatabaseInitializer databaseInitializer,
         IRequestHistoryRetentionService historyRetentionService,
+        IAutoSyncService autoSyncService,
         IAppNotificationService appNotificationService)
     {
         _viewModel = viewModel;
         _windowHostService = windowHostService;
         _databaseInitializer = databaseInitializer;
         _historyRetentionService = historyRetentionService;
+        _autoSyncService = autoSyncService;
         _appNotificationService = appNotificationService;
         InitializeComponent();
         DataContext = _viewModel;
@@ -86,6 +90,9 @@ public partial class MainWindow : Window
             _historyRetentionService.Start();
             // 日志保留策略（T143）：crash/perf 日志只留最近 7 天，同款启动即清 + 24h 周期
             LogRetention.Start();
+            // 云同步自动备份（T145）：60s 心跳 + 到点判定，只推不拉；结果广播刷新设置页状态行与状态栏
+            _viewModel.SettingsCenter.AttachAutoSync(_autoSyncService);
+            _autoSyncService.Start();
         });
     }
 
@@ -103,6 +110,7 @@ public partial class MainWindow : Window
 
         _historyRetentionService.Stop();
         LogRetention.Stop();
+        _autoSyncService.Stop();
         _viewModel.Dispose();
     }
 

@@ -1,0 +1,121 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:preview="using:ApixPress.App.Views.Preview"
+        xmlns:controls="using:ApixPress.App.Views.Controls"
+        x:Class="ApixPress.App.Views.Preview.AppearancePreviewWindow"
+        x:DataType="preview:AppearancePreviewViewModel"
+        Title="ApixPress · 换肤预览"
+        Width="1170" Height="760" MinWidth="790" MinHeight="650"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource Brush.Background.App}"
+        Foreground="{StaticResource Brush.Text.Primary}">
+  <Window.Styles>
+    <Style Selector="Border.AppearancePreviewPanel">
+      <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{DynamicResource Radius.Appearance.Panel}" />
+      <Setter Property="BoxShadow" Value="{DynamicResource Shadow.Appearance.Panel}" />
+      <Setter Property="Padding" Value="{StaticResource Pad.4}" />
+    </Style>
+    <Style Selector="Border.AppearancePreviewEditor">
+      <Setter Property="Background" Value="{StaticResource Brush.Background.CodeEditor}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.CodeEditor}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+      <Setter Property="Padding" Value="{StaticResource Pad.2}" />
+    </Style>
+  </Window.Styles>
+  <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space.4}" Margin="{StaticResource Pad.5}">
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Classes="PageTitle" Text="ApixPress" />
+      <CheckBox Grid.Column="1" Content="模拟保存失败" IsChecked="{Binding FailSaving}" />
+    </Grid>
+
+    <Grid Grid.Row="1" ColumnDefinitions="*,405" ColumnSpacing="{StaticResource Space.4}">
+      <Border Classes="AppearancePreviewPanel">
+        <TabControl>
+          <TabItem Header="请求工作台">
+            <Grid RowDefinitions="Auto,Auto,*,Auto,*" RowSpacing="{StaticResource Space.3}" Margin="{StaticResource Pad.2}">
+              <TextBlock Text="{Binding ProjectName}" Classes="SectionTitle" />
+              <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <TextBlock Text="GET" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource Brush.Method.Get}" />
+                <TextBox Grid.Column="1" Text="{Binding RequestUrl}" AutomationProperties.Name="请求地址" />
+                <Button Grid.Column="2" Classes="HttpSendButton" Content="发送" Command="{Binding SendCommand}" />
+              </Grid>
+              <Border Grid.Row="2" Classes="AppearancePreviewEditor">
+                <controls:RequestBodyEditor x:Name="PreviewRequestEditor" Text="{Binding RequestBody, Mode=TwoWay}"
+                                            AutomationProperties.Name="请求正文" />
+              </Border>
+              <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+                <TextBlock Classes="SettingsGroupTitle" Text="响应" />
+                <TextBlock Grid.Column="1" Text="{Binding ResponseStatus}" Foreground="{StaticResource Brush.Status.Success.Text}" />
+              </Grid>
+              <Border Grid.Row="4" Classes="AppearancePreviewEditor">
+                <controls:ResponseBodyEditor x:Name="PreviewResponseEditor" Text="{Binding ResponseBody}"
+                                             AutomationProperties.Name="响应正文" />
+              </Border>
+            </Grid>
+          </TabItem>
+          <TabItem Header="首页">
+            <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="PageTitle" Text="项目" />
+                <CheckBox Grid.Column="1" Content="模拟空项目" IsChecked="{Binding ShowEmptyHome}" />
+              </Grid>
+              <Border Classes="AppearancePreviewPanel" IsVisible="{Binding !ShowEmptyHome}">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                  <TextBlock Classes="SettingsGroupTitle" Text="{Binding ProjectName}" />
+                  <TextBlock Classes="CaptionText" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Border>
+              <TextBlock Classes="CaptionText" Text="暂无项目" IsVisible="{Binding ShowEmptyHome}" />
+            </StackPanel>
+          </TabItem>
+          <TabItem Header="请求历史">
+            <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">
+              <TextBlock Classes="PageTitle" Text="请求历史" />
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <TextBlock Text="GET" Foreground="{StaticResource Brush.Method.Get}" />
+                <TextBlock Grid.Column="1" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="200 OK" Foreground="{StaticResource Brush.Status.Success.Text}" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <TextBlock Text="GET" Foreground="{StaticResource Brush.Method.Get}" />
+                <TextBlock Grid.Column="1" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="2" Text="500 错误" Foreground="{StaticResource Brush.Status.Error.Text}" />
+              </Grid>
+            </StackPanel>
+          </TabItem>
+          <TabItem Header="导入">
+            <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">
+              <TextBlock Classes="PageTitle" Text="接口文档" />
+              <Button Content="导入文档">
+                <Button.Flyout>
+                  <Flyout>
+                    <StackPanel Width="320" Spacing="{StaticResource Space.3}">
+                      <TextBlock Classes="SettingsGroupTitle" Text="导入 OpenAPI 文档" />
+                      <TextBox PlaceholderText="文档地址" Text="{Binding RequestUrl, Mode=OneWay}" />
+                      <TextBlock Text="{Binding ImportError}" TextWrapping="Wrap"
+                                 Foreground="{StaticResource Brush.Status.Error.Text}" />
+                      <Button HorizontalAlignment="Right" Content="开始导入" Command="{Binding PreviewImportCommand}" />
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
+            </StackPanel>
+          </TabItem>
+        </TabControl>
+      </Border>
+
+      <Border Grid.Column="1" Classes="AppearancePreviewPanel">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <StackPanel Spacing="{StaticResource Space.4}">
+            <TextBlock Classes="PageTitle" Text="外观" />
+            <controls:AppAppearanceSettingsView DataContext="{Binding Appearance}" />
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

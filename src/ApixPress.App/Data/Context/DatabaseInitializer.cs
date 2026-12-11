@@ -8,7 +8,8 @@ namespace ApixPress.App.Data.Context;
 
 public sealed class DatabaseInitializer : ISingletonDependency
 {
-    private const int CurrentSchemaVersion = 10;
+    /// <summary>当前迁移版本；同步容器写入快照数据版本并作为拉取拒绝门槛（DES-T145）。</summary>
+    internal const int CurrentSchemaVersion = 10;
     private const string SchemaMigrationsTable = "schema_migrations";
 
     private readonly IDbConnectionFactory _connectionFactory;
@@ -32,6 +33,69 @@ public sealed class DatabaseInitializer : ISingletonDependency
         if (GetAppliedMigrationVersion(connection) < CurrentSchemaVersion)
         {
             RunMigrations(connection, hasExistingWorkspace);
+        }
+
+        CleanupSyncTempFiles(connection);
+    }
+
+    /// <summary>
+    /// 清理同步残留临时文件（DES-T145）：进程在上传/拉取中途崩溃时留下的
+    /// restore-*.tmp、sync-snapshot-*.db/.ape 一律删除；ApixPress.old-* 只保留最新 1 份
+    /// （手动回退点），pre-restore-* 兜底副本永不自动删。清理失败不阻断启动。
+    /// </summary>
+    private static void CleanupSyncTempFiles(IDbConnection connection)
+    {
+        try
+        {
+            var databasePath = connection.SelectScalar<string>("select \"file\" from pragma_database_list where name = 'main'");
+            if (string.IsNullOrWhiteSpace(databasePath))
+            {
+                return;
+            }
+
+            var dataRoot = Path.GetDirectoryName(databasePath);
+            if (string.IsNullOrEmpty(dataRoot) || !Directory.Exists(dataRoot))
+            {
+                return;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(dataRoot))
+            {
+                var name = Path.GetFileName(file);
+                var isStaleTemp = name.StartsWith("restore-", StringComparison.OrdinalIgnoreCase)
+                    && name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
+                    || name.StartsWith("sync-snapshot-", StringComparison.OrdinalIgnoreCase);
+                if (isStaleTemp)
+                {
+                    TryDelete(file);
+                }
+            }
+
+            // ApixPress.old-* 按名称（含时间戳）排序只留最新一份
+            var oldBackups = Directory.EnumerateFiles(dataRoot, "ApixPress.old-*")
+                .OrderByDescending(Path.GetFileName)
+                .Skip(1)
+                .ToList();
+            foreach (var stale in oldBackups)
+            {
+                TryDelete(stale);
+            }
+        }
+        catch (Exception exception)
+        {
+            CrashLog.Write(exception, "SyncTempCleanup");
+        }
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // 文件被占用（上次进程未完全退出）：下次启动再清
         }
     }
 

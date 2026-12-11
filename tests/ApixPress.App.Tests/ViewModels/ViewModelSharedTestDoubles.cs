@@ -1072,4 +1072,63 @@ public static class ViewModelSharedTestDoubles
             AppliedThemes.Add(accentTheme);
         }
     }
+
+    /// <summary>云同步服务替身：默认全部成功；用例可设置失败码断言 VM 状态展示。</summary>
+    public sealed class FakeSyncService : ISyncService
+    {
+        public SyncRequestDto? LastRequest { get; private set; }
+
+        /// <summary>非空时 UploadAsync 返回该失败（消息, 错误码）。</summary>
+        public (string Message, string Code)? UploadFailure { get; set; }
+
+        public Task<IResultModel<bool>> TestConnectionAsync(SyncRequestDto request, CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            return Task.FromResult(ResultModel<bool>.Success(true));
+        }
+
+        public Task<IResultModel<SyncSnapshotDto>> UploadAsync(SyncRequestDto request, CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            if (UploadFailure is { } failure)
+            {
+                return Task.FromResult<IResultModel<SyncSnapshotDto>>(ResultModel<SyncSnapshotDto>.Failure(failure.Message, failure.Code));
+            }
+
+            var now = DateTime.Now;
+            return Task.FromResult<IResultModel<SyncSnapshotDto>>(ResultModel<SyncSnapshotDto>.Success(new SyncSnapshotDto
+            {
+                Name = $"apixpress-{now:yyyyMMdd-HHmmss}.ape",
+                UploadedAt = now,
+                SizeBytes = 123_456
+            }));
+        }
+
+        public Task<IResultModel<IReadOnlyList<SyncSnapshotDto>>> ListAsync(SyncRequestDto request, CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            IReadOnlyList<SyncSnapshotDto> snapshots =
+            [
+                new SyncSnapshotDto { Name = "apixpress-20261210-213000.ape", UploadedAt = new DateTime(2026, 12, 10, 21, 30, 0), SizeBytes = 1_842_177 }
+            ];
+            return Task.FromResult<IResultModel<IReadOnlyList<SyncSnapshotDto>>>(ResultModel<IReadOnlyList<SyncSnapshotDto>>.Success(snapshots));
+        }
+
+        public Task<IResultModel<SyncRestoreResultDto>> PullAsync(SyncRequestDto request, CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            return Task.FromResult<IResultModel<SyncRestoreResultDto>>(ResultModel<SyncRestoreResultDto>.Success(new SyncRestoreResultDto
+            {
+                RequiresRestart = true,
+                LocalFallbackPath = @"C:\temp\ApixPress.pre-restore.db",
+                RollbackSnapshotName = "apixpress-20261211-120000.ape"
+            }));
+        }
+
+        public Task<IResultModel<bool>> DeleteAsync(SyncRequestDto request, CancellationToken cancellationToken)
+        {
+            LastRequest = request;
+            return Task.FromResult(ResultModel<bool>.Success(true));
+        }
+    }
 }

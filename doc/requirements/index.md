@@ -15,7 +15,9 @@ last_updated: 2026-10-14
 | REQ-003 | 请求保真与多文件上传（已实施） | approved | [request/request-fidelity.md](request/request-fidelity.md) |
 | REQ-T089 | ui | draft | [整体 UI 视觉统一](ui/overall-ui-refresh.md) |
 | REQ-T088 | ui | draft | [整体 UI 视觉重设计](ui/overall-redesign.md) |
+| REQ-T146 | ui（应用外观、设置、请求工作台及全局弹层） | approved | [应用皮肤切换](ui/app-skins.md) |
 | REQ-T063 | 项目数据导出 | in-review | [project-data-export.md](project-data-export.md) |
 | REQ-T077 | 请求用例交付 | implemented | [project-data/request-case-delivery.md](project-data/request-case-delivery.md) |
+| REQ-T145 | sync | in-review | [sync/webdav-sync.md](sync/webdav-sync.md)（WebDAV 云同步；6 项口径已拍板，确认后将修订 REQ-001 §2.3/§11 云端同步口径） |
 
 旧 `doc/requirement.md`（225 行）已于 2026-11-08 迁移拆分：§1-11 → REQ-001 基线，§12/§13 → REQ-002/REQ-003；原文件已删除（git 历史可追溯）。

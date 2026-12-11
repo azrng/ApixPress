@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:controls="using:ApixPress.App.Views.Controls"
              x:Class="ApixPress.App.Views.Controls.SettingsDialogView"
              x:DataType="vm:MainWindowViewModel"
              mc:Ignorable="d">
@@ -37,6 +38,11 @@
                           Command="{Binding ShellPanels.SettingsCenter.ShowAboutSettingsCommand}"
                           IsChecked="{Binding ShellPanels.SettingsCenter.ShowAboutSettingsSection, Mode=OneWay}">
               <TextBlock Text="关于" />
+            </ToggleButton>
+            <ToggleButton Classes="SettingsNavButton"
+                          Command="{Binding ShellPanels.SettingsCenter.ShowSyncSettingsCommand}"
+                          IsChecked="{Binding ShellPanels.SettingsCenter.ShowSyncSettingsSection, Mode=OneWay}">
+              <TextBlock Text="云同步" />
             </ToggleButton>
           </StackPanel>
         </Border>
@@ -121,46 +127,7 @@
                   </Border>
                   <TextBlock Classes="SettingsSubsectionTitle"
                              Text="外观" />
-                  <!-- T123 强调色：三预设色块，点击即切换并自动保存；选中态用品牌描边 -->
-                  <Border Classes="SettingsPageSection">
-                    <Grid ColumnDefinitions="*,Auto"
-                          ColumnSpacing="{StaticResource Space.4}">
-                      <StackPanel Spacing="4">
-                        <TextBlock Classes="SettingsGroupTitle"
-                                   Text="强调色" />
-                        <TextBlock Classes="CaptionText"
-                                   Text="切换后主按钮、选中态与焦点环即时变色，并自动保存；重启后保持。" />
-                      </StackPanel>
-                      <StackPanel Grid.Column="1"
-                                  Orientation="Horizontal"
-                                  Spacing="{StaticResource Space.2}">
-                        <Button Classes="AccentSwatchButton"
-                                Classes.Active="{Binding ShellPanels.SettingsCenter.IsTealAccent}"
-                                ToolTip.Tip="青色（默认）"
-                                AutomationProperties.Name="强调色：青色（默认）"
-                                Command="{Binding ShellPanels.SettingsCenter.SelectAccentThemeCommand}"
-                                CommandParameter="teal">
-                          <Ellipse Width="18" Height="18" Fill="#44E7D4" />
-                        </Button>
-                        <Button Classes="AccentSwatchButton"
-                                Classes.Active="{Binding ShellPanels.SettingsCenter.IsBlueAccent}"
-                                ToolTip.Tip="蓝色"
-                                AutomationProperties.Name="强调色：蓝色"
-                                Command="{Binding ShellPanels.SettingsCenter.SelectAccentThemeCommand}"
-                                CommandParameter="blue">
-                          <Ellipse Width="18" Height="18" Fill="#4C9AF0" />
-                        </Button>
-                        <Button Classes="AccentSwatchButton"
-                                Classes.Active="{Binding ShellPanels.SettingsCenter.IsPurpleAccent}"
-                                ToolTip.Tip="紫色"
-                                AutomationProperties.Name="强调色：紫色"
-                                Command="{Binding ShellPanels.SettingsCenter.SelectAccentThemeCommand}"
-                                CommandParameter="purple">
-                          <Ellipse Width="18" Height="18" Fill="#A797FF" />
-                        </Button>
-                      </StackPanel>
-                    </Grid>
-                  </Border>
+                  <controls:AppAppearanceSettingsView DataContext="{Binding ShellPanels.SettingsCenter.Appearance}" />
                   <TextBlock Classes="SettingsSubsectionTitle"
                              Text="诊断与更新" />
                   <Border Classes="SettingsPageSection">
@@ -409,6 +376,185 @@
                   </Border>
                 </StackPanel>
               </Grid>
+
+              <Grid IsVisible="{Binding ShellPanels.SettingsCenter.ShowSyncSettingsSection}"
+                    RowDefinitions="Auto,Auto,Auto"
+                    RowSpacing="{StaticResource Space.4}">
+                <TextBlock Classes="SettingsSubsectionTitle"
+                           Text="WebDAV 凭据" />
+                <Border Grid.Row="1"
+                        Classes="SettingsPageSection">
+                  <StackPanel Spacing="{StaticResource Space.3}">
+                    <StackPanel Spacing="4">
+                      <TextBlock Classes="AboutMetaLabel"
+                                 Text="网盘地址" />
+                      <TextBox Classes="SectionInput"
+                               PlaceholderText="https://dav.jianguoyun.com/dav/ApixPress/"
+                               Text="{Binding ShellPanels.SettingsCenter.SyncUrl}" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,*"
+                          ColumnSpacing="{StaticResource Space.3}">
+                      <StackPanel Spacing="4">
+                        <TextBlock Classes="AboutMetaLabel"
+                                   Text="账号" />
+                        <TextBox Classes="SectionInput"
+                                 Text="{Binding ShellPanels.SettingsCenter.SyncUser}" />
+                      </StackPanel>
+                      <StackPanel Grid.Column="1"
+                                  Spacing="4">
+                        <TextBlock Classes="AboutMetaLabel"
+                                   Text="应用密码" />
+                        <TextBox Classes="SectionInput"
+                               PasswordChar="•"
+                               Text="{Binding ShellPanels.SettingsCenter.SyncToken}" />
+                      </StackPanel>
+                    </Grid>
+                    <StackPanel Spacing="4">
+                      <TextBlock Classes="AboutMetaLabel"
+                                 Text="备份口令（加密快照，丢失则云端备份不可恢复）" />
+                      <TextBox Classes="SectionInput"
+                               PasswordChar="•"
+                               Text="{Binding ShellPanels.SettingsCenter.SyncBackupKey}" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="Auto,*,Auto"
+                          ColumnSpacing="{StaticResource Space.3}">
+                      <Button Classes="DialogSecondaryButton"
+                              Content="{Binding ShellPanels.SettingsCenter.SyncTestConnectionButtonText}"
+                              Command="{Binding ShellPanels.SettingsCenter.TestSyncConnectionCommand}" />
+                      <TextBlock Grid.Column="1"
+                                 Classes="CaptionText"
+                                 VerticalAlignment="Center"
+                                 TextWrapping="Wrap"
+                                 Text="{Binding ShellPanels.SettingsCenter.SyncConnectionStatusText}" />
+                      <TextBlock Grid.Column="2"
+                                 Classes="CaptionText"
+                                 VerticalAlignment="Center"
+                                 Text="{Binding ShellPanels.SettingsCenter.SyncStatusText}" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+
+                <StackPanel Grid.Row="2"
+                            Spacing="{StaticResource Space.3}">
+                  <TextBlock Classes="SettingsSubsectionTitle"
+                             Text="自动备份" />
+                  <Border Classes="SettingsPageSection">
+                    <StackPanel Spacing="{StaticResource Space.3}">
+                      <Grid ColumnDefinitions="*,Auto"
+                            ColumnSpacing="{StaticResource Space.4}">
+                        <StackPanel Spacing="4">
+                          <TextBlock Classes="SettingsGroupTitle"
+                                     Text="定时备份到网盘" />
+                          <TextBlock Classes="CaptionText"
+                                     Text="只在应用运行且窗口打开时按间隔备份；只上传，绝不自动改动本机数据。" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1"
+                                      IsChecked="{Binding ShellPanels.SettingsCenter.SyncEnabled}" />
+                      </Grid>
+                      <Grid ColumnDefinitions="*,*,*,Auto"
+                            ColumnSpacing="{StaticResource Space.3}">
+                        <StackPanel Spacing="4">
+                          <TextBlock Classes="AboutMetaLabel"
+                                     Text="备份间隔" />
+                          <ComboBox HorizontalAlignment="Stretch"
+                                    ItemsSource="{x:Static vm:MainWindowSettingsViewModel.SyncIntervalOptions}"
+                                    SelectedValueBinding="{Binding Minutes}"
+                                    SelectedValue="{Binding ShellPanels.SettingsCenter.SyncIntervalMinutes}">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate>
+                                <TextBlock Text="{Binding Label}" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1"
+                                    Spacing="4">
+                          <TextBlock Classes="AboutMetaLabel"
+                                     Text="云端保留份数" />
+                          <NumericUpDown Classes="SettingsNumberInput"
+                                         Minimum="1"
+                                         Maximum="100"
+                                         Value="{Binding ShellPanels.SettingsCenter.SyncKeepCount}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2"
+                                    Spacing="4">
+                          <TextBlock Classes="AboutMetaLabel"
+                                     Text="快照内容" />
+                          <CheckBox Content="包含请求历史"
+                                    IsChecked="{Binding ShellPanels.SettingsCenter.SyncIncludeHistory}" />
+                        </StackPanel>
+                        <Button Grid.Column="3"
+                                VerticalAlignment="Bottom"
+                                Classes="PrimaryButton"
+                                Content="{Binding ShellPanels.SettingsCenter.SyncUploadButtonText}"
+                                Command="{Binding ShellPanels.SettingsCenter.UploadNowCommand}" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+
+                  <Grid ColumnDefinitions="*,Auto"
+                        ColumnSpacing="{StaticResource Space.3}">
+                    <TextBlock Classes="SettingsSubsectionTitle"
+                               VerticalAlignment="Center"
+                               Text="云端历史快照" />
+                    <Button Grid.Column="1"
+                            Classes="DialogSecondaryButton"
+                            Content="刷新"
+                            Command="{Binding ShellPanels.SettingsCenter.RefreshSyncSnapshotsCommand}" />
+                  </Grid>
+                  <Border Classes="SettingsPageSection">
+                    <Panel MinHeight="72">
+                      <StackPanel IsVisible="{Binding ShellPanels.SettingsCenter.IsSyncSnapshotsLoading}"
+                                  Orientation="Horizontal"
+                                  Spacing="{StaticResource Space.2}"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center">
+                        <ProgressBar IsIndeterminate="True"
+                                     Width="120"
+                                     Height="4" />
+                        <TextBlock Classes="CaptionText"
+                                   Text="读取云端快照..." />
+                      </StackPanel>
+                      <TextBlock Classes="CaptionText"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 TextWrapping="Wrap"
+                                 IsVisible="{Binding ShellPanels.SettingsCenter.ShowSyncSnapshotsError}"
+                                 Text="{Binding ShellPanels.SettingsCenter.SyncSnapshotsErrorText}" />
+                      <TextBlock Classes="CaptionText"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding ShellPanels.SettingsCenter.ShowSyncSnapshotsEmpty}"
+                                 Text="云端暂无历史快照；填写凭据并备份成功后这里会列出快照。" />
+                      <ItemsControl ItemsSource="{Binding ShellPanels.SettingsCenter.SyncSnapshotItems}"
+                                    IsVisible="{Binding ShellPanels.SettingsCenter.HasSyncSnapshots}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:SyncSnapshotItemViewModel">
+                            <Grid ColumnDefinitions="*,Auto,Auto"
+                                  ColumnSpacing="{StaticResource Space.3}"
+                                  Margin="0,4">
+                              <StackPanel Spacing="2">
+                                <TextBlock Classes="SettingsGroupTitle"
+                                           Text="{Binding Name}" />
+                                <TextBlock Classes="CaptionText"
+                                           Text="{Binding MetaText}" />
+                              </StackPanel>
+                              <Button Grid.Column="1"
+                                      Classes="DialogSecondaryButton"
+                                      Content="拉取覆盖"
+                                      Command="{Binding PullCommand}" />
+                              <Button Grid.Column="2"
+                                      Classes="DialogDangerButton"
+                                      Content="删除"
+                                      Command="{Binding DeleteCommand}" />
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </Panel>
+                  </Border>
+                </StackPanel>
+              </Grid>
             </StackPanel>
           </ScrollViewer>
         </Grid>
@@ -466,6 +612,65 @@
               <Button Classes="DialogSecondaryButton"
                       Content="稍后重启"
                       Command="{Binding ShellPanels.SettingsCenter.DismissSystemDataRestartPromptCommand}" />
+              <Button Classes="DialogPrimaryButton"
+                      Content="{Binding ShellPanels.SettingsCenter.RestartApplicationButtonText}"
+                      Command="{Binding ShellPanels.SettingsCenter.RestartApplicationCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+    <!-- 内嵌确认：云同步拉取/删除（卡片内浮层） -->
+    <Border Classes="SettingsDialogBackdrop"
+            IsVisible="{Binding ShellPanels.SettingsCenter.IsSyncConfirmOpen}">
+      <Grid HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+        <Border Classes="SettingsDangerConfirmCard">
+          <StackPanel Spacing="{StaticResource Space.4}">
+            <StackPanel Spacing="{StaticResource Space.2}">
+              <TextBlock Classes="DialogTitle"
+                         Text="{Binding ShellPanels.SettingsCenter.SyncConfirmTitle}" />
+              <TextBlock Classes="CaptionText"
+                         Text="{Binding ShellPanels.SettingsCenter.SyncConfirmMessage}"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+            <Border Classes="CreateProjectDialogDivider" />
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="{StaticResource Space.2}">
+              <Button Classes="DialogSecondaryButton"
+                      Content="取消"
+                      Command="{Binding ShellPanels.SettingsCenter.CancelSyncConfirmCommand}" />
+              <Button Classes="DialogDangerButton"
+                      Content="{Binding ShellPanels.SettingsCenter.SyncConfirmActionText}"
+                      Command="{Binding ShellPanels.SettingsCenter.ConfirmSyncActionCommand}" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- 内嵌提示：拉取覆盖成功后需重启（卡片内浮层） -->
+    <Border Classes="SettingsDialogBackdrop"
+            IsVisible="{Binding ShellPanels.SettingsCenter.IsPullRestartPromptOpen}">
+      <Grid HorizontalAlignment="Center"
+            VerticalAlignment="Center">
+        <Border Classes="SettingsDangerConfirmCard">
+          <StackPanel Spacing="{StaticResource Space.4}">
+            <StackPanel Spacing="{StaticResource Space.2}">
+              <TextBlock Classes="DialogTitle"
+                         Text="已拉取云端快照" />
+              <TextBlock Classes="CaptionText"
+                         Text="本地项目数据已用云端快照覆盖，需要重启应用后生效。覆盖前的本机现状也已上传为回退点，可在历史快照中找回。"
+                         TextWrapping="Wrap" />
+            </StackPanel>
+            <Border Classes="CreateProjectDialogDivider" />
+            <StackPanel Orientation="Horizontal"
+                        HorizontalAlignment="Right"
+                        Spacing="{StaticResource Space.2}">
+              <Button Classes="DialogSecondaryButton"
+                      Content="稍后重启"
+                      Command="{Binding ShellPanels.SettingsCenter.DismissPullRestartPromptCommand}" />
               <Button Classes="DialogPrimaryButton"
                       Content="{Binding ShellPanels.SettingsCenter.RestartApplicationButtonText}"
                       Command="{Binding ShellPanels.SettingsCenter.RestartApplicationCommand}" />

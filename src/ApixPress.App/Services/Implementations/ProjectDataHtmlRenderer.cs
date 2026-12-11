@@ -22,15 +22,30 @@ public sealed class ProjectDataHtmlRenderer : IProjectDataHtmlRenderer, ITransie
                            <style>
                              :root { color-scheme: light; }
                              body { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; margin: 0; background: #f6f7f9; color: #1f2328; }
-                             .page { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
-                             h1 { font-size: 24px; margin: 0 0 4px; }
+                             .layout { display: flex; min-height: 100vh; }
+                             .sidebar { width: 300px; flex: none; background: #fff; border-right: 1px solid #d8dee4; padding: 20px 0 32px; position: sticky; top: 0; height: 100vh; overflow: auto; box-sizing: border-box; }
+                             .sidebar h1 { font-size: 16px; margin: 0 16px 4px; }
+                             .sidebar .meta { color: #59636e; font-size: 12px; margin: 0 16px 14px; line-height: 1.5; }
+                             .nav { font-size: 13px; }
+                             .nav-group { margin: 10px 0 2px; }
+                             .nav-group > .nav-title { font-weight: 600; color: #1f2328; padding: 4px 16px; }
+                             .nav a { display: flex; align-items: baseline; gap: 6px; color: #57606a; text-decoration: none; padding: 4px 16px 4px 28px; border-left: 2px solid transparent; line-height: 1.5; }
+                             .nav a:hover { background: #f6f7f9; color: #1f2328; }
+                             .nav a.active { background: #ddf4ff; border-left-color: #0969da; color: #0969da; }
+                             .nav .method { flex: none; font-size: 11px; font-weight: 700; width: 44px; }
+                             .nav .api-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+                             .content { flex: 1; min-width: 0; padding: 32px clamp(16px, 4vw, 48px) 64px; }
+                             .content-inner { max-width: 960px; }
+                             .panel-title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 18px; margin: 0 0 4px; }
+                             .panel-path { color: #59636e; font-size: 13px; margin: 0 0 16px; }
+                             .panel { display: none; background: #fff; border: 1px solid #d8dee4; border-radius: 8px; padding: 16px 20px; }
+                             .panel.active { display: block; }
+                             .empty-hint { color: #59636e; }
                              h2 { font-size: 18px; margin: 32px 0 8px; border-bottom: 1px solid #d8dee4; padding-bottom: 6px; }
+                             .panel > h2.panel-title { margin-top: 0; border-bottom: none; }
                              h3 { font-size: 15px; margin: 20px 0 6px; }
-                             .meta { color: #59636e; font-size: 13px; margin-bottom: 24px; }
-                             .toc { background: #fff; border: 1px solid #d8dee4; border-radius: 8px; padding: 14px 18px; margin-bottom: 24px; }
-                             .toc a { color: #0969da; text-decoration: none; font-size: 13px; line-height: 1.9; }
-                             .card { background: #fff; border: 1px solid #d8dee4; border-radius: 8px; padding: 16px 20px; margin-bottom: 16px; }
-                             .badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 2px 8px; margin-right: 8px; color: #fff; background: #59636e; }
+                             .meta { color: #59636e; font-size: 13px; }
+                             .badge { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 4px; padding: 2px 8px; color: #fff; background: #59636e; }
                              .badge.get { background: #1a7f37; }
                              .badge.post { background: #0969da; }
                              .badge.put, .badge.patch { background: #9a6700; }
@@ -47,8 +62,9 @@ public sealed class ProjectDataHtmlRenderer : IProjectDataHtmlRenderer, ITransie
                            </style>
                            """);
         builder.AppendLine("</head>");
-        builder.AppendLine("<body>");
-        builder.AppendLine("<div class=\"page\">");
+        builder.Append("<body data-project=\"").Append(Escape(model.ProjectName)).AppendLine("\">");
+        builder.AppendLine("<div class=\"layout\">");
+        builder.AppendLine("<aside class=\"sidebar\">");
         builder.Append("<h1>").Append(Escape(model.ProjectName)).AppendLine("</h1>");
         builder.AppendLine("<div class=\"meta\">");
         builder.Append("导出时间：").Append(model.ExportedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"));
@@ -60,56 +76,60 @@ public sealed class ProjectDataHtmlRenderer : IProjectDataHtmlRenderer, ITransie
 
         if (model.Interfaces.Count == 0)
         {
+            builder.AppendLine("</aside>");
+            builder.AppendLine("<main class=\"content\"><div class=\"content-inner\">");
             builder.AppendLine("<p class=\"empty\">当前项目暂无接口。</p>");
         }
         else
         {
-            AppendTableOfContents(builder, model);
+            builder.AppendLine("<nav class=\"nav\">");
             var sectionIndex = 0;
             foreach (var group in GroupByFolder(model))
             {
-                builder.Append("<h2>").Append(Escape(group.Key)).AppendLine("</h2>");
+                builder.Append("<div class=\"nav-group\"><div class=\"nav-title\">").Append(Escape(group.Key)).AppendLine("</div>");
                 foreach (var item in group)
                 {
-                    AppendInterface(builder, item, $"api-{sectionIndex++}");
+                    builder.Append("<a href=\"#api-").Append(sectionIndex).Append("\" data-target=\"api-").Append(sectionIndex).AppendLine("\">");
+                    builder.Append("<span class=\"method\">").Append(Escape(item.Snapshot.Method.ToUpperInvariant())).AppendLine("</span>");
+                    builder.Append("<span class=\"api-name\">").Append(Escape(item.Name)).AppendLine("</span>");
+                    builder.AppendLine("</a>");
+                    sectionIndex++;
+                }
+
+                builder.AppendLine("</div>");
+            }
+
+            builder.AppendLine("</nav>");
+            builder.AppendLine("</aside>");
+            builder.AppendLine("<main class=\"content\"><div class=\"content-inner\">");
+            sectionIndex = 0;
+            foreach (var group in GroupByFolder(model))
+            {
+                foreach (var item in group)
+                {
+                    AppendInterface(builder, item, $"api-{sectionIndex++}", group.Key);
                 }
             }
         }
 
         builder.AppendLine("<p class=\"note\">本文档由 ApixPress 生成，仅供阅读与复制参考；请求用例的可恢复导入请使用请求用例交付包。</p>");
+        builder.AppendLine("</div></main>");
         builder.AppendLine("</div>");
+        builder.AppendLine(PanelSwitcherScript);
         builder.AppendLine("</body>");
         builder.AppendLine("</html>");
         return builder.ToString();
     }
 
-    private static void AppendTableOfContents(StringBuilder builder, ProjectDataDocumentModelDto model)
+    private static void AppendInterface(StringBuilder builder, ProjectDataDocumentInterfaceDto item, string anchor, string folder)
     {
-        builder.AppendLine("<div class=\"toc\">");
-        var sectionIndex = 0;
-        foreach (var group in GroupByFolder(model))
-        {
-            builder.Append("<div><strong>").Append(Escape(group.Key)).AppendLine("</strong></div>");
-            foreach (var item in group)
-            {
-                builder.Append("<div>　<a href=\"#api-").Append(sectionIndex++).Append("\">");
-                builder.Append("<span class=\"path\">").Append(Escape(item.Snapshot.Method.ToUpperInvariant())).Append(' ').Append(Escape(item.Snapshot.Url));
-                builder.Append("</span> · ").Append(Escape(item.Name));
-                builder.AppendLine("</a></div>");
-            }
-        }
-
-        builder.AppendLine("</div>");
-    }
-
-    private static void AppendInterface(StringBuilder builder, ProjectDataDocumentInterfaceDto item, string anchor)
-    {
-        builder.AppendLine("<div class=\"card\">");
-        builder.Append("<h3 id=\"").Append(anchor).Append("\">");
+        builder.Append("<section class=\"panel\" id=\"").Append(anchor).Append("\" data-title=\"").Append(Escape(item.Name)).AppendLine("\">");
+        builder.Append("<h2 class=\"panel-title\">");
         builder.Append(MethodBadge(item.Snapshot.Method));
-        builder.Append("<span class=\"path\">").Append(Escape(item.Snapshot.Method.ToUpperInvariant())).Append(' ').Append(Escape(item.Snapshot.Url));
-        builder.Append("</span> · ").Append(Escape(item.Name));
-        builder.AppendLine("</h3>");
+        builder.Append("<span>").Append(Escape(item.Name)).AppendLine("</span>");
+        builder.AppendLine("</h2>");
+        builder.Append("<p class=\"panel-path\"><span class=\"path\">").Append(Escape(item.Snapshot.Method.ToUpperInvariant())).Append(' ').Append(Escape(item.Snapshot.Url));
+        builder.Append("</span> · ").Append(Escape(folder)).AppendLine("</p>");
         if (!string.IsNullOrWhiteSpace(item.Description))
         {
             builder.Append("<p>").Append(Escape(item.Description)).AppendLine("</p>");
@@ -137,7 +157,7 @@ public sealed class ProjectDataHtmlRenderer : IProjectDataHtmlRenderer, ITransie
             builder.AppendLine("</div>");
         }
 
-        builder.AppendLine("</div>");
+        builder.AppendLine("</section>");
     }
 
     private static void AppendParametersTable(StringBuilder builder, string title, List<RequestKeyValueDto> parameters)
@@ -204,6 +224,46 @@ public sealed class ProjectDataHtmlRenderer : IProjectDataHtmlRenderer, ITransie
     {
         return model.Interfaces.GroupBy(item => string.IsNullOrWhiteSpace(item.FolderPath) ? "根目录" : item.FolderPath);
     }
+
+    /// <summary>左侧目录点击后切换右侧接口面板的脚本（无外部依赖，file:// 离线可用）。</summary>
+    private const string PanelSwitcherScript = """
+        <script>
+        (function () {
+          var links = Array.prototype.slice.call(document.querySelectorAll('.nav a[data-target]'));
+          var panels = Array.prototype.slice.call(document.querySelectorAll('.panel'));
+          function show(id, push) {
+            var matched = false;
+            panels.forEach(function (panel) {
+              var on = panel.id === id;
+              panel.classList.toggle('active', on);
+              if (on) matched = true;
+            });
+            links.forEach(function (link) {
+              link.classList.toggle('active', link.getAttribute('data-target') === id);
+            });
+            if (matched) {
+              if (push && location.hash !== '#' + id) history.pushState(null, '', '#' + id);
+              var main = document.querySelector('.content');
+              if (main) main.scrollTop = 0;
+              window.scrollTo(0, 0);
+              document.title = document.body.getAttribute('data-project') + ' · ' + document.getElementById(id).getAttribute('data-title');
+            }
+          }
+          links.forEach(function (link) {
+            link.addEventListener('click', function (event) {
+              event.preventDefault();
+              show(link.getAttribute('data-target'), true);
+            });
+          });
+          window.addEventListener('popstate', function () {
+            var id = decodeURIComponent(location.hash.replace(/^#/, ''));
+            show(document.getElementById(id) ? id : (panels[0] && panels[0].id), false);
+          });
+          var initial = decodeURIComponent(location.hash.replace(/^#/, ''));
+          show(document.getElementById(initial) ? initial : (panels[0] && panels[0].id), false);
+        })();
+        </script>
+        """;
 
     private static string Escape(string? text)
     {

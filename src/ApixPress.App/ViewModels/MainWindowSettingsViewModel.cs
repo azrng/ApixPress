@@ -26,6 +26,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private readonly IAccentPaletteService _accentPaletteService;
     private readonly IFeedbackReportService _feedbackReportService;
     private readonly IClipboardService _clipboardService;
+    private readonly ISyncService _syncService;
     private readonly Action<string> _setStatusMessage;
     private readonly Action _notifyShellState;
     private readonly Action _clearSystemDataViews;
@@ -44,6 +45,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         IAccentPaletteService accentPaletteService,
         IFeedbackReportService feedbackReportService,
         IClipboardService clipboardService,
+        ISyncService syncService,
         string currentAppVersion,
         Action<string> setStatusMessage,
         Action notifyShellState,
@@ -56,8 +58,13 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         _filePickerService = filePickerService;
         _systemDataService = systemDataService;
         _accentPaletteService = accentPaletteService;
+        Appearance = new AppAppearanceSettingsViewModel(
+            new AppShellSettingsDto(),
+            (skin, accent) => _accentPaletteService.ApplySkin(skin.Id, accent),
+            SaveAppearanceAsync);
         _feedbackReportService = feedbackReportService;
         _clipboardService = clipboardService;
+        _syncService = syncService;
         _setStatusMessage = setStatusMessage;
         _notifyShellState = notifyShellState;
         _clearSystemDataViews = clearSystemDataViews;
@@ -68,6 +75,10 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             ? $"当前通过 {UpdateChannelName} 检查更新。"
             : "尚未配置更新源，请先补充 appsettings.json 中的 Update 节点。";
     }
+
+    public AppAppearanceSettingsViewModel Appearance { get; }
+
+    private string _skinId = "classic-dark";
 
     public string CurrentAppVersion { get; }
 
@@ -86,6 +97,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         StorageSection => "存储",
         FeedbackSection => "反馈",
         AboutSection => "关于",
+        SyncSection => "云同步",
         _ => "通用"
     };
 
@@ -94,6 +106,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         StorageSection => "设置数据库保存目录，并管理本地系统数据。",
         FeedbackSection => "生成诊断报告文本，粘贴到 GitHub Issue 反馈问题。",
         AboutSection => "查看版本信息和更新状态。",
+        SyncSection => "把项目数据加密备份到你的 WebDAV 网盘，可随时拉回覆盖本机。",
         _ => "设置会自动保存到用户数据目录，并在后续请求中生效。"
     };
 
@@ -147,7 +160,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     partial void OnAccentThemeChanged(string value)
     {
         // 应用与保存同一入口：启动加载（_isApplyingShellSettings=true）时只应用不落盘
-        _accentPaletteService.Apply(value);
+        if (!_isApplyingShellSettings && Appearance.SelectedSkin is { } skin)
+            _accentPaletteService.ApplySkin(skin.Id, value);
         OnPropertyChanged(nameof(IsTealAccent));
         OnPropertyChanged(nameof(IsBlueAccent));
         OnPropertyChanged(nameof(IsPurpleAccent));
@@ -252,6 +266,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         CancellationTokenSourceHelper.CancelAndDispose(ref _shellSettingsSaveCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _updateCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _feedbackReportCancellationTokenSource);
+        CancelSyncOperations();
     }
 
     public async Task InitializeAsync()
@@ -291,6 +306,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowStorageSettingsSection));
         OnPropertyChanged(nameof(ShowFeedbackSettingsSection));
         OnPropertyChanged(nameof(ShowAboutSettingsSection));
+        OnPropertyChanged(nameof(ShowSyncSettingsSection));
         OnPropertyChanged(nameof(CurrentSettingsTitle));
         OnPropertyChanged(nameof(CurrentSettingsSubtitle));
         _notifyShellState();
@@ -812,6 +828,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             var result = await _appShellSettingsService.LoadAsync(CancellationToken.None);
             var settings = result.Data ?? new AppShellSettingsDto();
 
+            _skinId = settings.SkinId;
             StorageDirectoryPath = settings.StorageDirectoryPath;
             RequestTimeoutMilliseconds = settings.RequestTimeoutMilliseconds;
             ValidateSslCertificate = settings.ValidateSslCertificate;
@@ -822,8 +839,10 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             AccentTheme = string.IsNullOrWhiteSpace(settings.AccentTheme)
                 ? "teal"
                 : settings.AccentTheme;
+            Appearance.Load(settings);
             FeedbackMaskNames = settings.FeedbackMaskNames;
             FeedbackIncludeLogs = settings.FeedbackIncludeLogs;
+            ApplySyncSettings(settings);
             GeneralSettingsSaveStatus = result.IsSuccess
                 ? "设置会自动保存到用户数据目录。"
                 : "设置读取失败，已回退默认值。";
@@ -835,6 +854,61 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         {
             _isApplyingShellSettings = false;
         }
+    }
+
+    private async Task<bool> SaveAppearanceAsync(AppShellSettingsDto appearance)
+    {
+        _skinId = appearance.SkinId;
+        _isApplyingShellSettings = true;
+        try
+        {
+            AccentTheme = appearance.AccentTheme;
+        }
+        finally
+        {
+            _isApplyingShellSettings = false;
+        }
+
+        try
+        {
+            var result = await _appShellSettingsService.UpdateAsync(
+                current => WithAppearance(current, appearance), CancellationToken.None);
+            return result.IsSuccess;
+        }
+        catch (Exception)
+        {
+            GeneralSettingsSaveStatus = "外观设置未保存。";
+            return false;
+        }
+    }
+
+    private static AppShellSettingsDto WithAppearance(AppShellSettingsDto current, AppShellSettingsDto appearance)
+    {
+        return new AppShellSettingsDto
+        {
+            StorageDirectoryPath = current.StorageDirectoryPath,
+            RequestTimeoutMilliseconds = current.RequestTimeoutMilliseconds,
+            ValidateSslCertificate = current.ValidateSslCertificate,
+            AutoFollowRedirects = current.AutoFollowRedirects,
+            SendNoCacheHeader = current.SendNoCacheHeader,
+            EnableVerboseLogging = current.EnableVerboseLogging,
+            EnableUpdateReminder = current.EnableUpdateReminder,
+            SkinId = appearance.SkinId,
+            AccentTheme = appearance.AccentTheme,
+            FeedbackMaskNames = current.FeedbackMaskNames,
+            FeedbackIncludeLogs = current.FeedbackIncludeLogs,
+            SyncEnabled = current.SyncEnabled,
+            SyncUrl = current.SyncUrl,
+            SyncUser = current.SyncUser,
+            SyncToken = current.SyncToken,
+            SyncBackupKey = current.SyncBackupKey,
+            SyncIntervalMinutes = current.SyncIntervalMinutes,
+            SyncKeepCount = current.SyncKeepCount,
+            SyncIncludeHistory = current.SyncIncludeHistory,
+            SyncLastAt = current.SyncLastAt,
+            SyncLastOk = current.SyncLastOk,
+            SyncLastError = current.SyncLastError,
+        };
     }
 
     private void TriggerShellSettingsSave()
@@ -866,7 +940,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
     }
 
-    private async Task SaveShellSettingsAsync(CancellationToken cancellationToken)
+    private async Task<bool> SaveShellSettingsAsync(CancellationToken cancellationToken)
     {
         await _shellSettingsSaveSemaphore.WaitAsync(cancellationToken);
         try
@@ -880,9 +954,21 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 SendNoCacheHeader = SendNoCacheHeader,
                 EnableVerboseLogging = EnableVerboseLogging,
                 EnableUpdateReminder = EnableUpdateReminder,
+                SkinId = _skinId,
                 AccentTheme = AccentTheme,
                 FeedbackMaskNames = FeedbackMaskNames,
-                FeedbackIncludeLogs = FeedbackIncludeLogs
+                FeedbackIncludeLogs = FeedbackIncludeLogs,
+                SyncEnabled = SyncEnabled,
+                SyncUrl = SyncUrl.Trim(),
+                SyncUser = SyncUser.Trim(),
+                SyncToken = SyncToken,
+                SyncBackupKey = SyncBackupKey,
+                SyncIntervalMinutes = SyncIntervalMinutes,
+                SyncKeepCount = (int)Math.Max(1, SyncKeepCount),
+                SyncIncludeHistory = SyncIncludeHistory,
+                SyncLastAt = SyncLastAt,
+                SyncLastOk = SyncLastOk,
+                SyncLastError = SyncLastError
             }, cancellationToken);
 
             GeneralSettingsSaveStatus = result.IsSuccess
@@ -892,6 +978,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 ? $"已保存存储设置 {DateTime.Now:HH:mm:ss}，下次启动后生效。"
                 : $"保存失败：{result.Message}";
             _notifyShellState();
+            return result.IsSuccess;
         }
         finally
         {

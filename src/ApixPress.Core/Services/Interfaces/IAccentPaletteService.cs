@@ -8,4 +8,7 @@ public interface IAccentPaletteService
 {
     /// <summary>按预设标识应用强调色；未知标识回退默认预设（teal）。</summary>
     void Apply(string accentTheme);
+
+    /// <summary>应用皮肤与强调色；替身可沿用已有的强调色行为。</summary>
+    void ApplySkin(string skinId, string accentTheme) => Apply(accentTheme);
 }

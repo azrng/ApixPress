@@ -44,6 +44,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
         private readonly Func<string> _getDefaultStatusMessage;
         private readonly IFeedbackReportService _feedbackReportService;
         private readonly IClipboardService _clipboardService;
+        private readonly ISyncService _syncService;
 
         public Builder(
             IEnvironmentVariableService environmentVariableService,
@@ -60,6 +61,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
             IDialogService dialogService,
             IFeedbackReportService feedbackReportService,
             IClipboardService clipboardService,
+            ISyncService syncService,
             Func<object?> getShellDataContext,
             Action requestCloseShellDialog,
             string currentAppVersion,
@@ -82,6 +84,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
             _dialogService = dialogService;
             _feedbackReportService = feedbackReportService;
             _clipboardService = clipboardService;
+            _syncService = syncService;
             _getShellDataContext = getShellDataContext;
             _requestCloseShellDialog = requestCloseShellDialog;
             _currentAppVersion = currentAppVersion;
@@ -112,6 +115,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
                         _accentPaletteService,
                         _feedbackReportService,
                         _clipboardService,
+                        _syncService,
                         _currentAppVersion,
                         _setStatusMessage,
                         _notifyShellState,
@@ -165,6 +169,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
         IProjectHttpSettingsService projectHttpSettingsService,
         IClipboardService clipboardService,
         IFeedbackReportService feedbackReportService,
+        ISyncService syncService,
         IWindowHostService windowHostService,
         IDialogService dialogService)
     {
@@ -198,6 +203,7 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
             dialogService,
             feedbackReportService,
             clipboardService,
+            syncService,
             () => this,
             () => RequestClose?.Invoke(this, DialogResult.None),
             ResolveCurrentAppVersion(),

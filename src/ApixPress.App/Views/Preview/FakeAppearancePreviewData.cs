@@ -1,0 +1,62 @@
+using ApixPress.App.Models.DTOs;
+using Azrng.Core.Results;
+
+namespace ApixPress.App.Views.Preview;
+
+internal sealed class FakeAppearancePreviewData : IAppearancePreviewData
+{
+    private AppShellSettingsDto _settings;
+
+    internal FakeAppearancePreviewData(string? skinId)
+    {
+        _settings = new AppShellSettingsDto { SkinId = skinId ?? "classic-dark", AccentTheme = "skin-default" };
+    }
+
+    public string RequestUrl => "https://api.example.test/users";
+    public string RequestBody => """
+        {
+          "name": "Lin",
+          "active": true
+        }
+        """;
+    public string ProjectName => "示例项目";
+    public bool FailSaving { get; set; }
+
+    public Task<IResultModel<AppShellSettingsDto>> LoadAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IResultModel<AppShellSettingsDto>>(ResultModel<AppShellSettingsDto>.Success(_settings));
+
+    public async Task<IResultModel<AppShellSettingsDto>> SaveAsync(
+        AppShellSettingsDto settings, CancellationToken cancellationToken)
+    {
+        var failure = FailSaving;
+        await Task.Delay(350, cancellationToken);
+        if (failure)
+            return ResultModel<AppShellSettingsDto>.Failure("模拟设置写入失败。", "preview_save_failed");
+
+        _settings = settings;
+        return ResultModel<AppShellSettingsDto>.Success(_settings);
+    }
+
+    public Task<IResultModel<AppShellSettingsDto>> UpdateAsync(
+        Func<AppShellSettingsDto, AppShellSettingsDto> update, CancellationToken cancellationToken) =>
+        SaveAsync(update(_settings), cancellationToken);
+
+    public async Task<string> SendAsync()
+    {
+        await Task.Delay(700);
+        return """
+            {
+              "users": [
+                {
+                  "id": 42,
+                  "name": "Lin",
+                  "email": "lin@example.test",
+                  "active": true
+                }
+              ],
+              "total": 1,
+              "durationMs": 128
+            }
+            """;
+    }
+}

@@ -1,0 +1,12 @@
+using ApixPress.App.Services.Interfaces;
+
+namespace ApixPress.App.Views.Preview;
+
+internal interface IAppearancePreviewData : IAppShellSettingsService
+{
+    string RequestUrl { get; }
+    string RequestBody { get; }
+    string ProjectName { get; }
+    bool FailSaving { get; set; }
+    Task<string> SendAsync();
+}

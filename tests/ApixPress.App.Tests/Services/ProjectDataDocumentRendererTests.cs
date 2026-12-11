@@ -73,6 +73,28 @@ public sealed class ProjectDataDocumentRendererTests
     }
 
     [Fact]
+    public void HtmlRenderer_ShouldRenderSidebarAndSwitchablePanels()
+    {
+        var model = CreateModel(
+            CreateInterface("订单", "创建订单", "POST", "/orders"),
+            CreateInterface("用户", "登录", "POST", "/auth/login"));
+
+        var html = new ProjectDataHtmlRenderer().Render(model);
+
+        Assert.Contains("<aside class=\"sidebar\">", html);
+        Assert.Contains("<nav class=\"nav\">", html);
+        Assert.Contains("data-target=\"api-0\"", html);
+        Assert.Contains("data-target=\"api-1\"", html);
+        Assert.Contains("<section class=\"panel\" id=\"api-0\" data-title=\"创建订单\">", html);
+        Assert.Contains("<section class=\"panel\" id=\"api-1\" data-title=\"登录\">", html);
+        // 目录条目数量与接口数量一致
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(html, "<a href=\"#api-").Count);
+        // 隐藏非活动面板并切换显示
+        Assert.Contains(".panel { display: none;", html);
+        Assert.Contains("panel.classList.toggle('active'", html);
+    }
+
+    [Fact]
     public void MarkdownRenderer_ShouldWriteIndexAndPerFolderFiles()
     {
         var model = CreateModel(

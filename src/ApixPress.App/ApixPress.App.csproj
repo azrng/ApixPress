@@ -51,6 +51,12 @@
     <PackageReference Include="Irihi.Ursa.Themes.Semi" Version="2.3.2" />
   </ItemGroup>
 
+  <!-- 换肤走查窗口和模拟数据仅参与 Debug 构建。 -->
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="Views/Preview/**/*.cs" />
+    <AvaloniaXaml Remove="Views/Preview/**/*.axaml" />
+  </ItemGroup>
+
   <!-- 仅 NativeAOT 发布生效：保留依赖注入所需的类型成员，并允许 JSON 反射序列化兜底 -->
   <ItemGroup Condition="'$(PublishAot)' == 'true'">
     <TrimmerRootDescriptor Include="IlcRoots.xml" />

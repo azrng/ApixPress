@@ -25,6 +25,8 @@ Avalonia 桌面应用（Avalonia 11 + MVVM，CommunityToolkit.Mvvm），双项�
 - 持久化链路：ViewModel → Service（`IProjectWorkspaceService` / `IProjectEnvironmentService` 等）→ Repository → SQLite
 - 项目隔离：文档、用例、历史、环境均按 `ProjectId` 过滤加载
 
+应用外观的跨页面资源与启动装配方案见 [DES-T146 应用皮肤切换](ui/app-skins.md)。
+
 ## 设计档案索引
 
 | 档案 | 内容 | 原章节 |
