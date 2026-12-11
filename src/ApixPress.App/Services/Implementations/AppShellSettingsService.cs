@@ -169,7 +169,18 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
             EnableUpdateReminder = settings.EnableUpdateReminder,
             AccentTheme = settings.AccentTheme,
             FeedbackMaskNames = settings.FeedbackMaskNames,
-            FeedbackIncludeLogs = settings.FeedbackIncludeLogs
+            FeedbackIncludeLogs = settings.FeedbackIncludeLogs,
+            SyncEnabled = settings.SyncEnabled,
+            SyncUrl = settings.SyncUrl,
+            SyncUser = settings.SyncUser,
+            SyncToken = settings.SyncToken,
+            SyncBackupKey = settings.SyncBackupKey,
+            SyncIntervalMinutes = settings.SyncIntervalMinutes,
+            SyncKeepCount = settings.SyncKeepCount,
+            SyncIncludeHistory = settings.SyncIncludeHistory,
+            SyncLastAt = settings.SyncLastAt,
+            SyncLastOk = settings.SyncLastOk,
+            SyncLastError = settings.SyncLastError
         };
     }
 }

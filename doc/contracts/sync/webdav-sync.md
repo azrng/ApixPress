@@ -3,7 +3,7 @@ doc_id: CON-T145
 doc_type: contract
 module: sync
 feature: webdav-sync
-status: draft
+status: approved
 last_updated: 2026-12-11
 design_doc: ../../design/sync/webdav-sync.md
 requirement_doc: ../../requirements/sync/webdav-sync.md
@@ -11,7 +11,7 @@ requirement_doc: ../../requirements/sync/webdav-sync.md
 
 # WebDAV 云同步契约草案
 
-阶段 0 草案。`status: draft`；阶段 1 落地 DTO 后本文件转 `superseded`，字段以代码为最终事实来源。完整字段只维护在本文件，不复制进需求或设计正文。
+阶段 0 草案（2026-12-11 用户确认，status: approved）。阶段 1 落地 DTO 后本文件转 `superseded`，字段以代码为最终事实来源。完整字段只维护在本文件，不复制进需求或设计正文。
 
 ## 1. 云同步设置（扩展 `AppShellSettingsDto`，settings.json）
 

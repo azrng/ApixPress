@@ -3,7 +3,7 @@ doc_id: REQ-001
 doc_type: requirement
 module: project
 status: approved
-last_updated: 2026-11-08
+last_updated: 2026-12-11
 source: 原 doc/requirement.md §1-11（迁移，正文未改）
 related_docs:
   design: ../design/architecture.md
@@ -34,7 +34,7 @@ ApixPress 是本地单用户 API 联调工具（桌面端）：导入 OpenAPI �
 
 ### 2.3 非本期范围
 
-登录与权限体系、云端同步、团队协作、全局变量/Vault Secrets、目录/拖拽/远程 URL 上传、上传进度与断点续传。
+登录与权限体系、团队协作、全局变量/Vault Secrets、目录/拖拽/远程 URL 上传、上传进度与断点续传。（「云端同步」已于 2026-12-11 经 T145 拍板移出非范围，见 [REQ-T145](sync/webdav-sync.md)）
 
 ## 3. 用户角色
 
@@ -71,7 +71,7 @@ Avalonia 桌面应用（win-x64 自包含发布）；SQLite 版本化迁移；UI
 ## 11. 当前假设
 
 - 本地单用户工具，不引入登录和权限体系
-- 本地数据持久化为主，暂不接入云端同步与团队协作
+- 本地数据持久化为主，团队协作不接入；云端同步按 [REQ-T145](sync/webdav-sync.md) 接入（自动快照备份 + 手动拉取覆盖，非实时双向合并）
 - 「项目」为主要工作区单元，数据默认随项目隔离
 - 每项目至少一个可用环境，BaseUrl 为环境一级字段
 - 每项目仅一个激活环境，切换即整体切换请求上下文

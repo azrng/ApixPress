@@ -26,6 +26,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private readonly IAccentPaletteService _accentPaletteService;
     private readonly IFeedbackReportService _feedbackReportService;
     private readonly IClipboardService _clipboardService;
+    private readonly ISyncService _syncService;
     private readonly Action<string> _setStatusMessage;
     private readonly Action _notifyShellState;
     private readonly Action _clearSystemDataViews;
@@ -44,6 +45,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         IAccentPaletteService accentPaletteService,
         IFeedbackReportService feedbackReportService,
         IClipboardService clipboardService,
+        ISyncService syncService,
         string currentAppVersion,
         Action<string> setStatusMessage,
         Action notifyShellState,
@@ -58,6 +60,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         _accentPaletteService = accentPaletteService;
         _feedbackReportService = feedbackReportService;
         _clipboardService = clipboardService;
+        _syncService = syncService;
         _setStatusMessage = setStatusMessage;
         _notifyShellState = notifyShellState;
         _clearSystemDataViews = clearSystemDataViews;
@@ -86,6 +89,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         StorageSection => "存储",
         FeedbackSection => "反馈",
         AboutSection => "关于",
+        SyncSection => "云同步",
         _ => "通用"
     };
 
@@ -94,6 +98,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         StorageSection => "设置数据库保存目录，并管理本地系统数据。",
         FeedbackSection => "生成诊断报告文本，粘贴到 GitHub Issue 反馈问题。",
         AboutSection => "查看版本信息和更新状态。",
+        SyncSection => "把项目数据加密备份到你的 WebDAV 网盘，可随时拉回覆盖本机。",
         _ => "设置会自动保存到用户数据目录，并在后续请求中生效。"
     };
 
@@ -252,6 +257,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         CancellationTokenSourceHelper.CancelAndDispose(ref _shellSettingsSaveCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _updateCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _feedbackReportCancellationTokenSource);
+        CancelSyncOperations();
     }
 
     public async Task InitializeAsync()
@@ -291,6 +297,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowStorageSettingsSection));
         OnPropertyChanged(nameof(ShowFeedbackSettingsSection));
         OnPropertyChanged(nameof(ShowAboutSettingsSection));
+        OnPropertyChanged(nameof(ShowSyncSettingsSection));
         OnPropertyChanged(nameof(CurrentSettingsTitle));
         OnPropertyChanged(nameof(CurrentSettingsSubtitle));
         _notifyShellState();
@@ -824,6 +831,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 : settings.AccentTheme;
             FeedbackMaskNames = settings.FeedbackMaskNames;
             FeedbackIncludeLogs = settings.FeedbackIncludeLogs;
+            ApplySyncSettings(settings);
             GeneralSettingsSaveStatus = result.IsSuccess
                 ? "设置会自动保存到用户数据目录。"
                 : "设置读取失败，已回退默认值。";
@@ -882,7 +890,18 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 EnableUpdateReminder = EnableUpdateReminder,
                 AccentTheme = AccentTheme,
                 FeedbackMaskNames = FeedbackMaskNames,
-                FeedbackIncludeLogs = FeedbackIncludeLogs
+                FeedbackIncludeLogs = FeedbackIncludeLogs,
+                SyncEnabled = SyncEnabled,
+                SyncUrl = SyncUrl.Trim(),
+                SyncUser = SyncUser.Trim(),
+                SyncToken = SyncToken,
+                SyncBackupKey = SyncBackupKey,
+                SyncIntervalMinutes = SyncIntervalMinutes,
+                SyncKeepCount = (int)Math.Max(1, SyncKeepCount),
+                SyncIncludeHistory = SyncIncludeHistory,
+                SyncLastAt = SyncLastAt,
+                SyncLastOk = SyncLastOk,
+                SyncLastError = SyncLastError
             }, cancellationToken);
 
             GeneralSettingsSaveStatus = result.IsSuccess

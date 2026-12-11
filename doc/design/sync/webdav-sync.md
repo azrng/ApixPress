@@ -3,7 +3,7 @@ doc_id: DES-T145
 doc_type: design
 module: sync
 feature: webdav-sync
-status: in-review
+status: approved
 last_updated: 2026-12-11
 requirement_doc: ../../requirements/sync/webdav-sync.md
 contract_doc: ../../contracts/sync/webdav-sync.md
@@ -191,3 +191,4 @@ tick: 读盘判定 SyncEnabled && 凭据+备份口令非空 && now − max(SyncL
 | --- | --- |
 | 2026-12-11 | 初稿（T145 阶段 0）：移植 SmartVault 坚果云方案并按本仓库全库快照形态重设计；SQLite 3.53.4 实证 VACUUM INTO 可用；零新增依赖口径 |
 | 2026-12-11 | 拍板修订：`RestoreAsync`→`PullAsync`（回退点先传 + 拉取覆盖两步流）；新增 `SnapshotCrypto` 加密容器（BCL PBKDF2+AesGcm 分块，仍零新增依赖）；地址改占位符不预填；`SyncBackupKey` 入 settings 与反馈报告脱敏清单；确认浮层文案与验收对齐 REQ 新版 |
+| 2026-12-11 | 阶段 2 实现落地：`SnapshotCrypto`/`WebDavClient`/`SyncService`/`AutoSyncService` 交付，`FakeSyncService` 删除（测试桩迁至 `ViewModelSharedTestDoubles`）；`MainWindow` 接线 `AutoSyncService.Start/Stop` 与设置页结果广播；`DatabaseInitializer.Initialize` 尾部清理同步残留临时文件（`restore-*.tmp`/`sync-snapshot-*` 全删、`ApixPress.old-*` 留最新 1 份、`pre-restore-*` 不删）；PUT 412 撞名等下一秒重取时间戳重试（≤3 次）；nonce 前缀修正为盐前 8 字节拷入 12 字节 nonce（修复 16 字节整拷越界）；新增 21 项测试（加密回路/协议解析/上传-清理-拉取边界），全量 568 项通过 |

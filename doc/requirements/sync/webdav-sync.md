@@ -3,7 +3,7 @@ doc_id: REQ-T145
 doc_type: requirement
 module: sync
 feature: webdav-sync
-status: in-review
+status: approved
 last_updated: 2026-12-11
 design_doc: ../../design/sync/webdav-sync.md
 contract_doc: ../../contracts/sync/webdav-sync.md
@@ -141,3 +141,4 @@ ApixPress 的全部工作成果（项目、接口文档、用例、环境变量�
 | --- | --- |
 | 2026-12-11 | 初稿（T145 阶段 0），由 SmartVault 坚果云 WebDAV 同步方案移植调研后按本仓库形态改写 |
 | 2026-12-11 | 用户拍板 6 项：新增手动拉取覆盖（先上云回退点）、快照口令加密（auto_key）、地址不预填；推翻「只推不拉」「明文上传」「仅本机兜底」原推荐口径 |
+| 2026-12-11 | 用户确认修订版定稿，status 转 approved，进入阶段 1 |

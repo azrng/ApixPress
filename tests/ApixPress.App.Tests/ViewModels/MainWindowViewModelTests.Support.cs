@@ -52,6 +52,7 @@ public sealed partial class MainWindowViewModelTests
             new FakeProjectHttpSettingsService(),
             clipboardService ?? new ViewModelSharedTestDoubles.FakeClipboardService(),
             feedbackReportService ?? new ViewModelSharedTestDoubles.FakeFeedbackReportService(),
+            new ViewModelSharedTestDoubles.FakeSyncService(),
             new FakeWindowHostService(),
             dialogService ?? new ViewModelSharedTestDoubles.FakeDialogService());
     }
