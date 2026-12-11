@@ -62,6 +62,17 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             new AppShellSettingsDto(),
             (skin, accent) => _accentPaletteService.ApplySkin(skin.Id, accent),
             SaveAppearanceAsync);
+        var backgroundStore = new Services.Implementations.BackgroundImageStore();
+        Appearance.BackgroundSettings = new BackgroundSettingsViewModel(
+            async () =>
+            {
+                var files = await _filePickerService.PickOpenFilesAsync("选择背景图片", false);
+                return files?.FirstOrDefault() is { } file ? await backgroundStore.ImportAsync(file.Path) : null;
+            },
+            async id => await backgroundStore.LoadAsync(id),
+            async (id, overlay) => (await _appShellSettingsService.UpdateAsync(
+                current => WithAppearance(current, current, id, overlay), CancellationToken.None)).IsSuccess,
+            backgroundStore.DeleteManaged);
         _feedbackReportService = feedbackReportService;
         _clipboardService = clipboardService;
         _syncService = syncService;
@@ -268,6 +279,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     protected override void DisposeManaged()
     {
+        Appearance.BackgroundSettings?.Dispose();
         CancellationTokenSourceHelper.CancelAndDispose(ref _shellSettingsSaveCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _updateCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _feedbackReportCancellationTokenSource);
@@ -939,6 +951,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 ? "teal"
                 : settings.AccentTheme;
             Appearance.Load(settings);
+            if (Appearance.BackgroundSettings is { } background)
+                await background.LoadAsync(settings.BackgroundImageFileName, settings.BackgroundOverlayPercent);
             FeedbackMaskNames = settings.FeedbackMaskNames;
             FeedbackIncludeLogs = settings.FeedbackIncludeLogs;
             ApplySyncSettings(settings);
@@ -981,7 +995,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
     }
 
-    private static AppShellSettingsDto WithAppearance(AppShellSettingsDto current, AppShellSettingsDto appearance)
+    private static AppShellSettingsDto WithAppearance(AppShellSettingsDto current, AppShellSettingsDto appearance,
+        string? backgroundId = null, int? backgroundOverlay = null)
     {
         return new AppShellSettingsDto
         {
@@ -994,6 +1009,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             EnableUpdateReminder = current.EnableUpdateReminder,
             SkinId = appearance.SkinId,
             AccentTheme = appearance.AccentTheme,
+            BackgroundImageFileName = backgroundId ?? current.BackgroundImageFileName,
+            BackgroundOverlayPercent = backgroundOverlay ?? current.BackgroundOverlayPercent,
             FeedbackMaskNames = current.FeedbackMaskNames,
             FeedbackIncludeLogs = current.FeedbackIncludeLogs,
             SyncEnabled = current.SyncEnabled,
@@ -1044,7 +1061,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         await _shellSettingsSaveSemaphore.WaitAsync(cancellationToken);
         try
         {
-            var result = await _appShellSettingsService.SaveAsync(new AppShellSettingsDto
+            var result = await _appShellSettingsService.UpdateAsync(current => new AppShellSettingsDto
             {
                 StorageDirectoryPath = StorageDirectoryPath,
                 RequestTimeoutMilliseconds = (int)RequestTimeoutMilliseconds,
@@ -1055,6 +1072,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 EnableUpdateReminder = EnableUpdateReminder,
                 SkinId = _skinId,
                 AccentTheme = AccentTheme,
+                BackgroundImageFileName = current.BackgroundImageFileName,
+                BackgroundOverlayPercent = current.BackgroundOverlayPercent,
                 FeedbackMaskNames = FeedbackMaskNames,
                 FeedbackIncludeLogs = FeedbackIncludeLogs,
                 SyncEnabled = SyncEnabled,

@@ -1,0 +1,13 @@
+---
+doc_id: CON-T147
+doc_type: contract
+module: ui
+status: superseded
+last_updated: 2026-12-11
+requirement_doc: ../../requirements/ui/custom-background.md
+design_doc: ../../design/ui/custom-background.md
+---
+
+# 自定义背景设置契约
+
+本契约扩展既有 [应用外观设置契约](app-skins.md)，字段与默认值以 [AppShellSettingsDto](../../../src/ApixPress.Core/Models/DTOs/AppShellSettingsDto.cs) 为事实来源。标识解析、文件范围和内容校验以 [BackgroundImageStore](../../../src/ApixPress.App/Services/Implementations/BackgroundImageStore.cs) 为准；保存与回退行为见 [需求](../../requirements/ui/custom-background.md)。

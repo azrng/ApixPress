@@ -8,5 +8,7 @@ internal interface IAppearancePreviewData : IAppShellSettingsService
     string RequestBody { get; }
     string ProjectName { get; }
     bool FailSaving { get; set; }
+    bool FailBackground { get; set; }
+    Task<string?> ChooseBackgroundAsync();
     Task<string> SendAsync();
 }

@@ -18,6 +18,8 @@ public static partial class PostmanJsonParser
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
+    private static readonly AppDocumentJsonSerializerContext JsonContext = new(JsonOptions);
+
     [GeneratedRegex(@"^(?:https?://)?\{\{\s*baseUrl\s*\}\}", RegexOptions.IgnoreCase)]
     private static partial Regex LeadingBaseUrlVariableRegex();
 
@@ -389,7 +391,7 @@ public static partial class PostmanJsonParser
         var fields = ReadBodyFields(body, "formdata", FormFieldTypes.Text);
         if (fields.Any(field => field.FieldType == FormFieldTypes.File || !field.IsEnabled))
         {
-            return new RequestBodySeed(BodyModes.FormData, JsonSerializer.Serialize(fields, JsonOptions));
+            return new RequestBodySeed(BodyModes.FormData, JsonSerializer.Serialize(fields, JsonContext.ListFormFieldDto));
         }
 
         return new RequestBodySeed(BodyModes.FormData, FormFieldContentCodec.EncodeTextPairs(

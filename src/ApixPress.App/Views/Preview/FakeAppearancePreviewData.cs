@@ -21,6 +21,14 @@ internal sealed class FakeAppearancePreviewData : IAppearancePreviewData
         """;
     public string ProjectName => "示例项目";
     public bool FailSaving { get; set; }
+    public bool FailBackground { get; set; }
+
+    public async Task<string?> ChooseBackgroundAsync()
+    {
+        await Task.Delay(700);
+        if (FailBackground) throw new InvalidDataException("模拟图片读取失败。");
+        return "deepseek-workbench.png";
+    }
 
     public Task<IResultModel<AppShellSettingsDto>> LoadAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IResultModel<AppShellSettingsDto>>(ResultModel<AppShellSettingsDto>.Success(_settings));

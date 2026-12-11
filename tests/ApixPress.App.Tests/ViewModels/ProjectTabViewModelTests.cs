@@ -1146,6 +1146,23 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Null(bodyTabException);
         Assert.Null(headersTabException);
         Assert.Null(responseSearchException);
+
+        var backgroundScope = new Avalonia.Controls.Grid();
+        BackgroundTransparencyScope.SetIsEnabled(backgroundScope, true);
+        Avalonia.Controls.UserControl[] requestTabs =
+        [
+            new HttpInterfaceParamsTabView(), new HttpInterfaceQueryTabView(),
+            new HttpInterfaceBodyTabView(), new HttpInterfaceHeadersTabView()
+        ];
+        foreach (var requestTab in requestTabs)
+        {
+            backgroundScope.Children.Add(requestTab);
+            Assert.Contains("BackgroundImageEnabled", requestTab.Classes);
+        }
+        BackgroundTransparencyScope.SetIsEnabled(backgroundScope, false);
+        Assert.All(requestTabs, tab => Assert.DoesNotContain("BackgroundImageEnabled", tab.Classes));
+        BackgroundTransparencyScope.SetIsEnabled(backgroundScope, true);
+        Assert.All(requestTabs, tab => Assert.Contains("BackgroundImageEnabled", tab.Classes));
     }
 
     private static void EnsureAvaloniaInitialized()

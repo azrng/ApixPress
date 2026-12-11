@@ -31,6 +31,19 @@ public sealed class ServiceCollectionExtensionsTests
         => new ServiceCollection().RegisterBusinessServices(typeof(ServiceCollectionExtensionsTests).Assembly);
 
     [Fact]
+    public void ExplicitRegistrations_MatchMarkerBasedRegistrations()
+    {
+        var scanned = new ServiceCollection().RegisterBusinessServices(typeof(ServiceBootstrapper).Assembly);
+        var explicitServices = new ServiceCollection();
+        ServiceBootstrapper.RegisterBusinessServices(explicitServices);
+
+        var expected = scanned.Select(x => (x.ServiceType, x.ImplementationType, x.Lifetime)).ToHashSet();
+        var actual = explicitServices.Select(x => (x.ServiceType, x.ImplementationType, x.Lifetime)).ToHashSet();
+        Assert.True(expected.SetEquals(actual), $"注册差异：缺少 {string.Join(", ", expected.Except(actual))}；多出 {string.Join(", ", actual.Except(expected))}");
+        Assert.Equal(scanned.Count, explicitServices.Count);
+    }
+
+    [Fact]
     public void RegisterBusinessServices_ShouldRegisterBusinessInterfaceWithTransientLifetime()
     {
         var services = CreateServices();

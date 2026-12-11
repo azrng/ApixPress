@@ -34,6 +34,8 @@ public partial class ResponseSectionViewModel : ViewModelBase
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
+    private static readonly AppDocumentJsonSerializerContext PrettyJsonContext = new(PrettyJsonOptions);
+
     private CancellationTokenSource? _formatBodyCancellationTokenSource;
     private CancellationTokenSource? _bodySearchDebounceCancellationTokenSource;
     private int _formatBodyGeneration;
@@ -946,7 +948,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
         try
         {
             using var document = JsonDocument.Parse(response.Content);
-            return JsonSerializer.Serialize(document.RootElement, PrettyJsonOptions);
+            return JsonSerializer.Serialize(document.RootElement, PrettyJsonContext.JsonElement);
         }
         catch (JsonException)
         {

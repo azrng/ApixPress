@@ -27,6 +27,9 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         PropertyNameCaseInsensitive = true
     };
 
+    private static readonly AppDocumentJsonSerializerContext ExportContext = new(SerializerOptions);
+    private static readonly AppDocumentJsonSerializerContext ImportContext = new(ImportSerializerOptions);
+
     private readonly IApiDocumentRepository _apiDocumentRepository;
     private readonly IRequestCaseService _requestCaseService;
     private readonly IProjectEnvironmentRepository? _projectEnvironmentRepository;
@@ -254,7 +257,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         await WriteFileAtomicallyAsync(request.OutputFilePath, async stream =>
         {
             await stream.WriteAsync(new byte[] { 0xEF, 0xBB, 0xBF }, cancellationToken);
-            await JsonSerializer.SerializeAsync(stream, package, SerializerOptions, cancellationToken);
+            await JsonSerializer.SerializeAsync(stream, package, ExportContext.ProjectDataExportPackageDto, cancellationToken);
             if (stream.Position > MaxProjectPackageFileBytes)
             {
                 throw new InvalidOperationException("项目数据包超过 20MB 导入上限，请减少导出范围。");
@@ -1006,7 +1009,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         await WriteFileAtomicallyAsync(outputFilePath, async stream =>
         {
             await stream.WriteAsync(new byte[] { 0xEF, 0xBB, 0xBF }, cancellationToken);
-            await JsonSerializer.SerializeAsync(stream, package, SerializerOptions, cancellationToken);
+            await JsonSerializer.SerializeAsync(stream, package, ExportContext.RequestCaseDeliveryPackageDto, cancellationToken);
         });
     }
 
@@ -1034,7 +1037,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
 
         var rawJson = await File.ReadAllTextAsync(filePath, cancellationToken);
         var package = await Task.Run(
-            () => JsonSerializer.Deserialize<RequestCaseDeliveryPackageDto>(rawJson, ImportSerializerOptions),
+            () => JsonSerializer.Deserialize(rawJson, ImportContext.RequestCaseDeliveryPackageDto),
             cancellationToken);
         if (package is null)
         {
@@ -1458,7 +1461,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                     QueryParameters = CloneKeyValues(sourceInterface.RequestSnapshot.QueryParameters),
                     PathParameters = CloneKeyValues(sourceInterface.RequestSnapshot.PathParameters),
                     Headers = CloneKeyValues(sourceInterface.RequestSnapshot.Headers)
-                }, SerializerOptions),
+                }, ExportContext.RequestSnapshotDto),
                 SourceProjectId = isDuplicate ? string.Empty : package.Source.ProjectId,
                 SourceId = isDuplicate ? string.Empty : sourceInterface.SourceId,
                 UpdatedAt = DateTime.UtcNow
@@ -1557,9 +1560,9 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 GroupName = caseGroupName,
                 FolderPath = sourceCase.FolderPath,
                 ParentId = targetParentId,
-                TagsJson = JsonSerializer.Serialize(sourceCase.Tags, SerializerOptions),
+                TagsJson = JsonSerializer.Serialize(sourceCase.Tags, ExportContext.ListString),
                 Description = sourceCase.Description,
-                RequestSnapshotJson = JsonSerializer.Serialize(snapshot, SerializerOptions),
+                RequestSnapshotJson = JsonSerializer.Serialize(snapshot, ExportContext.RequestSnapshotDto),
                 SourceProjectId = isDuplicate ? string.Empty : package.Source.ProjectId,
                 SourceId = isDuplicate ? string.Empty : sourceCase.SourceId,
                 UpdatedAt = sourceCase.UpdatedAt == default ? DateTime.UtcNow : sourceCase.UpdatedAt
@@ -1988,7 +1991,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         }
 
         var rawJson = await File.ReadAllTextAsync(filePath, cancellationToken);
-        var package = await Task.Run(() => JsonSerializer.Deserialize<ProjectDataExportPackageDto>(rawJson, ImportSerializerOptions), cancellationToken);
+        var package = await Task.Run(() => JsonSerializer.Deserialize(rawJson, ImportContext.ProjectDataExportPackageDto), cancellationToken);
         if (package is null)
         {
             return PackageLoadResult.Failure("项目数据包解析失败：文件内容为空或结构无效。", "project_data_package_invalid");

@@ -18,10 +18,13 @@ internal sealed partial class AppearancePreviewViewModel : ObservableObject
         var settings = data.LoadAsync(CancellationToken.None).GetAwaiter().GetResult().Data ?? new AppShellSettingsDto();
         Appearance = new AppAppearanceSettingsViewModel(settings, palette.Apply, async preference =>
             (await data.SaveAsync(preference, CancellationToken.None)).IsSuccess);
+        Appearance.BackgroundSettings = new BackgroundSettingsViewModel(data.ChooseBackgroundAsync);
         Appearance.Load(settings);
+        Project = PreviewWorkspaceFactory.Create(data);
     }
 
     public AppAppearanceSettingsViewModel Appearance { get; }
+    public ProjectTabViewModel Project { get; }
     public string ProjectName => _data.ProjectName;
     public string ResponseStatus => IsSending ? "请求发送中…" : HasResponse ? "200 OK   ·   128 ms" : "暂无响应";
 
@@ -49,15 +52,20 @@ internal sealed partial class AppearancePreviewViewModel : ObservableObject
     private bool failSaving;
 
     [ObservableProperty]
+    private bool failBackground;
+
+    [ObservableProperty]
     private string? importError;
 
     partial void OnFailSavingChanged(bool value) => _data.FailSaving = value;
+    partial void OnFailBackgroundChanged(bool value) => _data.FailBackground = value;
 
     [RelayCommand]
     private async Task SendAsync()
     {
         IsSending = true;
         ResponseBody = await _data.SendAsync();
+        Project.ResponseSection.BodyText = ResponseBody;
         HasResponse = true;
         IsSending = false;
     }

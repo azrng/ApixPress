@@ -19,42 +19,95 @@
       <Setter Property="Padding" Value="{StaticResource Pad.4}" />
     </Style>
     <Style Selector="Border.AppearancePreviewEditor">
-      <Setter Property="Background" Value="{StaticResource Brush.Background.CodeEditor}" />
+      <Setter Property="Background" Value="Transparent" />
       <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.CodeEditor}" />
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
       <Setter Property="Padding" Value="{StaticResource Pad.2}" />
     </Style>
+    <Style Selector="Border.PreviewWorkbench.PreviewBackground Border.HttpWorkbenchConfigCard">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.PreviewWorkbench.PreviewBackground Border.HttpResponseCard">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.PreviewWorkbench.PreviewBackground Border.HttpResponseBodyCard">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.PreviewWorkbench.PreviewBackground Border.RawEditorCard">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.PreviewWorkbench.PreviewBackground Grid.HttpRequestUrlRow, Grid.PreviewUrlRow">
+      <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+    </Style>
+    <Style Selector="Border.PreviewWorkbench Button.HttpSendButton">
+      <Setter Property="IsEnabled" Value="False" />
+    </Style>
   </Window.Styles>
   <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space.4}" Margin="{StaticResource Pad.5}">
     <Grid ColumnDefinitions="*,Auto">
       <TextBlock Classes="PageTitle" Text="ApixPress" />
-      <CheckBox Grid.Column="1" Content="模拟保存失败" IsChecked="{Binding FailSaving}" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+        <CheckBox Content="模拟图片错误" IsChecked="{Binding FailBackground}" />
+        <CheckBox Content="模拟保存失败" IsChecked="{Binding FailSaving}" />
+      </StackPanel>
     </Grid>
 
     <Grid Grid.Row="1" ColumnDefinitions="*,405" ColumnSpacing="{StaticResource Space.4}">
       <Border Classes="AppearancePreviewPanel">
         <TabControl>
+          <TabItem Header="实际工作台">
+            <Border Classes="PreviewWorkbench" Classes.PreviewBackground="{Binding Appearance.BackgroundSettings.HasImage}"
+                    controls:BackgroundTransparencyScope.IsEnabled="{Binding Appearance.BackgroundSettings.HasImage}" ClipToBounds="True">
+              <Grid>
+                <Image Source="avares://ApixPress/Assets/Backgrounds/deepseek-workbench.png" Stretch="UniformToFill"
+                       IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
+                <Border Background="{StaticResource Brush.Background.App}"
+                        IsVisible="{Binding Appearance.BackgroundSettings.HasImage}"
+                        Opacity="{Binding Appearance.BackgroundSettings.OverlayOpacity}" />
+                <controls:QuickRequestWorkbenchView DataContext="{Binding Project}" />
+              </Grid>
+            </Border>
+          </TabItem>
           <TabItem Header="请求工作台">
+            <Grid>
+              <Image Source="avares://ApixPress/Assets/Backgrounds/deepseek-workbench.png" Stretch="UniformToFill"
+                     IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
+              <Border Background="{StaticResource Brush.Background.App}"
+                      IsVisible="{Binding Appearance.BackgroundSettings.HasImage}"
+                      Opacity="{Binding Appearance.BackgroundSettings.OverlayOpacity}" />
             <Grid RowDefinitions="Auto,Auto,*,Auto,*" RowSpacing="{StaticResource Space.3}" Margin="{StaticResource Pad.2}">
               <TextBlock Text="{Binding ProjectName}" Classes="SectionTitle" />
-              <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+              <Grid Grid.Row="1" Classes="PreviewUrlRow" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
                 <TextBlock Text="GET" VerticalAlignment="Center" FontWeight="Bold" Foreground="{StaticResource Brush.Method.Get}" />
                 <TextBox Grid.Column="1" Text="{Binding RequestUrl}" AutomationProperties.Name="请求地址" />
                 <Button Grid.Column="2" Classes="HttpSendButton" Content="发送" Command="{Binding SendCommand}" />
               </Grid>
               <Border Grid.Row="2" Classes="AppearancePreviewEditor">
-                <controls:RequestBodyEditor x:Name="PreviewRequestEditor" Text="{Binding RequestBody, Mode=TwoWay}"
-                                            AutomationProperties.Name="请求正文" />
+                <Grid>
+                  <Border Background="{StaticResource Brush.Background.CodeEditor}"
+                          IsVisible="{Binding !Appearance.BackgroundSettings.HasImage}" />
+                  <Border Background="{StaticResource Brush.Background.CodeEditor}" Opacity="0.35"
+                          IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
+                  <controls:RequestBodyEditor x:Name="PreviewRequestEditor" Text="{Binding RequestBody, Mode=TwoWay}"
+                                              AutomationProperties.Name="请求正文" />
+                </Grid>
               </Border>
               <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
                 <TextBlock Classes="SettingsGroupTitle" Text="响应" />
                 <TextBlock Grid.Column="1" Text="{Binding ResponseStatus}" Foreground="{StaticResource Brush.Status.Success.Text}" />
               </Grid>
               <Border Grid.Row="4" Classes="AppearancePreviewEditor">
-                <controls:ResponseBodyEditor x:Name="PreviewResponseEditor" Text="{Binding ResponseBody}"
-                                             AutomationProperties.Name="响应正文" />
+                <Grid>
+                  <Border Background="{StaticResource Brush.Background.CodeEditor}"
+                          IsVisible="{Binding !Appearance.BackgroundSettings.HasImage}" />
+                  <Border Background="{StaticResource Brush.Background.CodeEditor}" Opacity="0.35"
+                          IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
+                  <controls:ResponseBodyEditor x:Name="PreviewResponseEditor" Text="{Binding ResponseBody}"
+                                               AutomationProperties.Name="响应正文" />
+                </Grid>
               </Border>
+            </Grid>
             </Grid>
           </TabItem>
           <TabItem Header="首页">

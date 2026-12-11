@@ -52,7 +52,10 @@ public partial class ProjectTabViewModel : ViewModelBase,
         _fallbackWorkspaceTab = new RequestWorkspaceTabViewModel(filePickerService);
         _fallbackWorkspaceTab.ConfigureAsLanding();
         _messenger = new WeakReferenceMessenger();
-        _messenger.RegisterAll(this);
+        _messenger.Register<StatusMessageRequest>(this);
+        _messenger.Register<BusyStateChangedMessage>(this);
+        _messenger.Register<NavigationRequestMessage>(this);
+        _messenger.Register<WorkspaceStateChangedMessage>(this);
 
         var hostContext = new ProjectTabHostContext
         {

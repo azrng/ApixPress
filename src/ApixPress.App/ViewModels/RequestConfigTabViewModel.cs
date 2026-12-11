@@ -27,6 +27,8 @@ public partial class RequestConfigTabViewModel : ViewModelBase
         WriteIndented = true,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
+
+    private static readonly AppDocumentJsonSerializerContext FormattedJsonContext = new(FormattedJsonOptions);
     private string _jsonBodyFormatStatus = string.Empty;
     private string _bodyExampleTemplate = string.Empty;
 
@@ -337,7 +339,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
         try
         {
             using var document = JsonDocument.Parse(RequestBody);
-            RequestBody = JsonSerializer.Serialize(document.RootElement, FormattedJsonOptions);
+            RequestBody = JsonSerializer.Serialize(document.RootElement, FormattedJsonContext.JsonElement);
         }
         catch (JsonException)
         {

@@ -76,6 +76,7 @@
     <AvaloniaResource Include="Assets\AppIcon.ico" />
     <AvaloniaResource Include="Assets\AppLogo.png" />
     <AvaloniaResource Include="Assets\WorkspaceRequestFlow.png" />
+    <AvaloniaResource Include="Assets\Backgrounds\deepseek-workbench.png" />
   </ItemGroup>
 
   <!-- 发布瘦身：剔除纯诊断用途的原生文件（原生库 pdb、托管 pdb 读取器 DiaSymReader）。
