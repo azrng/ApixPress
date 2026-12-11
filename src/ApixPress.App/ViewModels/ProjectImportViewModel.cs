@@ -200,9 +200,6 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     private string importUrl = string.Empty;
 
     [ObservableProperty]
-    private string importUrlHistorySearchText = string.Empty;
-
-    [ObservableProperty]
     private bool isImportUrlHistoryOpen;
 
     [ObservableProperty]
@@ -346,7 +343,6 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
             return;
         }
 
-        ImportUrlHistorySearchText = string.Empty;
         IsImportUrlHistoryOpen = true;
     }
 

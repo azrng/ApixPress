@@ -99,7 +99,6 @@
                              MinimumPrefixLength="0"
                              IsTextCompletionEnabled="False"
                              IsDropDownOpen="{Binding IsImportUrlHistoryOpen, Mode=TwoWay}"
-                             SearchText="{Binding ImportUrlHistorySearchText, Mode=TwoWay}"
                              PlaceholderText="{Binding UrlWatermark}"
                              Text="{Binding ImportUrl, Mode=TwoWay}">
               <AutoCompleteBox.InnerRightContent>
