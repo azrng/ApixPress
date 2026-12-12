@@ -23,6 +23,8 @@ internal static class EndpointCatalog
 
         // 响应格式
         new("GET", "/json", "返回示例 JSON"),
+        new("GET", "/files/pdf", "带中文文件名的单页 PDF 附件"),
+        new("GET", "/files/zip", "包含同一份 PDF 的 ZIP 附件"),
         new("GET", "/xml", "返回示例 XML"),
         new("GET", "/html", "返回示例 HTML"),
         new("GET", "/text?lines=10", "返回纯文本，可指定行数"),

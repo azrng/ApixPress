@@ -766,6 +766,10 @@ public static class ViewModelSharedTestDoubles
 
     public sealed class FakeFilePickerService : IFilePickerService
     {
+        public string? ResponseSavePath { get; set; }
+        public Task<string?> PickResponseSavePathAsync(string suggestedFileName, CancellationToken cancellationToken) =>
+            Task.FromResult(ResponseSavePath);
+
         public string? PickProjectDataPackageFileResult { get; set; }
         public string? SaveProjectDataExportFileResult { get; set; }
         public string? SaveHtmlDocumentFileResult { get; set; }

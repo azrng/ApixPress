@@ -27,7 +27,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     public RequestWorkspaceTabViewModel(IFilePickerService? filePickerService = null)
     {
         ConfigTab = new RequestConfigTabViewModel(filePickerService);
-        ResponseSection = new ResponseSectionViewModel();
+        ResponseSection = new ResponseSectionViewModel(filePickerService);
 
         ConfigTab.PropertyChanged += OnConfigTabPropertyChanged;
         ConfigTab.PathParametersEdited += OnPathParametersEdited;

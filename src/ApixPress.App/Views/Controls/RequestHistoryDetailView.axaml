@@ -209,6 +209,7 @@
             <ContextMenu Classes="WorkspaceTabContextMenu">
               <MenuItem Classes="WorkspaceTabContextMenuItem"
                         Header="复制响应 Body"
+                        IsVisible="{Binding !HistoryPanel.SelectedResponseSection.HasAttachment}"
                         Command="{Binding Editor.CopyResponseBodyCommand}"
                         CommandParameter="{Binding HistoryPanel.SelectedResponseSection}">
                 <MenuItem.Icon>
@@ -251,6 +252,7 @@
                 <Button.Flyout>
                   <MenuFlyout Placement="BottomEdgeAlignedRight">
                     <MenuItem Header="复制响应 Body"
+                              IsVisible="{Binding !HistoryPanel.SelectedResponseSection.HasAttachment}"
                               Command="{Binding Editor.CopyResponseBodyCommand}"
                               CommandParameter="{Binding HistoryPanel.SelectedResponseSection}">
                       <MenuItem.Icon>
@@ -323,13 +325,19 @@
                 <TabItem Header="Body">
                   <!-- 大响应体不换行（改由横向滚动查看），避免 MB 级文本 Wrap 全文排版卡顿 -->
                   <Border Classes="HistoryResponseBodyCard">
-                    <TextBox Classes="HistoryResponseBodyText"
-                             AcceptsReturn="True"
-                             IsReadOnly="True"
-                             TextWrapping="NoWrap"
-                             VerticalContentAlignment="Top"
-                             Text="{Binding HistoryPanel.SelectedResponseSection.BodyText}"
-                             FontFamily="{StaticResource Font.Monospace}" />
+                    <Grid>
+                      <TextBox IsVisible="{Binding !HistoryPanel.SelectedResponseSection.HasAttachment}"
+                               Classes="HistoryResponseBodyText"
+                               AcceptsReturn="True"
+                               IsReadOnly="True"
+                               TextWrapping="NoWrap"
+                               VerticalContentAlignment="Top"
+                               Text="{Binding HistoryPanel.SelectedResponseSection.BodyText}"
+                               FontFamily="{StaticResource Font.Monospace}" />
+                      <Panel IsVisible="{Binding HistoryPanel.SelectedResponseSection.HasAttachment}">
+                        <views:ResponseFileView DataContext="{Binding HistoryPanel.SelectedResponseSection.Attachment}" />
+                      </Panel>
+                    </Grid>
                   </Border>
                 </TabItem>
                 <TabItem Header="Headers">
