@@ -40,14 +40,14 @@
               <TextBlock Text="反馈" />
             </ToggleButton>
             <ToggleButton Classes="SettingsNavButton"
-                          Command="{Binding ShellPanels.SettingsCenter.ShowAboutSettingsCommand}"
-                          IsChecked="{Binding ShellPanels.SettingsCenter.ShowAboutSettingsSection, Mode=OneWay}">
-              <TextBlock Text="关于" />
-            </ToggleButton>
-            <ToggleButton Classes="SettingsNavButton"
                           Command="{Binding ShellPanels.SettingsCenter.ShowSyncSettingsCommand}"
                           IsChecked="{Binding ShellPanels.SettingsCenter.ShowSyncSettingsSection, Mode=OneWay}">
               <TextBlock Text="云同步" />
+            </ToggleButton>
+            <ToggleButton Classes="SettingsNavButton"
+                          Command="{Binding ShellPanels.SettingsCenter.ShowAboutSettingsCommand}"
+                          IsChecked="{Binding ShellPanels.SettingsCenter.ShowAboutSettingsSection, Mode=OneWay}">
+              <TextBlock Text="关于" />
             </ToggleButton>
           </StackPanel>
         </Border>
