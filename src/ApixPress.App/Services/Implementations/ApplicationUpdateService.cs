@@ -325,6 +325,12 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
             // 登记文件损坏按无登记处理
         }
 
+        // 多个便携副本可能共用临时根目录，启动时只处理本程序的登记。
+        if (descriptor is { RestartExecutablePath.Length: > 0 } && !TargetsCurrentExecutable(descriptor))
+        {
+            return null;
+        }
+
         if (descriptor is null
             || string.IsNullOrWhiteSpace(descriptor.WorkspaceDirectory)
             || string.IsNullOrWhiteSpace(descriptor.ExtractDirectory) || !Directory.Exists(descriptor.ExtractDirectory)
@@ -407,6 +413,9 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
     {
         try
         {
+            if (!TargetsCurrentExecutable(pendingUpdate))
+                return false;
+
             var scriptPath = CreateApplyScript(pendingUpdate, _processIdProvider());
             var startInfo = new ProcessStartInfo
             {
@@ -423,6 +432,11 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
             return false;
         }
     }
+
+    private bool TargetsCurrentExecutable(AppUpdateStagedPackageDto descriptor) =>
+        _processPathProvider() is { Length: > 0 } executablePath
+        && string.Equals(executablePath, descriptor.RestartExecutablePath, StringComparison.OrdinalIgnoreCase)
+        && string.Equals(Path.GetDirectoryName(executablePath), descriptor.TargetDirectory, StringComparison.OrdinalIgnoreCase);
 
     private string GetStagingRoot()
     {

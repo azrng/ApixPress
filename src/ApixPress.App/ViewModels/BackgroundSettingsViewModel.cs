@@ -68,7 +68,6 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
     private bool isLoading;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanReset))]
     private string error = string.Empty;
 
     [ObservableProperty]
@@ -78,13 +77,14 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
     public string OverlayText => $"{OverlayPercent:0}%";
 
     public bool HasAdditionalPageBackground => ShowOnAdditionalPages && HasImage;
-    public bool CanReset => HasImage || IsLoading || (Error.Length > 0 && _savedId.Length > 0);
+    public bool CanReset => HasImage || IsLoading || _selectedId.Length > 0;
 
     internal async Task LoadAsync(string? id, int overlay, bool showOnAdditionalPages = false)
     {
         if (_disposed) return;
         _savedId = id ?? string.Empty;
         _selectedId = _savedId;
+        OnPropertyChanged(nameof(CanReset));
         _loadingSettings = true;
         OverlayPercent = overlay is >= 50 and <= 90 ? overlay : 75;
         ShowOnAdditionalPages = showOnAdditionalPages;
@@ -198,6 +198,7 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
         SelectedPreset = null;
         ImageStatus = "未选择图片";
         Error = string.Empty;
+        OnPropertyChanged(nameof(CanReset));
         _ = SaveAsync();
     }
 

@@ -461,6 +461,43 @@ public sealed class ApplicationUpdateServiceTests
     }
 
     [Fact]
+    public void OtherPortableCopy_ShouldNotReadApplyOrClearTheStagedUpdate()
+    {
+        var configuration = CreateConfiguration();
+        using var httpClient = new HttpClient(new FakeHttpMessageHandler("[]"));
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ApixPress-update-tests-{Guid.NewGuid():N}");
+        WriteStagedDescriptor(tempRoot, targetVersion: "1.2.0.0");
+
+        try
+        {
+            var owner = CreatePendingTestService(configuration, httpClient, tempRoot);
+            var pending = owner.TryReadPendingUpdate("1.1.0.0");
+            Assert.NotNull(pending);
+
+            var scriptStarted = false;
+            var otherDirectory = Path.Combine(tempRoot, "other-copy");
+            var otherCopy = new ApplicationUpdateService(configuration, httpClient,
+                _ =>
+                {
+                    scriptStarted = true;
+                    return null;
+                },
+                () => Path.Combine(otherDirectory, "ApixPress.exe"), () => 9528, () => otherDirectory, () => tempRoot);
+
+            Assert.Null(otherCopy.TryReadPendingUpdate("1.1.0.0"));
+            Assert.Null(otherCopy.TryReadPendingUpdate("1.3.0.0"));
+            Assert.False(otherCopy.TryApplyPendingUpdate(pending));
+            Assert.False(scriptStarted);
+            Assert.NotNull(owner.TryReadPendingUpdate("1.1.0.0"));
+            Assert.True(Directory.Exists(pending.ExtractDirectory));
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
     public void TryReadPendingUpdate_ShouldCleanupWhenTargetNotNewerThanCurrent()
     {
         var configuration = CreateConfiguration();

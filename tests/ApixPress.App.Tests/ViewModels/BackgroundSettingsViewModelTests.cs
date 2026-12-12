@@ -114,6 +114,9 @@ public sealed class BackgroundSettingsViewModelTests
         Assert.False(viewModel.HasAdditionalPageBackground);
         Assert.Empty(saved);
 
+        await viewModel.ChooseCommand.ExecuteAsync(null);
+        Assert.True(viewModel.CanReset);
+
         viewModel.ShowOnAdditionalPages = false;
         Assert.Equal(("missing.jpg", false), saved.Last());
         viewModel.ResetCommand.Execute(null);
