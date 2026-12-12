@@ -483,6 +483,9 @@ public sealed class WorkbenchLayoutTests
             && element.Attribute("Command")?.Value == "{Binding ActivateCommand}");
         var save = Assert.Single(document.Descendants(), element => HasClass(element, "DialogPrimaryButton"));
         Assert.Equal("{Binding SaveCommand}", save.Attribute("Command")?.Value);
+        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "KeyBinding"
+            && element.Attribute("Gesture")?.Value == "Ctrl+S"
+            && element.Attribute("Command")?.Value == save.Attribute("Command")?.Value);
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
             && element.Attribute("Command")?.Value == "{Binding SaveAllCommand}");
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "PopConfirm"
@@ -1043,6 +1046,14 @@ public sealed class WorkbenchLayoutTests
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
             && (element.Attribute("Command")?.Value ?? string.Empty).Contains("LoadMoreHistoryCommand"));
         Assert.Contains("HistoryLoadMoreErrorText", markup);
+        var search = Assert.Single(document.Descendants(), element => element.Name.LocalName == "TextBox"
+            && element.Attribute("Text")?.Value?.Contains("HistoryPanel.SearchText") == true);
+        Assert.Contains(search.Descendants(), element => element.Name.LocalName == "Button"
+            && element.Attribute("Command")?.Value == "{Binding HistoryPanel.ClearSearchCommand}"
+            && element.Attribute("IsVisible")?.Value == "{Binding HistoryPanel.HasSearchText}");
+        Assert.Contains(search.Descendants(), element => element.Name.LocalName == "KeyBinding"
+            && element.Attribute("Gesture")?.Value == "Escape"
+            && element.Attribute("Command")?.Value == "{Binding HistoryPanel.ClearSearchCommand}");
     }
 
     [Fact]

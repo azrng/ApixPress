@@ -347,10 +347,27 @@
         </Grid>
 
         <TextBox Grid.Row="1"
+                 x:Name="HistorySearchInput"
                  Classes="ProjectSidebarSearchBox"
+                 MinHeight="40"
+                 Padding="12,2"
+                 VerticalContentAlignment="Center"
                  PlaceholderText="搜索方法、URL 或状态码"
                  Text="{Binding HistoryPanel.SearchText, Mode=TwoWay}"
                  IsVisible="{Binding HistoryPanel.ShowHistorySearchBox}">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Escape" Command="{Binding HistoryPanel.ClearSearchCommand}" />
+          </TextBox.KeyBindings>
+          <TextBox.InnerRightContent>
+            <Button Classes="ProjectWorkspaceToolbarIconButton"
+                    Content="×"
+                    Foreground="{StaticResource Brush.Text.Secondary}"
+                    IsVisible="{Binding HistoryPanel.HasSearchText}"
+                    AutomationProperties.Name="清除历史搜索"
+                    ToolTip.Tip="清除历史搜索（Esc）"
+                    Command="{Binding HistoryPanel.ClearSearchCommand}"
+                    Click="OnClearHistorySearchClick" />
+          </TextBox.InnerRightContent>
           <TextBox.InnerLeftContent>
             <TextBlock Margin="10,0,2,0"
                        VerticalAlignment="Center"

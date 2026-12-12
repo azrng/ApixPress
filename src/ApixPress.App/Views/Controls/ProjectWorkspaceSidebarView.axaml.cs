@@ -49,6 +49,8 @@ public partial class ProjectWorkspaceSidebarView : UserControl
         _browseOffset = null;
     }
 
+    private void OnClearHistorySearchClick(object? sender, RoutedEventArgs e) => HistorySearchInput.Focus();
+
     // 用例计数芯片：打开该接口的用例抽屉（对齐原型 08 树节点计数开抽屉）
     private void OnOpenUseCasesClick(object? sender, RoutedEventArgs e)
     {

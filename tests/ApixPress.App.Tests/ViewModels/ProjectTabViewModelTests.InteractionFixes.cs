@@ -45,6 +45,38 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal(0, execution.SendCallCount);
     }
 
+    [Fact]
+    public async Task PastingCurlWhileSending_ShouldOpenDraftAndKeepResponseOnOriginalTab()
+    {
+        var pending = new TaskCompletionSource<IResultModel<ResponseSnapshotDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var execution = new FakeRequestExecutionService { PendingSendResult = pending };
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestExecutionService: execution);
+        await project.InitializeAsync();
+        project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        var original = project.ActiveWorkspaceTab!;
+        original.RequestUrl = "https://example.test/first";
+        var send = project.SendRequestCommand.ExecuteAsync(null);
+
+        try
+        {
+            Assert.True(original.ResponseSection.IsLoading);
+            Assert.True(project.TryImportPastedCurl("curl 'https://example.test/second'", original));
+            Assert.NotSame(original, project.ActiveWorkspaceTab);
+            Assert.Equal("https://example.test/second", project.ActiveWorkspaceTab!.RequestUrl);
+            Assert.Equal("https://example.test/first", original.RequestUrl);
+            Assert.True(original.ResponseSection.IsLoading);
+            Assert.Equal(1, execution.SendCallCount);
+        }
+        finally
+        {
+            pending.SetResult(ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto { Content = "原请求响应" }));
+            await send;
+        }
+
+        Assert.Equal("原请求响应", original.ResponseSection.BodyText);
+        Assert.False(project.ActiveWorkspaceTab!.ResponseSection.HasResponse);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

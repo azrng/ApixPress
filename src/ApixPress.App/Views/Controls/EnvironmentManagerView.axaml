@@ -8,6 +8,9 @@
              Width="{StaticResource Size.Dialog.EnvironmentManager.Width}"
              Height="{StaticResource Size.Dialog.EnvironmentManager.Height}"
              SizeChanged="OnSizeChanged">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+  </UserControl.KeyBindings>
   <UserControl.Styles>
     <Style Selector="Border.EnvironmentManagerList">
       <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
@@ -169,6 +172,7 @@
               <Button Grid.Column="1" Classes="DialogSecondaryButton" Content="关闭" Command="{Binding CloseCommand}" />
               <Button Grid.Column="2" Classes="DialogSecondaryButton" Content="保存全部修改" Command="{Binding SaveAllCommand}" />
               <Button Grid.Column="3" Classes="DialogPrimaryButton" Content="保存此环境"
+                      ToolTip.Tip="保存此环境（Ctrl+S）"
                       IsEnabled="{Binding EditingEnvironment.HasUnsavedChanges}" Command="{Binding SaveCommand}" />
             </Grid>
           </Border>

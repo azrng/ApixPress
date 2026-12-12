@@ -283,7 +283,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
     internal bool TryImportPastedCurl(string text, RequestWorkspaceTabViewModel source)
     {
         if (!CurlPasteParser.IsCurlCommand(text)) return false;
-        if (IsDisposed || !ReferenceEquals(source, ActiveWorkspaceTab) || source.ResponseSection.IsLoading) return true;
+        if (IsDisposed || !ReferenceEquals(source, ActiveWorkspaceTab)) return true;
 
         RequestSnapshotDto snapshot;
         bool followRedirects;
@@ -299,7 +299,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
             return true;
         }
 
-        var reuse = source.IsQuickRequestTab && source.CanReuseForWorkspaceNavigation
+        var reuse = source.IsQuickRequestTab && !source.ResponseSection.IsLoading && source.CanReuseForWorkspaceNavigation
             && string.IsNullOrEmpty(source.EditingQuickRequestId) && string.IsNullOrWhiteSpace(source.RequestUrl)
             && source.ConfigTab.AuthPanel?.HasTemporaryCredential != true && !source.ResponseSection.HasResponse;
         var target = reuse ? source : Workspace.ReuseActiveLandingOrCreateWorkspace();
