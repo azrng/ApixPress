@@ -17,9 +17,11 @@ public interface IApiWorkspaceService
 
     Task<IResultModel<ApiImportPreviewDto>> PreviewImportFromFileAsync(string projectId, string filePath, CancellationToken cancellationToken);
 
-    Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url, CancellationToken cancellationToken);
+    Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url,
+        CancellationToken cancellationToken, bool skipExisting = false);
 
-    Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath, CancellationToken cancellationToken);
+    Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath,
+        CancellationToken cancellationToken, bool skipExisting = false);
 
     Task DeleteImportedHttpInterfacesAsync(string projectId, IReadOnlyList<RequestCaseDto> requestCases, CancellationToken cancellationToken);
 }

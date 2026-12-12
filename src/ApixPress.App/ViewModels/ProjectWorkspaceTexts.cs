@@ -114,6 +114,7 @@ internal static class ImportTexts
     public const string PackageUnexpectedFailureFallback = "项目数据包导入失败，应用已阻止异常继续扩散。";
     public const string ExportFailureFallback = "项目数据导出失败，请检查导出路径后重试。";
     public const string OverwriteCancelled = "已取消本次覆盖导入。";
+    public const string AllInterfacesSkipped = "所有接口均已存在，已跳过本次导入。";
     public const string OverwritePendingShellStatus = "检测到同路径接口，等待确认是否更新接口定义。";
     public const string PackageOverwritePendingShellStatus = "检测到同路径接口，等待确认是否导入项目数据包中的最新定义。";
     public const string OverwriteDetailPrefix = "同路径接口会更新为最新定义，当前已保存的用例不会因本次导入被自动删除。";

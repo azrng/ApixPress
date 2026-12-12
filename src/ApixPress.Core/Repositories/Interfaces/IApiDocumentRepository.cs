@@ -24,5 +24,6 @@ public interface IApiDocumentRepository
         IReadOnlyList<ApiEndpointEntity> endpoints,
         IReadOnlyList<RequestParameterEntity> parameters,
         CancellationToken cancellationToken,
-        IReadOnlyList<RequestCaseEntity>? requestCases = null);
+        IReadOnlyList<RequestCaseEntity>? requestCases = null,
+        bool requireNewEndpoints = false);
 }

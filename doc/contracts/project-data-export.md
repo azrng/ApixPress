@@ -41,3 +41,7 @@ requirement_doc: ../requirements/project-data-export.md
 - 请求快照的 `FormFields` 保留禁用行与文件引用，文件内容不写入包内。旧快照缺少此字段时仍兼容 `BodyContent`。
 - 旧备份缺少新增范围数据时按空集合兼容，不因反序列化缺字段失败。
 - HTML/Markdown 是发布文档，不作为可导入备份格式；不新增对应导入契约。
+
+## 冲突处理
+
+`ImportPackageAsync`、`ImportFromFileAsync` 和 `ImportFromUrlAsync` 的 `skipExisting` 默认关闭，沿用覆盖逻辑。开启时按预览使用的请求方法与路径匹配已有接口，只写入新接口和对应的参数、用例。所有接口均跳过时返回成功且 `ApiDocumentDto.ImportSkipped` 为真，此时没有新文档 ID，调用方不更新环境地址。

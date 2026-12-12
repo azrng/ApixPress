@@ -211,12 +211,14 @@ public sealed partial class MainWindowViewModelTests
             return Task.FromResult<IResultModel<ApiImportPreviewDto>>(ResultModel<ApiImportPreviewDto>.Failure("未实现"));
         }
 
-        public Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url, CancellationToken cancellationToken)
+        public Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url,
+            CancellationToken cancellationToken, bool skipExisting = false)
         {
             return Task.FromResult<IResultModel<ApiDocumentDto>>(ResultModel<ApiDocumentDto>.Failure("未实现"));
         }
 
-        public Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath, CancellationToken cancellationToken)
+        public Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath,
+            CancellationToken cancellationToken, bool skipExisting = false)
         {
             return Task.FromResult<IResultModel<ApiDocumentDto>>(ResultModel<ApiDocumentDto>.Failure("未实现"));
         }

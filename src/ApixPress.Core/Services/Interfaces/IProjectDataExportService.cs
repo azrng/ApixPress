@@ -38,5 +38,6 @@ public interface IProjectDataExportService
 
     Task<IResultModel<ApiImportPreviewDto>> PreviewImportPackageAsync(string projectId, string filePath, CancellationToken cancellationToken);
 
-    Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath, CancellationToken cancellationToken);
+    Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath,
+        CancellationToken cancellationToken, bool skipExisting = false);
 }

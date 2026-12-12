@@ -89,7 +89,8 @@ public sealed class ApiWorkspaceService : IApiWorkspaceService, ITransientDepend
         return document is null ? null : ToDocumentDto(document);
     }
 
-    public async Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url, CancellationToken cancellationToken)
+    public async Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url,
+        CancellationToken cancellationToken, bool skipExisting = false)
     {
         try
         {
@@ -100,12 +101,12 @@ public sealed class ApiWorkspaceService : IApiWorkspaceService, ITransientDepend
 
             if (_preparedImportCache.TryTake(projectId, "URL", url, out var preparedGraph, out _))
             {
-                return await ImportPreparedGraphAsync(projectId, preparedGraph, cancellationToken);
+                return await ImportPreparedGraphAsync(projectId, preparedGraph, skipExisting, cancellationToken);
             }
 
             var json = await PerfLog.MeasureAsync("导入·URL下载",
                 () => _sourceReader.ReadFromUrlAsync(targetUri, cancellationToken));
-            return await ImportCoreAsync(projectId, "URL", url, json, cancellationToken);
+            return await ImportCoreAsync(projectId, "URL", url, json, skipExisting, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -170,17 +171,18 @@ public sealed class ApiWorkspaceService : IApiWorkspaceService, ITransientDepend
         }
     }
 
-    public async Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath, CancellationToken cancellationToken)
+    public async Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath,
+        CancellationToken cancellationToken, bool skipExisting = false)
     {
         try
         {
             if (_preparedImportCache.TryTake(projectId, "FILE", filePath, out var preparedGraph, out _))
             {
-                return await ImportPreparedGraphAsync(projectId, preparedGraph, cancellationToken);
+                return await ImportPreparedGraphAsync(projectId, preparedGraph, skipExisting, cancellationToken);
             }
 
             var json = await _sourceReader.ReadFromFileAsync(filePath, cancellationToken);
-            return await ImportCoreAsync(projectId, "FILE", filePath, json, cancellationToken);
+            return await ImportCoreAsync(projectId, "FILE", filePath, json, skipExisting, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -245,13 +247,14 @@ public sealed class ApiWorkspaceService : IApiWorkspaceService, ITransientDepend
         await _apiDocumentRepository.DeleteEndpointsByIdsAsync(endpointIds, cancellationToken);
     }
 
-    private async Task<IResultModel<ApiDocumentDto>> ImportCoreAsync(string projectId, string sourceType, string sourceValue, string json, CancellationToken cancellationToken)
+    private async Task<IResultModel<ApiDocumentDto>> ImportCoreAsync(string projectId, string sourceType, string sourceValue,
+        string json, bool skipExisting, CancellationToken cancellationToken)
     {
         try
         {
             var graph = await PerfLog.MeasureAsync("导入·OpenAPI解析",
                 () => Task.Run(() => _parseDocument(json, sourceType, sourceValue), cancellationToken));
-            return await ImportPreparedGraphAsync(projectId, graph, cancellationToken);
+            return await ImportPreparedGraphAsync(projectId, graph, skipExisting, cancellationToken);
         }
         catch (BaseException exception)
         {
@@ -299,12 +302,30 @@ public sealed class ApiWorkspaceService : IApiWorkspaceService, ITransientDepend
     private async Task<IResultModel<ApiDocumentDto>> ImportPreparedGraphAsync(
         string projectId,
         ParsedDocumentGraph graph,
+        bool skipExisting,
         CancellationToken cancellationToken)
     {
+        var endpoints = graph.Endpoints;
+        var parameters = graph.Parameters;
+        if (skipExisting)
+        {
+            var existing = OpenApiImportPreviewBuilder.BuildExistingEndpointKeys(
+                await _apiDocumentRepository.GetEndpointsByProjectIdAsync(projectId, cancellationToken));
+            endpoints = endpoints.Where(item => !existing.Contains(OpenApiImportPreviewBuilder.BuildImportedEndpointKey(item))).ToList();
+            if (endpoints.Count == 0)
+            {
+                return ResultModel<ApiDocumentDto>.Success(new ApiDocumentDto { ProjectId = projectId, ImportSkipped = true });
+            }
+
+            var importedIds = endpoints.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            parameters = parameters.Where(item => importedIds.Contains(item.EndpointId)).ToList();
+        }
+
         graph.Document.ProjectId = projectId;
         await PerfLog.MeasureAsync(
-            $"导入·入库(端点{graph.Endpoints.Count})",
-            () => _apiDocumentRepository.SaveDocumentGraphAsync(graph.Document, graph.Endpoints, graph.Parameters, cancellationToken));
+            $"导入·入库(端点{endpoints.Count})",
+            () => _apiDocumentRepository.SaveDocumentGraphAsync(graph.Document, endpoints, parameters, cancellationToken,
+                requireNewEndpoints: skipExisting));
         return ResultModel<ApiDocumentDto>.Success(ToDocumentDto(graph.Document));
     }
 

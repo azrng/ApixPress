@@ -996,7 +996,8 @@ public static class ViewModelSharedTestDoubles
             return Task.FromResult(PreviewImportResult);
         }
 
-        public Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath, CancellationToken cancellationToken)
+        public Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath,
+            CancellationToken cancellationToken, bool skipExisting = false)
         {
             LastImportProjectId = projectId;
             LastImportFilePath = filePath;

@@ -751,7 +751,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         }
     }
 
-    public async Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath, CancellationToken cancellationToken)
+    public async Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath,
+        CancellationToken cancellationToken, bool skipExisting = false)
     {
         try
         {
@@ -778,16 +779,34 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             var endpointMaps = package.Interfaces
                 .Select(item => BuildEndpointMap(documentId, item))
                 .ToList();
-
             var existing = await _requestCaseService.GetCasesAsync(projectId, cancellationToken);
+            if (skipExisting)
+            {
+                var existingKeys = OpenApiImportPreviewBuilder.BuildExistingEndpointKeys(
+                    await _apiDocumentRepository.GetEndpointsByProjectIdAsync(projectId, cancellationToken));
+                var interfaces = existing.Where(IsHttpInterface).ToList();
+                existingKeys.UnionWith(interfaces.Select(item => item.RequestSnapshot.EndpointId));
+                // 原项目的备份还可按主键匹配，路径发生变化时也不能借此覆盖已保存的接口。
+                var originalIds = string.Equals(projectId, package.Project.Id, StringComparison.OrdinalIgnoreCase)
+                    ? interfaces.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                    : null;
+                endpointMaps.RemoveAll(map => originalIds?.Contains(map.Source.Id) == true
+                    || existingKeys.Contains(OpenApiImportPreviewBuilder.BuildImportedEndpointKey(map.Endpoint)));
+                if (endpointMaps.Count == 0)
+                {
+                    return ResultModel<ApiDocumentDto>.Success(new ApiDocumentDto { ProjectId = projectId, ImportSkipped = true });
+                }
+            }
+
             var requests = await Task.Run(
-                () => BuildPackageRequests(document, package, endpointMaps, existing), cancellationToken);
+                () => BuildPackageRequests(document, package, endpointMaps, existing, skipExisting), cancellationToken);
             await _apiDocumentRepository.SaveDocumentGraphAsync(
                 document,
                 endpointMaps.Select(item => item.Endpoint).ToList(),
                 endpointMaps.SelectMany(item => item.Parameters).ToList(),
                 cancellationToken,
-                requests);
+                requests,
+                requireNewEndpoints: skipExisting);
 
             return ResultModel<ApiDocumentDto>.Success(new ApiDocumentDto
             {
@@ -1714,7 +1733,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
 
     private static List<RequestCaseEntity> BuildPackageRequests(
         ApiDocumentEntity document, ProjectDataExportPackageDto package,
-        IReadOnlyList<EndpointMap> endpoints, IReadOnlyList<RequestCaseDto> existing)
+        IReadOnlyList<EndpointMap> endpoints, IReadOnlyList<RequestCaseDto> existing, bool skipExisting)
     {
         // 只复用目标项目查到的主键。包内 ID 用于解析父子关系和识别同一来源的重复导入。
         var sameProject = string.Equals(package.Project.Id, document.ProjectId, StringComparison.OrdinalIgnoreCase);
@@ -1731,7 +1750,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         var requests = new List<RequestCaseEntity>();
 
         // 沿用文档导入的匹配规则：同方法、路径的接口取最后一条，所有对应的用例都指向该接口。
-        foreach (var group in endpoints.GroupBy(item => BuildImportedEndpointKey(item.Endpoint.Method, item.Endpoint.Path),
+        foreach (var group in endpoints.GroupBy(item => OpenApiImportPreviewBuilder.BuildImportedEndpointKey(item.Endpoint),
                      StringComparer.OrdinalIgnoreCase))
         {
             var (source, endpoint, _) = group.Last();
@@ -1765,11 +1784,22 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
 
         foreach (var source in package.TestCases)
         {
-            var parent = parents[source.ParentId];
+            // 加载时已经校验父子关系，缺少映射表示整个父接口被跳过。
+            if (!parents.TryGetValue(source.ParentId, out var parent))
+            {
+                continue;
+            }
+
             var target = bySource.GetValueOrDefault(source.Id);
             if (sameProject && byId.TryGetValue(source.Id, out var original) && IsHttpCase(original))
             {
                 target = original;
+            }
+
+            // 来源用例可能在导出前被挪到新接口下，跳过模式不能改变目标项目中已有用例的归属。
+            if (skipExisting && target is not null)
+            {
+                continue;
             }
 
             requests.Add(new RequestCaseEntity
@@ -1809,13 +1839,13 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             })
             .ToList();
         var existingEndpointByKey = existingEndpoints
-            .GroupBy(endpoint => BuildConflictKey(endpoint.Method, endpoint.Path), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(endpoint => OpenApiImportPreviewBuilder.BuildImportedEndpointKey(endpoint.Method, endpoint.Path), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         var conflicts = importedEndpoints
             .Select(item => new
             {
                 Imported = item,
-                Existing = existingEndpointByKey.GetValueOrDefault(BuildConflictKey(item.Method, item.Path))
+                Existing = existingEndpointByKey.GetValueOrDefault(OpenApiImportPreviewBuilder.BuildImportedEndpointKey(item.Method, item.Path))
             })
             .Where(item => item.Existing is not null)
             .Select(item => new ApiImportConflictDto
@@ -1840,11 +1870,6 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             ConflictCount = conflicts.Count,
             ConflictItems = conflicts
         };
-    }
-
-    private static string BuildConflictKey(string method, string path)
-    {
-        return $"{method}\u0000{path}";
     }
 
     private static EndpointMap BuildEndpointMap(string documentId, ProjectDataExportEntryDto source)
@@ -1916,11 +1941,6 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
     private static string NormalizePath(string path)
     {
         return string.IsNullOrWhiteSpace(path) ? "/" : path.Trim();
-    }
-
-    private static string BuildImportedEndpointKey(string method, string path)
-    {
-        return $"swagger-import:{NormalizeMethod(method)} {NormalizePath(path)}";
     }
 
     private static string ResolveDocumentName(ProjectDataExportPackageDto package, string filePath)

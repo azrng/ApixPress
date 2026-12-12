@@ -317,7 +317,8 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
         IReadOnlyList<ApiEndpointEntity> endpoints,
         IReadOnlyList<RequestParameterEntity> parameters,
         CancellationToken cancellationToken,
-        IReadOnlyList<RequestCaseEntity>? requestCases = null)
+        IReadOnlyList<RequestCaseEntity>? requestCases = null,
+        bool requireNewEndpoints = false)
     {
         if (requestCases?.Any(item => item.ProjectId != document.ProjectId) == true)
         {
@@ -365,6 +366,12 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
             using var transaction = connection.BeginTransaction();
 
             var conflictingEndpointIds = await LoadConflictingEndpointIdsAsync(connection, transaction, document.ProjectId, endpoints, cancellationToken);
+            // 跳过模式已在入库前过滤冲突。若此时其他操作又写入了同一路径，不能退回覆盖模式。
+            if (requireNewEndpoints && conflictingEndpointIds.Count > 0)
+            {
+                throw new InvalidOperationException("目标项目的接口已变化，请重新预览后再导入。");
+            }
+
             if (conflictingEndpointIds.Count > 0)
             {
                 foreach (var batch in conflictingEndpointIds.Chunk(250))

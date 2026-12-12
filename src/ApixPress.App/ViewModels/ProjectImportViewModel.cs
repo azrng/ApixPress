@@ -429,7 +429,8 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
 
         await ImportSwaggerAsync(
             cancellationToken => _apiWorkspaceService.PreviewImportFromFileAsync(_projectId, SelectedImportFilePath.Trim(), cancellationToken),
-            cancellationToken => _apiWorkspaceService.ImportFromFileAsync(_projectId, SelectedImportFilePath.Trim(), cancellationToken),
+            cancellationToken => _apiWorkspaceService.ImportFromFileAsync(
+                _projectId, SelectedImportFilePath.Trim(), cancellationToken, SkipSameNameInterfaces),
             document => ImportTexts.FormatFileImportSuccess(document.Name),
             ImportTexts.PreviewLocalBusyText,
             ImportTexts.ImportLocalBusyText,
@@ -456,7 +457,8 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
 
         await ImportSwaggerAsync(
             cancellationToken => _apiWorkspaceService.PreviewImportFromUrlAsync(_projectId, importTargetUrl, cancellationToken),
-            cancellationToken => _apiWorkspaceService.ImportFromUrlAsync(_projectId, importTargetUrl, cancellationToken),
+            cancellationToken => _apiWorkspaceService.ImportFromUrlAsync(
+                _projectId, importTargetUrl, cancellationToken, SkipSameNameInterfaces),
             document => ImportTexts.FormatUrlImportSuccess(document.Name),
             ImportTexts.PreviewUrlBusyText,
             ImportTexts.ImportUrlBusyText,
@@ -481,7 +483,8 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
 
         await ImportSwaggerAsync(
             cancellationToken => _projectDataExportService.PreviewImportPackageAsync(_projectId, filePath, cancellationToken),
-            cancellationToken => _projectDataExportService.ImportPackageAsync(_projectId, filePath, cancellationToken),
+            cancellationToken => _projectDataExportService.ImportPackageAsync(
+                _projectId, filePath, cancellationToken, SkipSameNameInterfaces),
             document => ImportTexts.FormatPackageImportSuccess(document.Name),
             ImportTexts.PreviewPackageBusyText,
             ImportTexts.ImportPackageBusyText,
@@ -982,6 +985,14 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
                 SetImportDataStatus(failureMessage, ImportStatusStates.Error);
                 _messenger.Send(new StatusMessageRequest(failureMessage));
             PublishGlobalNotification(operationTexts.FailureNotificationTitle, failureMessage, NotificationType.Error);
+            return;
+        }
+
+        if (result.Data.ImportSkipped)
+        {
+            ClearPendingImportConfirmation();
+            SetImportDataStatus(ImportTexts.AllInterfacesSkipped, ImportStatusStates.Info);
+            _messenger.Send(new StatusMessageRequest(ImportTexts.AllInterfacesSkipped));
             return;
         }
 
