@@ -7,6 +7,35 @@ namespace ApixPress.App.Tests.ViewModels;
 
 public sealed partial class ProjectTabViewModelTests
 {
+    private static void AssertAdditionalPageBackgroundFollowsSharedSettings()
+    {
+        using var settings = new BackgroundSettingsViewModel(() => Task.FromResult<string?>(null));
+        var scope = new Grid();
+        WorkspaceBackgroundLayer.SetSettings(scope, settings);
+        UserControl[] pages = [new MainWindowHomeView(), new WorkspaceLandingView(), new RequestHistoryDetailView()];
+        var surfaces = pages.Select(page => Assert.IsType<Grid>(page.Content)).ToArray();
+        var layers = surfaces.Select(surface => Assert.Single(surface.Children.OfType<WorkspaceBackgroundLayer>())).ToArray();
+        foreach (var page in pages)
+            scope.Children.Add(page);
+
+        settings.LoadAsync("preset:doubao", 75).GetAwaiter().GetResult();
+        Assert.All(surfaces, surface => Assert.DoesNotContain("WorkspaceBackgroundEnabled", surface.Classes));
+        Assert.All(layers, layer => Assert.False(Assert.IsType<Grid>(layer.Content).IsVisible));
+
+        settings.ShowOnAdditionalPages = true;
+        Assert.All(surfaces, surface => Assert.Contains("WorkspaceBackgroundEnabled", surface.Classes));
+        Assert.All(layers, layer =>
+        {
+            Assert.Same(settings, layer.DataContext);
+            Assert.True(Assert.IsType<Grid>(layer.Content).IsVisible);
+            Assert.False(layer.IsHitTestVisible);
+        });
+
+        settings.ResetCommand.Execute(null);
+        Assert.All(surfaces, surface => Assert.DoesNotContain("WorkspaceBackgroundEnabled", surface.Classes));
+        Assert.All(layers, layer => Assert.False(Assert.IsType<Grid>(layer.Content).IsVisible));
+    }
+
     [Fact]
     public void ContentHost_ShouldSurviveRepeatedContentModeSwitches()
     {

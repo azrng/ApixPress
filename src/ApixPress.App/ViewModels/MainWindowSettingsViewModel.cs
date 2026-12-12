@@ -71,8 +71,13 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 return files?.FirstOrDefault() is { } file ? await backgroundStore.ImportAsync(file.Path) : null;
             },
             async id => await backgroundStore.LoadAsync(id),
-            async (id, overlay) => (await _appShellSettingsService.UpdateAsync(
-                current => WithAppearance(current, current, id, overlay), CancellationToken.None)).IsSuccess,
+            async (id, overlay, showOnAdditionalPages) => (await _appShellSettingsService.UpdateAsync(
+                current => current with
+                {
+                    BackgroundImageFileName = id,
+                    BackgroundOverlayPercent = overlay,
+                    BackgroundOnAdditionalPages = showOnAdditionalPages
+                }, CancellationToken.None)).IsSuccess,
             backgroundStore.DeleteManaged,
             Services.Implementations.BackgroundImageStore.Presets);
         RequestProxy = new RequestProxySettingsViewModel(appShellSettingsService);
@@ -972,7 +977,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 : settings.AccentTheme;
             Appearance.Load(settings);
             if (Appearance.BackgroundSettings is { } background)
-                await background.LoadAsync(settings.BackgroundImageFileName, settings.BackgroundOverlayPercent);
+                await background.LoadAsync(settings.BackgroundImageFileName, settings.BackgroundOverlayPercent,
+                    settings.BackgroundOnAdditionalPages);
             FeedbackMaskNames = settings.FeedbackMaskNames;
             FeedbackIncludeLogs = settings.FeedbackIncludeLogs;
             ApplySyncSettings(settings);
@@ -1005,7 +1011,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         try
         {
             var result = await _appShellSettingsService.UpdateAsync(
-                current => WithAppearance(current, appearance), CancellationToken.None);
+                current => current with { SkinId = appearance.SkinId, AccentTheme = appearance.AccentTheme },
+                CancellationToken.None);
             return result.IsSuccess;
         }
         catch (Exception)
@@ -1013,18 +1020,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             GeneralSettingsSaveStatus = "外观设置未保存。";
             return false;
         }
-    }
-
-    private static AppShellSettingsDto WithAppearance(AppShellSettingsDto current, AppShellSettingsDto appearance,
-        string? backgroundId = null, int? backgroundOverlay = null)
-    {
-        return current with
-        {
-            SkinId = appearance.SkinId,
-            AccentTheme = appearance.AccentTheme,
-            BackgroundImageFileName = backgroundId ?? current.BackgroundImageFileName,
-            BackgroundOverlayPercent = backgroundOverlay ?? current.BackgroundOverlayPercent
-        };
     }
 
     private void TriggerShellSettingsSave()

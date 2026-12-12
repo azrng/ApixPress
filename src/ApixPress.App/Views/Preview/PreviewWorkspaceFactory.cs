@@ -7,11 +7,12 @@ namespace ApixPress.App.Views.Preview;
 
 internal static class PreviewWorkspaceFactory
 {
-    internal static ProjectTabViewModel Create(IAppearancePreviewData data, bool isHttpInterface = false)
+    internal static ProjectTabViewModel Create(
+        IAppearancePreviewData data, bool isHttpInterface = false, IRequestHistoryService? historyService = null)
     {
         var workspace = new ProjectTabViewModel(
             new ProjectWorkspaceItemViewModel { Id = "preview", Name = data.ProjectName },
-            Fake<IRequestExecutionService>(), Fake<IRequestCaseService>(), Fake<IRequestHistoryService>(),
+            Fake<IRequestExecutionService>(), Fake<IRequestCaseService>(), historyService ?? Fake<IRequestHistoryService>(),
             Fake<ISystemDataService>(), Fake<IProjectWorkspaceService>(), Fake<IEnvironmentVariableService>(),
             Fake<IApiWorkspaceService>(), Fake<IFilePickerService>(), Fake<IAppNotificationService>(),
             Fake<IProjectDataExportService>(), data, Fake<IClipboardService>(),

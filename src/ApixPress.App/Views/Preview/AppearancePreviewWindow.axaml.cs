@@ -11,6 +11,7 @@ namespace ApixPress.App.Views.Preview;
 public partial class AppearancePreviewWindow : Window
 {
     internal const string StartupArgument = "--appearance-preview";
+    internal const string BackgroundSurfacesArgument = "--background-surfaces";
     private bool _environmentManagerOpen;
 
     public AppearancePreviewWindow()
@@ -27,13 +28,25 @@ public partial class AppearancePreviewWindow : Window
         }
     }
 
-    internal AppearancePreviewWindow(Application application, string? initialSkin) : this()
+    internal AppearancePreviewWindow(Application application, string? initialSkin, bool showBackgroundSurfaces) : this()
     {
         var clipboard = new ClipboardService(new WindowHostService { MainWindow = this });
         var viewModel = new AppearancePreviewViewModel(new FakeAppearancePreviewData(initialSkin), new AppSkinPalette(application), clipboard);
         DataContext = viewModel;
-        Opened += async (_, _) => await Task.WhenAll(viewModel.SendCommand.ExecuteAsync(null), viewModel.EnvironmentPreview.LoadAsync());
+        if (showBackgroundSurfaces)
+            PreviewPageTabs.SelectedItem = PreviewHomeTab;
+
+        Opened += async (_, _) => await Task.WhenAll(
+            viewModel.SendCommand.ExecuteAsync(null),
+            viewModel.EnvironmentPreview.LoadAsync(),
+            viewModel.HistoryProject.HistoryPanel.EnsureHistoryLoadedAsync(),
+            showBackgroundSurfaces
+                ? viewModel.Appearance.BackgroundSettings!.LoadAsync("preset:doubao", 65, showOnAdditionalPages: true)
+                : Task.CompletedTask);
     }
+
+    private void OnPreviewProjectClick(object? sender, RoutedEventArgs e) =>
+        PreviewPageTabs.SelectedItem = PreviewLandingTab;
 
     private async void OnPreviewImportConflictClick(object? sender, RoutedEventArgs e)
     {

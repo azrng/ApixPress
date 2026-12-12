@@ -23,7 +23,8 @@
   <Grid RowDefinitions="Auto,*,Auto">
     <views:MainWindowTitleBarView Grid.Row="0" />
 
-    <Grid Grid.Row="1">
+    <Grid Grid.Row="1"
+          views:WorkspaceBackgroundLayer.Settings="{Binding ShellPanels.SettingsCenter.Appearance.BackgroundSettings}">
       <views:MainWindowHomeView IsVisible="{Binding IsHomeTabActive}" />
       <!-- 标签级缓存宿主：ProjectWorkspaceView 按 ActiveProjectTab 缓存复用，切换项目标签不再整树重建 -->
       <views:ProjectTabHostView Classes="ProjectWorkspaceHost"

@@ -40,7 +40,7 @@ public sealed class BackgroundSettingsViewModelTests
         var pending = new TaskCompletionSource<string?>();
         var saved = new List<(string Id, int Opacity)>();
         var viewModel = new BackgroundSettingsViewModel(() => pending.Task,
-            saveAsync: (id, opacity) => { saved.Add((id, opacity)); return Task.FromResult(true); });
+            saveAsync: (id, opacity, _) => { saved.Add((id, opacity)); return Task.FromResult(true); });
         Assert.False(viewModel.HasImage);
         var choosing = viewModel.ChooseCommand.ExecuteAsync(null);
         viewModel.ResetCommand.Execute(null);
@@ -56,7 +56,7 @@ public sealed class BackgroundSettingsViewModelTests
         var saveSucceeds = false;
         var removed = new List<string>();
         var viewModel = new BackgroundSettingsViewModel(() => Task.FromResult<string?>("new.png"),
-            saveAsync: (_, _) => Task.FromResult(saveSucceeds), cleanup: removed.Add);
+            saveAsync: (_, _, _) => Task.FromResult(saveSucceeds), cleanup: removed.Add);
         await viewModel.LoadAsync("old.png", 75);
         await viewModel.ChooseCommand.ExecuteAsync(null);
         Assert.True(viewModel.HasSaveError);
@@ -66,6 +66,59 @@ public sealed class BackgroundSettingsViewModelTests
         await viewModel.SaveCommand.ExecuteAsync(null);
         Assert.False(viewModel.HasSaveError);
         Assert.Contains("old.png", removed);
+    }
+
+    [Fact]
+    public async Task AdditionalPagesFollowTheCurrentImageAndPersistIndependentlyOfReset()
+    {
+        var saved = new List<(string Id, int Opacity, bool AdditionalPages)>();
+        using var viewModel = new BackgroundSettingsViewModel(() => Task.FromResult<string?>("next.jpg"),
+            saveAsync: (id, opacity, additionalPages) =>
+            {
+                saved.Add((id, opacity, additionalPages));
+                return Task.FromResult(true);
+            });
+
+        await viewModel.LoadAsync("old.jpg", 66, showOnAdditionalPages: true);
+        Assert.True(viewModel.HasAdditionalPageBackground);
+        Assert.Empty(saved);
+
+        viewModel.ShowOnAdditionalPages = false;
+        Assert.True(viewModel.HasImage);
+        Assert.False(viewModel.HasAdditionalPageBackground);
+        Assert.Equal(("old.jpg", 66, false), saved.Last());
+
+        viewModel.ShowOnAdditionalPages = true;
+        viewModel.ResetCommand.Execute(null);
+        Assert.False(viewModel.HasAdditionalPageBackground);
+        Assert.Equal((string.Empty, 66, true), saved.Last());
+
+        await viewModel.ChooseCommand.ExecuteAsync(null);
+        Assert.True(viewModel.HasAdditionalPageBackground);
+        Assert.Equal(("next.jpg", 66, true), saved.Last());
+    }
+
+    [Fact]
+    public async Task UnavailableImageCanBeResetWithoutChangingScope()
+    {
+        var saved = new List<(string Id, bool AdditionalPages)>();
+        using var viewModel = new BackgroundSettingsViewModel(() => Task.FromResult<string?>(null),
+            loadAsync: _ => throw new FileNotFoundException(), saveAsync: (id, _, additionalPages) =>
+            {
+                saved.Add((id, additionalPages));
+                return Task.FromResult(true);
+            });
+
+        await viewModel.LoadAsync("missing.jpg", 75, showOnAdditionalPages: true);
+        Assert.True(viewModel.CanReset);
+        Assert.False(viewModel.HasAdditionalPageBackground);
+        Assert.Empty(saved);
+
+        viewModel.ShowOnAdditionalPages = false;
+        Assert.Equal(("missing.jpg", false), saved.Last());
+        viewModel.ResetCommand.Execute(null);
+        Assert.Equal((string.Empty, false), saved.Last());
+        Assert.False(viewModel.CanReset);
     }
 
     [Fact]

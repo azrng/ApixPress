@@ -26,6 +26,9 @@ internal sealed partial class AppearancePreviewViewModel : ObservableObject
         Appearance.Load(settings);
         Project = PreviewWorkspaceFactory.Create(data);
         HttpProject = PreviewWorkspaceFactory.Create(data, isHttpInterface: true);
+        HistoryProject = PreviewWorkspaceFactory.Create(data, historyService: new FakePreviewRequestHistoryService(data));
+        HistoryProject.HistoryPanel.SetProjectContext(HistoryProject.Project.Id);
+        HistoryProject.Shell.SelectRequestHistorySection();
         EnvironmentPreview = new EnvironmentPreviewViewModel(clipboard, () => FailSaving);
         _quickRequestTab = Project.ActiveWorkspaceTab!;
         _interfaceRequestTab = HttpProject.ActiveWorkspaceTab!;
@@ -35,6 +38,7 @@ internal sealed partial class AppearancePreviewViewModel : ObservableObject
     public EnvironmentPreviewViewModel EnvironmentPreview { get; }
     public ProjectTabViewModel Project { get; }
     public ProjectTabViewModel HttpProject { get; }
+    public ProjectTabViewModel HistoryProject { get; }
     public ProjectTabViewModel AuthProject => AuthWorkbenchIndex == 0 ? Project : HttpProject;
     public IReadOnlyList<string> AuthScenarios => _data.AuthScenarios;
     public string ProjectName => _data.ProjectName;

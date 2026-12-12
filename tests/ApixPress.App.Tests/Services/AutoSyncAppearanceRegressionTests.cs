@@ -23,6 +23,7 @@ public sealed class AutoSyncAppearanceRegressionTests
                 AccentTheme = "purple",
                 BackgroundImageFileName = "preset:deepseek",
                 BackgroundOverlayPercent = 66,
+                BackgroundOnAdditionalPages = true,
                 SyncEnabled = true,
                 SyncUrl = "https://example.test/",
                 SyncUser = "user",
@@ -44,6 +45,7 @@ public sealed class AutoSyncAppearanceRegressionTests
             Assert.Equal("purple", saved.Data.AccentTheme);
             Assert.Equal("preset:deepseek", saved.Data.BackgroundImageFileName);
             Assert.Equal(66, saved.Data.BackgroundOverlayPercent);
+            Assert.True(saved.Data.BackgroundOnAdditionalPages);
             Assert.True(saved.Data.SyncLastOk);
             Assert.NotEmpty(saved.Data.SyncLastAt);
         }

@@ -192,6 +192,7 @@ public sealed partial class MainWindowViewModelTests
                 SkinId = settings.SkinId,
                 BackgroundImageFileName = settings.BackgroundImageFileName,
                 BackgroundOverlayPercent = settings.BackgroundOverlayPercent,
+                BackgroundOnAdditionalPages = settings.BackgroundOnAdditionalPages,
                 AccentTheme = settings.AccentTheme,
                 FeedbackMaskNames = settings.FeedbackMaskNames,
                 FeedbackIncludeLogs = settings.FeedbackIncludeLogs

@@ -329,7 +329,8 @@
             <TextBlock Classes="SectionTitle"
                        Text="请求历史" />
             <TextBlock Classes="CaptionText"
-                       Text="选择记录查看请求详情，并可继续发送。" />
+                       Text="选择记录查看详情。"
+                       TextWrapping="Wrap" />
           </StackPanel>
           <!-- 两段式清空：第一次点击进入待确认态（3 秒自动还原），再点执行 -->
           <Grid Grid.Column="1"

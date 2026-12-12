@@ -255,6 +255,11 @@ tokens:
       number: "Brush.Code.Number"
       punctuation: "Brush.Code.Punctuation"
 
+  opacity:
+    project_tile_with_background:
+      rest: 0.34
+      hover_or_keyboard_focus: 0.48
+
   typography:
     font_family:
       default: "Segoe UI, Microsoft YaHei UI, sans-serif"

@@ -41,6 +41,9 @@
     <Style Selector="Border.PreviewWorkbench.PreviewBackground Grid.HttpRequestUrlRow, Grid.PreviewUrlRow">
       <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
     </Style>
+    <Style Selector="controls|WorkspaceLandingView.PreviewLanding Button">
+      <Setter Property="Focusable" Value="False" />
+    </Style>
     <Style Selector="Border.PreviewWorkbench Button.HttpSendButton">
       <Setter Property="IsHitTestVisible" Value="False" />
       <Setter Property="Focusable" Value="False" />
@@ -61,7 +64,8 @@
 
     <Grid Grid.Row="1" ColumnDefinitions="*,405" ColumnSpacing="{StaticResource Space.4}">
       <Border Classes="AppearancePreviewPanel">
-        <TabControl>
+        <TabControl x:Name="PreviewPageTabs"
+                    controls:WorkspaceBackgroundLayer.Settings="{Binding Appearance.BackgroundSettings}">
           <TabItem Header="实际工作台">
             <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.2}">
               <TabControl SelectedIndex="{Binding AuthWorkbenchIndex}" AutomationProperties.Name="工作台类型">
@@ -153,35 +157,41 @@
             </Grid>
             </Grid>
           </TabItem>
-          <TabItem Header="首页">
-            <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Classes="PageTitle" Text="项目" />
-                <CheckBox Grid.Column="1" Content="模拟空项目" IsChecked="{Binding ShowEmptyHome}" />
-              </Grid>
-              <Border Classes="AppearancePreviewPanel" IsVisible="{Binding !ShowEmptyHome}">
-                <StackPanel Spacing="{StaticResource Space.2}">
-                  <TextBlock Classes="SettingsGroupTitle" Text="{Binding ProjectName}" />
-                  <TextBlock Classes="CaptionText" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-              </Border>
-              <TextBlock Classes="CaptionText" Text="暂无项目" IsVisible="{Binding ShowEmptyHome}" />
-            </StackPanel>
+          <TabItem Header="首页" x:Name="PreviewHomeTab">
+            <Grid Classes.WorkspaceBackgroundEnabled="{Binding Appearance.BackgroundSettings.HasAdditionalPageBackground}"
+                  ClipToBounds="True">
+              <controls:WorkspaceBackgroundLayer />
+              <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.5}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="PageTitle" Text="项目" />
+                  <CheckBox Grid.Column="1" Content="模拟空项目" IsChecked="{Binding ShowEmptyHome}" />
+                </Grid>
+                <Button Classes="HomeProjectTileButton" HorizontalAlignment="Left" Width="316"
+                        IsVisible="{Binding !ShowEmptyHome}" Click="OnPreviewProjectClick"
+                        AutomationProperties.Name="打开示例项目">
+                  <Grid>
+                    <Border Classes="HomeProjectTileFill" IsHitTestVisible="False" />
+                    <Border Classes="HomeProjectTileCard">
+                      <StackPanel Spacing="{StaticResource Space.2}">
+                        <TextBlock Classes="HomeProjectTileTitle" Text="{Binding ProjectName}" />
+                        <TextBlock Classes="CaptionText" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </Button>
+                <TextBlock Classes="CaptionText" Text="暂无项目" IsVisible="{Binding ShowEmptyHome}" />
+              </StackPanel>
+            </Grid>
+          </TabItem>
+          <TabItem Header="项目起始页" x:Name="PreviewLandingTab">
+            <controls:WorkspaceLandingView Classes="PreviewLanding"
+                                           DataContext="{Binding Project}" IsHitTestVisible="False" />
           </TabItem>
           <TabItem Header="请求历史">
-            <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">
-              <TextBlock Classes="PageTitle" Text="请求历史" />
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                <TextBlock Text="GET" Foreground="{StaticResource Brush.Method.Get}" />
-                <TextBlock Grid.Column="1" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" Text="200 OK" Foreground="{StaticResource Brush.Status.Success.Text}" />
-              </Grid>
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                <TextBlock Text="GET" Foreground="{StaticResource Brush.Method.Get}" />
-                <TextBlock Grid.Column="1" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" Text="500 错误" Foreground="{StaticResource Brush.Status.Error.Text}" />
-              </Grid>
-            </StackPanel>
+            <Grid ColumnDefinitions="240,*">
+              <controls:ProjectWorkspaceSidebarView DataContext="{Binding HistoryProject}" />
+              <controls:RequestHistoryDetailView Grid.Column="1" DataContext="{Binding HistoryProject}" />
+            </Grid>
           </TabItem>
           <TabItem Header="导入">
             <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">

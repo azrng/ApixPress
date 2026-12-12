@@ -16,7 +16,7 @@ contract_doc: ../../contracts/ui/custom-background.md
 
 ## 界面与原型
 
-设置页沿用 [AppAppearanceSettingsView](../../../src/ApixPress.App/Views/Controls/AppAppearanceSettingsView.axaml)，请求工作台在 [RequestEditorWorkspaceView](../../../src/ApixPress.App/Views/Controls/RequestEditorWorkspaceView.axaml) 内提供图片及遮罩。用户已认可 [外观预览窗口](../../../src/ApixPress.App/Views/Preview/AppearancePreviewWindow.axaml) 与实际工作台效果。六张内置横图以用户提供的角色图为参考，人物靠右、左侧为编辑区留空。多层背景仅在当前请求工作台内调整。
+设置页沿用 [AppAppearanceSettingsView](../../../src/ApixPress.App/Views/Controls/AppAppearanceSettingsView.axaml)，请求工作台在 [RequestEditorWorkspaceView](../../../src/ApixPress.App/Views/Controls/RequestEditorWorkspaceView.axaml) 内提供图片及遮罩。用户已认可 [外观预览窗口](../../../src/ApixPress.App/Views/Preview/AppearancePreviewWindow.axaml) 与实际工作台效果。六张内置横图以用户提供的角色图为参考，人物靠右、左侧为编辑区留空。扩展页面沿用请求工作台的位图和遮罩设置。
 
 ```text
 设置 / 通用 / 外观
@@ -26,6 +26,7 @@ contract_doc: ../../contracts/ui/custom-background.md
   内置背景   [选择内置背景 ▾]
   推荐 1920 × 1080 像素的 16:9 横图
   未选择图片 / 图片名称 / 正在加载… / 无法读取，请重新选择
+  [ ] 同时在首页、项目起始页和请求历史显示
   遮罩强度   [━━━━━━●━━] 75%
   已自动保存 / 外观设置未保存 [重试]
 
@@ -36,6 +37,12 @@ contract_doc: ../../contracts/ui/custom-background.md
 ```
 
 未选择图片时显示皮肤默认背景，遮罩调节不可用。主窗口最小宽度和常用宽度、五套皮肤均需验证。
+
+## 扩展背景显示范围（T156）
+
+由 [背景层](../../../src/ApixPress.App/Views/Controls/WorkspaceBackgroundLayer.axaml) 在首页、项目起始页和历史详情使用已加载的位图，图片靠右填充，皮肤色遮罩与请求工作台共用强度。首页项目卡片只降低底色不透明度，并保持文字、描边与拖放反馈独立。起始页有图时隐藏默认插画。历史保留侧栏列表和响应正文底色，右侧详情区显示背景。
+
+范围偏好与图片及遮罩一并通过现有设置服务原子保存。旧配置的范围默认关闭；文件丢失时可用「恢复默认」清除失效选择，范围偏好仍可独立修改。原型和正式页面共用背景层、起始页及历史详情控件，开关位于工作台背景设置。Debug 预览启动参数为 `--appearance-preview classic-dark --background-surfaces`。
 
 ## 数据流与失败边界
 

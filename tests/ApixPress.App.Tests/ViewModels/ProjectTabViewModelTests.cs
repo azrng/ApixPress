@@ -1163,6 +1163,7 @@ public sealed partial class ProjectTabViewModelTests
         Assert.All(requestTabs, tab => Assert.DoesNotContain("BackgroundImageEnabled", tab.Classes));
         BackgroundTransparencyScope.SetIsEnabled(backgroundScope, true);
         Assert.All(requestTabs, tab => Assert.Contains("BackgroundImageEnabled", tab.Classes));
+        AssertAdditionalPageBackgroundFollowsSharedSettings();
     }
 
     private static void EnsureAvaloniaInitialized()

@@ -7,49 +7,61 @@
              x:Class="ApixPress.App.Views.Controls.WorkspaceLandingView"
              x:DataType="vm:ProjectTabViewModel"
              mc:Ignorable="d">
-  <Border Classes="PanelCard ProjectWorkspaceCanvas">
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                  VerticalScrollBarVisibility="Auto">
-      <Grid Classes="WorkspaceLandingLayout"
-            Classes.WorkspaceLandingEmpty="{Binding Catalog.ShowSavedRequestsEmptyState}"
-            Classes.WorkspaceLandingReady="{Binding !IsWorkspaceLoading}"
-            ColumnDefinitions="*,Auto"
-            VerticalAlignment="Center">
-        <StackPanel Classes="WorkspaceLandingActions"
-                    VerticalAlignment="Center">
-          <StackPanel Classes="WorkspaceLandingHeader">
-            <TextBlock Classes="WorkspaceLandingTitle"
-                       Text="开始调试接口" />
-            <TextBlock Classes="WorkspaceLandingDescription"
-                       Text="输入 URL 即可发送请求，无需先建接口。" />
+  <UserControl.Styles>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled Border.ProjectWorkspaceCanvas">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled ContentControl.WorkspaceLandingIllustration">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+  </UserControl.Styles>
+  <Grid Classes.WorkspaceBackgroundEnabled="{Binding $self.(views:WorkspaceBackgroundLayer.Settings).HasAdditionalPageBackground}"
+        ClipToBounds="True">
+    <views:WorkspaceBackgroundLayer />
+    <Border Classes="PanelCard ProjectWorkspaceCanvas">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto">
+        <Grid Classes="WorkspaceLandingLayout"
+              Classes.WorkspaceLandingEmpty="{Binding Catalog.ShowSavedRequestsEmptyState}"
+              Classes.WorkspaceLandingReady="{Binding !IsWorkspaceLoading}"
+              ColumnDefinitions="*,Auto"
+              VerticalAlignment="Center">
+          <StackPanel Classes="WorkspaceLandingActions"
+                      VerticalAlignment="Center">
+            <StackPanel Classes="WorkspaceLandingHeader">
+              <TextBlock Classes="WorkspaceLandingTitle"
+                         Text="开始调试接口" />
+              <TextBlock Classes="WorkspaceLandingDescription"
+                         Text="输入 URL 即可发送请求，无需先建接口。" />
+            </StackPanel>
+
+            <Button Classes="PrimaryButton WorkspaceLandingPrimaryAction"
+                    Content="快捷请求"
+                    Command="{Binding Workspace.OpenQuickRequestWorkspaceCommand}" />
+
+            <WrapPanel Classes="WorkspaceLandingSecondaryActions">
+              <Button Classes="SecondaryButton WorkspaceLandingSecondaryAction"
+                      Content="新建 HTTP 接口"
+                      Command="{Binding Workspace.OpenHttpInterfaceWorkspaceCommand}" />
+              <Button Classes="SecondaryButton WorkspaceLandingSecondaryAction"
+                      Content="导入文档"
+                      ToolTip.Tip="OpenAPI / Swagger / Postman"
+                      Command="{Binding Import.OpenDialogCommand}" />
+            </WrapPanel>
           </StackPanel>
 
-          <Button Classes="PrimaryButton WorkspaceLandingPrimaryAction"
-                  Content="快捷请求"
-                  Command="{Binding Workspace.OpenQuickRequestWorkspaceCommand}" />
-
-          <WrapPanel Classes="WorkspaceLandingSecondaryActions">
-            <Button Classes="SecondaryButton WorkspaceLandingSecondaryAction"
-                    Content="新建 HTTP 接口"
-                    Command="{Binding Workspace.OpenHttpInterfaceWorkspaceCommand}" />
-            <Button Classes="SecondaryButton WorkspaceLandingSecondaryAction"
-                    Content="导入文档"
-                    ToolTip.Tip="OpenAPI / Swagger / Postman"
-                    Command="{Binding Import.OpenDialogCommand}" />
-          </WrapPanel>
-        </StackPanel>
-
-        <ContentControl Grid.Column="1"
-                        Classes="WorkspaceLandingIllustration">
-          <ContentControl.ContentTemplate>
-            <DataTemplate x:DataType="vm:ProjectTabViewModel">
-              <Image Source="{x:Static views:WorkspaceLandingView.RequestFlowIllustration}"
-                     AutomationProperties.AccessibilityView="Raw"
-                     IsHitTestVisible="False" />
-            </DataTemplate>
-          </ContentControl.ContentTemplate>
-        </ContentControl>
-      </Grid>
-    </ScrollViewer>
-  </Border>
+          <ContentControl Grid.Column="1"
+                          Classes="WorkspaceLandingIllustration">
+            <ContentControl.ContentTemplate>
+              <DataTemplate x:DataType="vm:ProjectTabViewModel">
+                <Image Source="{x:Static views:WorkspaceLandingView.RequestFlowIllustration}"
+                       AutomationProperties.AccessibilityView="Raw"
+                       IsHitTestVisible="False" />
+              </DataTemplate>
+            </ContentControl.ContentTemplate>
+          </ContentControl>
+        </Grid>
+      </ScrollViewer>
+    </Border>
+  </Grid>
 </UserControl>

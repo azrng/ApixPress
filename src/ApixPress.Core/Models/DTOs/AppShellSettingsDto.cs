@@ -38,6 +38,9 @@ public sealed record AppShellSettingsDto
     /// <summary>背景遮罩强度（百分比）。</summary>
     public int BackgroundOverlayPercent { get; init; } = 75;
 
+    /// <summary>同时在首页、项目起始页和请求历史详情显示背景。</summary>
+    public bool BackgroundOnAdditionalPages { get; init; }
+
     /// <summary>反馈报告是否隐藏项目与文件名称（T142），默认开启脱敏</summary>
     public bool FeedbackMaskNames { get; init; } = true;
 
