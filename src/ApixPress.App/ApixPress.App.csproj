@@ -65,6 +65,46 @@
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(PublishAot)' == 'true' and '$(RuntimeIdentifier)' == 'win-x64'">
+    <!-- NativeAOT 自身已生成主程序；这里内嵌 NuGet 提供的 Windows 原生库。 -->
+    <ApixPressBundleAotNativeLibraries>true</ApixPressBundleAotNativeLibraries>
+    <DefineConstants>$(DefineConstants);APIXPRESS_BUNDLED_NATIVE_LIBRARIES</DefineConstants>
+    <PublishSingleFile>false</PublishSingleFile>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <Target Name="EmbedAotNativeLibraries"
+          BeforeTargets="AssignTargetPaths"
+          DependsOnTargets="ResolvePackageAssets"
+          Condition="'$(ApixPressBundleAotNativeLibraries)' == 'true'">
+    <ItemGroup>
+      <_AotNativeLibrary Include="@(NativeCopyLocalItems)"
+                        Condition="'%(NativeCopyLocalItems.Extension)' == '.dll'" />
+    </ItemGroup>
+    <Error Condition="'@(_AotNativeLibrary->Count())' != '4'"
+           Text="NativeAOT 的 win-x64 原生库清单已变化，请核对启动加载与发布清单。" />
+    <GetFileHash Files="@(_AotNativeLibrary)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="_AotNativeLibraryWithHash" />
+    </GetFileHash>
+    <ItemGroup>
+      <EmbeddedResource Include="@(_AotNativeLibraryWithHash)">
+        <LogicalName>ApixPress.Native.%(_AotNativeLibraryWithHash.DestinationSubPath).%(_AotNativeLibraryWithHash.FileHash)</LogicalName>
+      </EmbeddedResource>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="RemoveBundledAotNativeLibrariesFromPublish"
+          AfterTargets="ComputeResolvedFilesToPublishList"
+          DependsOnTargets="EmbedAotNativeLibraries"
+          Condition="'$(ApixPressBundleAotNativeLibraries)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(_AotNativeLibrary)" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
+                             Condition="'%(ResolvedFileToPublish.Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\ApixPress.Core\ApixPress.Core.csproj" />
   </ItemGroup>

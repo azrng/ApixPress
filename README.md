@@ -37,7 +37,7 @@ tasks/                 任务交接档案
 ## 环境要求
 
 - 开发：.NET 11 SDK（本机 `dotnet --version` 需为 11.x）。
-- 运行发布产物：免装运行时（CI 主包为 NativeAOT 整目录包，exe + 4 个原生 DLL；FW 包需 .NET 11 运行时）。
+- 运行发布产物：Windows x64 原生 AOT 版免装运行时，直接打开 ApixPress.exe；FW 包需 .NET 11 运行时。
 - 仅支持 `win-x64`。
 
 ## 快速开始

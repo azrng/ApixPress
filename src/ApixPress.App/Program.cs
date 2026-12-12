@@ -37,6 +37,9 @@ class Program
             e.SetObserved();
         };
 
+#if APIXPRESS_BUNDLED_NATIVE_LIBRARIES
+        PerfLog.Measure("启动·加载原生库", NativeLibraryBundle.Load);
+#endif
         App.Services = PerfLog.Measure("启动·DI容器构建", () => ServiceBootstrapper.Build());
         TryInstallPendingUpdateBeforeLaunch();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
