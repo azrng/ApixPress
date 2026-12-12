@@ -87,11 +87,11 @@ public sealed class RequestHistoryPanelViewModelTests
     }
 
     [Fact]
-    public async Task LoadMoreHistoryAsync_ShouldAppendOlderPageAndAllowSearchingIt()
+    public async Task Search_ShouldFindAnUnloadedRowAndRestoreBrowsePageAndSelection()
     {
         var service = new ViewModelSharedTestDoubles.FakeRequestHistoryService();
         var timestamp = DateTime.UtcNow.AddDays(-2);
-        for (var index = 0; index < 52; index++)
+        for (var index = 0; index < 102; index++)
         {
             service.Items.Add(CreateDto($"hist-{index:D2}", timestamp.AddSeconds(-index)));
         }
@@ -103,18 +103,43 @@ public sealed class RequestHistoryPanelViewModelTests
         Assert.Equal(50, viewModel.HistoryItems.Count);
         Assert.True(viewModel.HasMoreHistory);
 
-        viewModel.SearchText = "hist-51";
-        await WaitUntilAsync(() => viewModel.ShowHistorySearchEmptyState);
-        Assert.Contains("最近已加载 50 条", viewModel.HistorySearchScopeHint);
-        Assert.Contains("加载更早", viewModel.HistorySearchEmptyDescription);
-
         await viewModel.LoadMoreHistoryAsync();
+        var originalSelection = viewModel.HistoryItems[70];
+        viewModel.SelectedHistoryItem = originalSelection;
 
-        Assert.Equal(52, viewModel.HistoryItems.Count);
+        viewModel.SearchText = "hist-101";
+        await WaitUntilAsync(() => viewModel.VisibleHistoryItems.Any(item => item.Id == "hist-101"));
         Assert.False(viewModel.HasMoreHistory);
-        Assert.Single(viewModel.VisibleHistoryItems);
-        Assert.Equal("hist-51", viewModel.VisibleHistoryItems[0].Id);
-        Assert.Contains("已搜索全部", viewModel.HistorySearchEmptyDescription);
+        Assert.Equal("hist-101", Assert.Single(viewModel.VisibleHistoryItems).Id);
+
+        viewModel.ClearSearchCommand.Execute(null);
+        Assert.Same(originalSelection, viewModel.SelectedHistoryItem);
+        Assert.Equal(100, viewModel.VisibleHistoryItems.Count);
+        Assert.True(viewModel.HasMoreHistory);
+        await viewModel.LoadMoreHistoryAsync();
+        Assert.Equal(102, viewModel.VisibleHistoryItems.Count);
+        Assert.False(viewModel.HasMoreHistory);
+    }
+
+    [Fact]
+    public async Task Search_ShouldUseFilteredCursorAndKeepEmptySearchEditable()
+    {
+        var service = new ViewModelSharedTestDoubles.FakeRequestHistoryService();
+        var timestamp = DateTime.UtcNow;
+        for (var index = 0; index < 110; index++)
+            service.Items.Add(CreateDto($"{(index % 2 == 0 ? "even" : "odd")}-{index:D3}", timestamp));
+        using var panel = new RequestHistoryPanelViewModel(service);
+        panel.SetProjectContext("project");
+        await panel.LoadHistoryAsync();
+        panel.SearchText = "even";
+        await WaitUntilAsync(() => panel.VisibleHistoryItems.Count == 50);
+        await panel.LoadMoreHistoryAsync();
+        Assert.Equal(55, panel.VisibleHistoryItems.Select(item => item.Id).Distinct().Count());
+        Assert.All(panel.VisibleHistoryItems, item => Assert.StartsWith("even", item.Id));
+        panel.SearchText = "missing";
+        await WaitUntilAsync(() => panel.ShowHistorySearchEmptyState);
+        Assert.True(panel.HasHistory);
+        Assert.False(panel.ShowHistoryEmptyState);
     }
 
     [Fact]

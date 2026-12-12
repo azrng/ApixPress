@@ -159,7 +159,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             }
 
             ApplyAuthentication(message, auth);
-            actualRequest = CaptureActualRequest(request, message, displayUrl, activeVariables, auth);
+            actualRequest = await CaptureActualRequestAsync(request, message, displayUrl, activeVariables, auth, cancellationToken);
             PerfLog.Log("请求·组装(变量/URL/头部)", assemblyStopwatch.ElapsedMilliseconds, $"{request.Method.ToUpperInvariant()} {displayUrl}");
 
             var stopwatch = Stopwatch.StartNew();
@@ -429,12 +429,13 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     /// 采集实际发送的请求：URL 已完成变量替换与参数合并，Headers 为消息上真实携带的
     /// 请求头与内容头（不含传输层发送时才注入的 Host、Accept-Encoding 等）。
     /// </summary>
-    private static ActualRequestSnapshotDto CaptureActualRequest(
+    private static async Task<ActualRequestSnapshotDto> CaptureActualRequestAsync(
         RequestSnapshotDto request,
         HttpRequestMessage message,
         string finalUrl,
         IReadOnlyDictionary<string, string> activeVariables,
-        OutgoingRequestAuth? auth)
+        OutgoingRequestAuth? auth,
+        CancellationToken cancellationToken)
     {
         var headers = new List<ResponseHeaderDto>();
         headers.AddRange(EnumerateActualHeaders(message.Headers));
@@ -457,6 +458,13 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             }
         }
 
+        // URL 编码表单直接取将要发送的字节，保留空格、标点和重复字段的实际编码。
+        var body = message.Content switch
+        {
+            null => string.Empty,
+            FormUrlEncodedContent form => Encoding.ASCII.GetString(await form.ReadAsByteArrayAsync(cancellationToken)),
+            _ => ResolveActualBodyText(request, activeVariables)
+        };
         return new ActualRequestSnapshotDto
         {
             Method = request.Method.ToUpperInvariant(),
@@ -464,7 +472,8 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             AppliedAuth = auth?.Details,
             Headers = headers,
             BodyContentType = message.Content?.Headers.ContentType?.MediaType ?? string.Empty,
-            BodyText = message.Content is null ? string.Empty : ResolveActualBodyText(request, activeVariables),
+            BodyText = body.Length > ActualRequestBodyPreviewCharacterLimit ? body[..ActualRequestBodyPreviewCharacterLimit] : body,
+            IsBodyTruncated = body.Length > ActualRequestBodyPreviewCharacterLimit,
             HasBody = message.Content is not null
         };
     }
@@ -475,13 +484,6 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     /// </summary>
     private static string ResolveActualBodyText(RequestSnapshotDto request, IReadOnlyDictionary<string, string> activeVariables)
     {
-        if (request.BodyMode == BodyModes.FormUrlEncoded)
-        {
-            var fields = ResolveFormUrlEncodedPairs(request, request.BodyContent, activeVariables);
-            return LimitActualRequestBodyText(string.Join("&", fields.Select(field =>
-                $"{System.Net.WebUtility.UrlEncode(field.Key)}={System.Net.WebUtility.UrlEncode(field.Value)}")));
-        }
-
         if (request.BodyMode == BodyModes.FormData && request.FormFields.Count > 0)
         {
             var lines = request.FormFields
@@ -489,22 +491,15 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 .Select(field => field.FieldType == FormFieldTypes.File
                     ? $"{field.Name}={string.Join(", ", field.Files.Select(file => file.Name))}（文件）"
                     : $"{field.Name}={ReplaceVariables(field.Value, activeVariables)}");
-            return LimitActualRequestBodyText(string.Join("\n", lines));
+            return string.Join("\n", lines);
         }
 
         if (request.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(request.BodyContent))
         {
-            return LimitActualRequestBodyText($"[二进制文件] {request.BodyContent}");
+            return $"[二进制文件] {request.BodyContent}";
         }
 
-        return LimitActualRequestBodyText(ReplaceVariables(request.BodyContent, activeVariables));
-    }
-
-    private static string LimitActualRequestBodyText(string body)
-    {
-        return body.Length <= ActualRequestBodyPreviewCharacterLimit
-            ? body
-            : body[..ActualRequestBodyPreviewCharacterLimit];
+        return ReplaceVariables(request.BodyContent, activeVariables);
     }
 
     private static IEnumerable<ResponseHeaderDto> EnumerateActualHeaders(HttpHeaders headers)

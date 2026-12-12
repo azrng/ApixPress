@@ -1,4 +1,5 @@
 using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Interfaces;
 using ApixPress.App.ViewModels;
 using Azrng.Core.Results;
 using FakeRequestExecutionService = ApixPress.App.Tests.ViewModels.ViewModelSharedTestDoubles.FakeRequestExecutionService;
@@ -10,6 +11,83 @@ namespace ApixPress.App.Tests.ViewModels;
 
 public sealed partial class ProjectTabViewModelTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResendMissingHistory_ShouldKeepDraftAndSendNothing(bool detailWasLoaded)
+    {
+        var execution = new FakeRequestExecutionService();
+        var history = new FakeRequestHistoryService();
+        history.Items.Add(new RequestHistoryItemDto { Id = "b", RequestSnapshot = new() { Url = "https://example.test/b" } });
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestExecutionService: execution, requestHistoryService: history);
+        await project.InitializeAsync();
+        project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        var draft = Assert.IsType<RequestWorkspaceTabViewModel>(project.ActiveWorkspaceTab);
+        draft.RequestUrl = "https://example.test/a";
+        await project.Shell.ShowRequestHistoryCommand.ExecuteAsync(null);
+        var row = Assert.Single(project.RequestHistory);
+        if (detailWasLoaded) await project.HistoryPanel.EnsureHistoryDetailLoadedAsync(row);
+        history.Items.Clear();
+
+        await project.ResendHistoryRequestCommand.ExecuteAsync(row);
+
+        Assert.Equal(0, execution.SendCallCount);
+        Assert.Same(draft, project.ActiveWorkspaceTab);
+        Assert.Equal("https://example.test/a", draft.RequestUrl);
+        Assert.True(draft.HasUnsavedChanges);
+        Assert.Equal(ProjectWorkspaceContentMode.RequestHistory, project.Shell.CurrentContentMode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OpeningHistory_ShouldKeepOriginalTabAndSendOnlyWhenRequested(bool resend)
+    {
+        var execution = new FakeRequestExecutionService();
+        var history = new FakeRequestHistoryService();
+        history.Items.Add(new RequestHistoryItemDto { Id = "b", RequestSnapshot = new() { Method = "POST", Url = "https://example.test/b" } });
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestExecutionService: execution, requestHistoryService: history);
+        await project.InitializeAsync();
+        project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        var draft = Assert.IsType<RequestWorkspaceTabViewModel>(project.ActiveWorkspaceTab);
+        draft.RequestUrl = "https://example.test/a";
+        draft.ResponseSection.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new() { Content = "A 的响应" }), draft.BuildSnapshot());
+        await project.Shell.ShowRequestHistoryCommand.ExecuteAsync(null);
+        var row = Assert.Single(project.RequestHistory);
+
+        if (resend) await project.ResendHistoryRequestCommand.ExecuteAsync(row);
+        else await project.LoadHistoryRequestAsync(row);
+
+        Assert.NotSame(draft, project.ActiveWorkspaceTab);
+        Assert.Equal("https://example.test/a", draft.RequestUrl);
+        Assert.True(draft.HasUnsavedChanges);
+        Assert.Equal("A 的响应", draft.ResponseSection.BodyText);
+        Assert.Equal("https://example.test/b", project.Editor.RequestUrl);
+        Assert.Equal(resend ? 1 : 0, execution.SendCallCount);
+        if (resend) Assert.Equal("https://example.test/b", execution.LastRequest?.Url);
+    }
+
+    [Fact]
+    public async Task ResendRelativeHistory_WhenRecordedEnvironmentIsGone_ShouldAllowOnlyEditing()
+    {
+        var execution = new FakeRequestExecutionService();
+        var history = new FakeRequestHistoryService();
+        history.Items.Add(new RequestHistoryItemDto { Id = "relative", RequestSnapshot = new() { Url = "/orders", EnvironmentId = "deleted" } });
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestExecutionService: execution, requestHistoryService: history);
+        await project.InitializeAsync();
+        await project.Shell.ShowRequestHistoryCommand.ExecuteAsync(null);
+        var original = project.ActiveWorkspaceTab;
+        var row = Assert.Single(project.RequestHistory);
+
+        await project.ResendHistoryRequestCommand.ExecuteAsync(row);
+        Assert.Same(original, project.ActiveWorkspaceTab);
+        Assert.Equal(ProjectWorkspaceContentMode.RequestHistory, project.Shell.CurrentContentMode);
+        await project.LoadHistoryRequestAsync(row);
+        Assert.True(project.ActiveWorkspaceTab!.IsHttpInterfaceTab);
+        Assert.Equal("/orders", project.Editor.RequestUrl);
+        Assert.Equal(0, execution.SendCallCount);
+    }
+
     [Fact]
     public async Task SaveExistingQuickRequest_ShouldUpdateWithoutOpeningDialog()
     {

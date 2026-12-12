@@ -113,32 +113,68 @@ public sealed class ResponseCopyCommandTests
     }
 
     [Fact]
-    public async Task CopyCurrentRequestCurl_ShouldCopyCurlCommandForQuickRequest()
+    public async Task CopyResponseCurl_ShouldUseSentSnapshotWhileEditorGeneratesTheDraft()
     {
         var tab = new RequestWorkspaceTabViewModel(new ViewModelSharedTestDoubles.FakeFilePickerService());
         tab.ConfigureAsQuickRequest();
-        tab.RequestUrl = "https://api.test/orders";
+        var snapshot = new RequestSnapshotDto { BodyMode = BodyModes.RawJson };
+        tab.ResponseSection.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new()
+        {
+            StatusCode = 200,
+            ActualRequest = new()
+            {
+                Method = "POST", Url = "https://api.test/orders?page=1", HasBody = true, BodyText = "{\"page\":1}",
+                Headers = [new() { Name = "Authorization", Value = "Bearer ***" }],
+                AppliedAuth = new() { Mode = RequestAuthDto.Bearer }
+            }
+        }), snapshot);
+        tab.RequestUrl = "https://api.test/orders?page=2";
         var (editor, clipboard, recorder) = CreateEditor(tab);
         editor.NotifyStateChanged();
 
-        await editor.CopyCurrentRequestCurlCommand.ExecuteAsync(null);
+        await editor.CopyResponseCurlCommand.ExecuteAsync(tab.ResponseSection);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
 
         var copied = Assert.Single(clipboard.CopiedTexts);
-        Assert.Contains("curl", copied);
-        Assert.Contains("https://api.test/orders", copied);
-        Assert.Contains("cURL 命令已复制", Assert.Single(recorder.Messages));
+        Assert.Contains("curl --request POST", copied);
+        Assert.Contains("page=1", copied);
+        Assert.DoesNotContain("page=2", copied);
+        Assert.Contains("Bearer ***", copied);
+        Assert.Contains("--data-raw", copied);
+        Assert.Contains("page=2", editor.RequestCodeCurlCommand);
+        Assert.Contains("脱敏", Assert.Single(recorder.Messages));
     }
 
     [Fact]
-    public async Task CopyCurrentRequestCurl_WhenNoWorkspaceTab_ShouldHintInsteadOfCopying()
+    public async Task CopyResponseCurl_WhenHistoricalSnapshotIsMissing_ShouldExplainAndLeaveClipboardAlone()
     {
         var (editor, clipboard, recorder) = CreateEditor();
         editor.NotifyStateChanged();
 
-        await editor.CopyCurrentRequestCurlCommand.ExecuteAsync(null);
+        await editor.CopyResponseCurlCommand.ExecuteAsync(CreateSectionWithBody("{}", ""));
 
         Assert.Empty(clipboard.CopiedTexts);
-        Assert.Contains("请先打开", Assert.Single(recorder.Messages));
+        Assert.Contains("没有实际请求快照", Assert.Single(recorder.Messages));
+    }
+
+    [Theory]
+    [InlineData(BodyModes.FormData, false)]
+    [InlineData(BodyModes.Binary, false)]
+    [InlineData(BodyModes.RawJson, true)]
+    public async Task CopyResponseCurl_WhenBodyIsIncomplete_ShouldMarkTheBodyFile(string mode, bool truncated)
+    {
+        var (editor, clipboard, recorder) = CreateEditor();
+        using var section = new ResponseSectionViewModel();
+        section.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new()
+        {
+            ActualRequest = new() { Method = "POST", Url = "https://api.test/files", HasBody = true,
+                BodyText = "仅用于预览", IsBodyTruncated = truncated }
+        }), new RequestSnapshotDto { BodyMode = mode });
+        await editor.CopyResponseCurlCommand.ExecuteAsync(section);
+        var copied = Assert.Single(clipboard.CopiedTexts);
+        Assert.Contains("@<完整请求体文件>", copied);
+        Assert.DoesNotContain("仅用于预览", copied);
+        Assert.Contains("占位", Assert.Single(recorder.Messages));
     }
 
     [Fact]

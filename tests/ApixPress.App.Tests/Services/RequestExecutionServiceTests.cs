@@ -166,6 +166,7 @@ public sealed class RequestExecutionServiceTests
             new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
         var config = new RequestConfigTabViewModel { SelectedBodyMode = BodyModes.FormUrlEncoded };
         config.FormFields.Add(new RequestParameterItemViewModel { Name = "client", Value = "{{baseUrl}}" });
+        config.FormFields.Add(new RequestParameterItemViewModel { Name = "tag", Value = "~! +" });
         var snapshot = config.BuildRequestSnapshot("", "POST", "https://api.example.com/token");
         if (!hasFields) snapshot.FormFields.Clear();
 
@@ -173,8 +174,9 @@ public sealed class RequestExecutionServiceTests
             new ProjectEnvironmentDto { Id = "env-1", BaseUrl = "https://example.com/a?x=1&y=2" }, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("client=https%3A%2F%2Fexample.com%2Fa%3Fx%3D1%26y%3D2", handler.LastBodyText);
+        Assert.Equal("client=https%3A%2F%2Fexample.com%2Fa%3Fx%3D1%26y%3D2&tag=~%21+%2B", handler.LastBodyText);
         Assert.Equal(handler.LastBodyText, result.Data!.ActualRequest!.BodyText);
+        Assert.False(result.Data.ActualRequest.IsBodyTruncated);
     }
 
     [Fact]
@@ -618,6 +620,7 @@ public sealed class RequestExecutionServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(RequestExecutionService.ActualRequestBodyPreviewCharacterLimit, result.Data!.ActualRequest!.BodyText.Length);
+        Assert.True(result.Data.ActualRequest.IsBodyTruncated);
         Assert.Equal(RequestExecutionService.ActualRequestBodyPreviewCharacterLimit + 1024, handler.LastBodyText!.Length);
     }
 

@@ -38,7 +38,8 @@ public sealed class RequestHistoryService : IRequestHistoryService, ITransientDe
         string projectId,
         DateTime? beforeTimestamp,
         string? beforeId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? searchText = null)
     {
         return PerfLog.MeasureAsync<RequestHistoryPageDto>("历史·分页加载", async () =>
         {
@@ -47,7 +48,8 @@ public sealed class RequestHistoryService : IRequestHistoryService, ITransientDe
                 beforeTimestamp,
                 beforeId,
                 HistoryPageSize + 1,
-                cancellationToken);
+                cancellationToken,
+                searchText);
             var hasMore = entities.Count > HistoryPageSize;
             var pageEntities = hasMore ? entities.Take(HistoryPageSize).ToList() : entities;
             var items = await Task.Run(() => pageEntities.Select(ToSummaryDto).ToList(), cancellationToken);

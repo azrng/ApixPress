@@ -634,8 +634,9 @@ public sealed class WorkbenchLayoutTests
         Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制 Headers"
             && item.Attribute("Command")?.Value == "{Binding Editor.CopyResponseHeadersCommand}"
             && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
-        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制 cURL"
-            && item.Attribute("Command")?.Value == "{Binding Editor.CopyCurrentRequestCurlCommand}");
+        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制本次请求为 cURL"
+            && item.Attribute("Command")?.Value == "{Binding Editor.CopyResponseCurlCommand}"
+            && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
     }
 
     [Theory]
@@ -837,7 +838,9 @@ public sealed class WorkbenchLayoutTests
         Assert.All(menuItems, item => Assert.StartsWith("{Binding Editor.", item.Attribute("Command")?.Value ?? string.Empty));
         Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "{Binding ResponseSection.CopyBodyLabel}"
             && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
-        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制 cURL");
+        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制本次请求为 cURL"
+            && item.Attribute("Command")?.Value == "{Binding Editor.CopyResponseCurlCommand}"
+            && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
     }
 
     [Fact]

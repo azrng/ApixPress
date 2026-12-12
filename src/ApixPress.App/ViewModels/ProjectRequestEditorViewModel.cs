@@ -327,36 +327,13 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
             successHint: "响应 Headers 已复制到剪贴板。");
     }
 
-    /// <summary>按当前编辑器状态生成 cURL 命令并复制到剪贴板（与生成代码弹窗同一构建逻辑）。</summary>
+    /// <summary>复制菜单所在响应对应的实际请求。</summary>
     [RelayCommand]
-    private async Task CopyCurrentRequestCurlAsync()
+    private async Task CopyResponseCurlAsync(ResponseSectionViewModel? responseSection)
     {
-        if (!CanGenerateRequestCode)
-        {
-            _messenger?.Send(new StatusMessageRequest("请先打开一个 HTTP 接口或快捷请求标签，再复制 cURL。"));
-            return;
-        }
-
-        string curlCommand;
-        try
-        {
-            var configTab = ConfigTab;
-            if (configTab.AuthPanel is { IsInherited: true } auth)
-                await auth.RefreshInheritanceAsync();
-            if (!ReferenceEquals(ConfigTab, configTab))
-                return;
-            curlCommand = ProjectHttpDocumentFormatter.BuildCurlSnippet(
-                SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, configTab);
-        }
-        catch (Exception exception)
-        {
-            _messenger?.Send(new StatusMessageRequest($"生成 cURL 命令失败：{exception.Message}"));
-            return;
-        }
-
-        await CopyResponseTextAsync(curlCommand,
-            emptyHint: "cURL 命令为空，未复制。",
-            successHint: "cURL 命令已复制到剪贴板。");
+        var message = "没有可复制的实际请求。";
+        var curl = responseSection?.BuildResponseCurl(out message);
+        await CopyResponseTextAsync(curl, emptyHint: message, successHint: message);
     }
 
     /// <summary>复制文本并通过状态栏反馈结果：内容为空提示不可复制，剪贴板写入失败提示手动复制。</summary>

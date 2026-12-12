@@ -71,15 +71,17 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         }
     }
 
-    public async Task SendRequestAsync()
+    public Task SendRequestAsync() => SendRequestAsync(_workspaceContext.GetActiveWorkspaceTab());
+
+    /// <summary>仅发送指定标签中的请求，标签关闭后结束此次操作。</summary>
+    internal async Task SendRequestAsync(RequestWorkspaceTabViewModel? workspaceTab)
     {
-        if (IsDisposed)
+        if (IsDisposed || (workspaceTab is not null && !_workspace.WorkspaceTabs.Contains(workspaceTab)))
         {
             return;
         }
 
         _hostContext.Messenger.Send(new NavigationRequestMessage(NavigationTarget.InterfaceManagementSection));
-        var workspaceTab = _workspaceContext.GetActiveWorkspaceTab();
         if (workspaceTab is null || workspaceTab.IsLandingTab)
         {
             _hostContext.Messenger.Send(new StatusMessageRequest("请先打开一个 HTTP 接口或快捷请求标签。"));

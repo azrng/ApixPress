@@ -3,6 +3,7 @@ using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Interfaces;
 using Azrng.Core.DependencyInjection;
+using Microsoft.Data.Sqlite;
 
 namespace ApixPress.App.Repositories.Implementations;
 
@@ -25,7 +26,8 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
         DateTime? beforeTimestamp,
         string? beforeId,
         int limit,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? searchText = null)
     {
         const string sql = """
                            -- 列表是摘要投影：不取 response_snapshot_json 原文（单条可达 MB 级），
@@ -84,11 +86,19 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
                              and (@BeforeTimestamp is null
                                   or timestamp < @BeforeTimestamp
                                   or (timestamp = @BeforeTimestamp and id < @BeforeId))
+                             and (@Keyword = ''
+                                  or history_contains(RequestMethod, @Keyword)
+                                  or history_contains(RequestUrl, @Keyword)
+                                  or instr(coalesce(cast(StatusCode as text), '-'), @Keyword) > 0
+                                  or instr(strftime('%m-%d %H:%M', timestamp, 'localtime'), @Keyword) > 0)
                            order by timestamp desc, id desc
                            limit @Limit
                            """;
 
-        using var connection = _connectionFactory.CreateConnection();
+        using var connection = (SqliteConnection)_connectionFactory.CreateConnection();
+        // SQLite 内置 lower 只折叠 ASCII，URL 使用与工作台相同的 Unicode 字面匹配。
+        connection.CreateFunction("history_contains", (string value, string term) =>
+            value.Contains(term, StringComparison.OrdinalIgnoreCase), isDeterministic: true);
         var items = await Task.Run(async () => await connection.QueryAsync(
             sql,
             static reader => new HistorySummaryRow
@@ -108,6 +118,7 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
                 .Add("@ProjectId", projectId)
                 .Add("@BeforeTimestamp", beforeTimestamp)
                 .Add("@BeforeId", beforeId)
+                .Add("@Keyword", searchText?.Trim() ?? string.Empty)
                 .Add("@Limit", limit),
             cancellationToken: cancellationToken));
         return items.Select(row => new RequestHistoryEntity

@@ -349,7 +349,7 @@
                  Classes="ProjectSidebarSearchBox"
                  PlaceholderText="搜索方法、URL 或状态码"
                  Text="{Binding HistoryPanel.SearchText, Mode=TwoWay}"
-                 IsVisible="{Binding HistoryPanel.HasHistory}">
+                 IsVisible="{Binding HistoryPanel.ShowHistorySearchBox}">
           <TextBox.InnerLeftContent>
             <TextBlock Margin="10,0,2,0"
                        VerticalAlignment="Center"
@@ -412,7 +412,8 @@
                     Command="{Binding HistoryPanel.LoadHistoryCommand}" />
           </StackPanel>
           <!-- 分组扁平列表：日期分组行 + 记录行混排（对齐原型 h-group-cap / h-item） -->
-          <ListBox ItemsSource="{Binding HistoryPanel.HistoryDisplayItems}"
+          <ListBox x:Name="HistoryRows"
+                   ItemsSource="{Binding HistoryPanel.HistoryDisplayItems}"
                    SelectedItem="{Binding HistoryPanel.SelectedHistoryItem, Mode=TwoWay}"
                    IsVisible="{Binding HistoryPanel.HasVisibleHistory}"
                    Classes="HistoryListBox">

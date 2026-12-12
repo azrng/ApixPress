@@ -550,7 +550,8 @@ public static class ViewModelSharedTestDoubles
             string projectId,
             DateTime? beforeTimestamp,
             string? beforeId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? searchText = null)
         {
             GetHistoryCallCount++;
             cancellationToken.ThrowIfCancellationRequested();
@@ -561,6 +562,13 @@ public static class ViewModelSharedTestDoubles
 
             const int pageSize = 50;
             var query = Items.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                query = query.Where(item => item.RequestSnapshot.Url.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    || item.RequestSnapshot.Method.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    || (item.StatusCode?.ToString() ?? "-").Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    || item.Timestamp.ToLocalTime().ToString("MM-dd HH:mm").Contains(searchText, StringComparison.OrdinalIgnoreCase));
+            }
             if (beforeTimestamp is not null)
             {
                 query = query.Where(item => item.Timestamp < beforeTimestamp.Value

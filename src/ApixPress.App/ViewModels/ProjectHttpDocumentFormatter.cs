@@ -76,21 +76,8 @@ public static class ProjectHttpDocumentFormatter
     {
         var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab);
 
-        var builder = new StringBuilder();
-        builder.Append("curl --request ")
-            .Append(method)
-            .Append(" \"")
-            .Append(EscapeShellDoubleQuotedValue(resolvedUrl))
-            .Append('"');
-
-        foreach (var header in ResolveSnippetHeaders(configTab))
-        {
-            builder.Append(" \\\n  --header \"")
-                .Append(EscapeShellDoubleQuotedValue(header.Name.Trim()))
-                .Append(": ")
-                .Append(EscapeShellDoubleQuotedValue((header.Value ?? string.Empty).Trim()))
-                .Append('"');
-        }
+        var builder = StartCurlSnippet(method, resolvedUrl, ResolveSnippetHeaders(configTab)
+            .Select(header => (header.Name.Trim(), (header.Value ?? string.Empty).Trim())));
 
         // multipart 用 -F 表达（文件字段带 @ 路径）；Binary 用 --data-binary 携带文件
         if (configTab.SelectedBodyMode == BodyModes.FormData)
@@ -138,6 +125,36 @@ public static class ProjectHttpDocumentFormatter
         }
 
         return builder.ToString();
+    }
+
+    /// <summary>根据发送时采集的地址、请求头和正文生成命令；缺失的原始字节用文件占位。</summary>
+    public static string BuildActualCurlSnippet(ActualRequestSnapshotDto actual, string bodyMode, out bool needsBodyFile)
+    {
+        var headers = actual.Headers.Where(header =>
+            !string.Equals(header.Name, "Content-Length", StringComparison.OrdinalIgnoreCase));
+        var builder = StartCurlSnippet(actual.Method, actual.Url, headers.Select(header => (header.Name, header.Value)));
+        var truncated = actual.IsBodyTruncated ?? actual.BodyText.Length >= RequestExecutionService.ActualRequestBodyPreviewCharacterLimit;
+        needsBodyFile = actual.HasBody && (truncated || bodyMode is BodyModes.Binary or BodyModes.FormData
+            || string.Equals(actual.BodyContentType, "multipart/form-data", StringComparison.OrdinalIgnoreCase));
+        if (needsBodyFile)
+            builder.Append(" \\\n  --data-binary \"@<完整请求体文件>\"");
+        else if (actual.HasBody)
+            builder.Append(" \\\n  --data-raw \"").Append(EscapeShellDoubleQuotedValue(actual.BodyText)).Append('"');
+        return builder.ToString();
+    }
+
+    private static StringBuilder StartCurlSnippet(string method, string url, IEnumerable<(string Name, string Value)> headers)
+    {
+        var builder = new StringBuilder("curl --request ");
+        if (method.All(char.IsAsciiLetter)) builder.Append(method);
+        else builder.Append('"').Append(EscapeShellDoubleQuotedValue(method)).Append('"');
+        builder.Append(" \"").Append(EscapeShellDoubleQuotedValue(url)).Append('"');
+        foreach (var (name, value) in headers)
+        {
+            builder.Append(" \\\n  --header \"").Append(EscapeShellDoubleQuotedValue(name))
+                .Append(": ").Append(EscapeShellDoubleQuotedValue(value)).Append('"');
+        }
+        return builder;
     }
 
     public static string BuildWgetSnippet(

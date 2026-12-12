@@ -19,5 +19,8 @@ public sealed class ActualRequestSnapshotDto
     /// <summary>变量替换后的请求体文本；二进制/文件类请求体不采集</summary>
     public string BodyText { get; init; } = string.Empty;
 
+    /// <summary>是否仅采集了正文前段；旧快照没有此标记。</summary>
+    public bool? IsBodyTruncated { get; init; }
+
     public bool HasBody { get; init; }
 }

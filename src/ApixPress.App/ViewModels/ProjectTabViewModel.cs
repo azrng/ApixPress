@@ -268,14 +268,13 @@ public partial class ProjectTabViewModel : ViewModelBase,
     [RelayCommand]
     private async Task ResendHistoryRequestAsync(RequestHistoryItemViewModel? item)
     {
-        // 对齐原型行内「重发」：载入历史请求为可编辑快捷请求后立即发送
-        if (item is null)
+        var targetTab = await _lifecycle.LoadHistoryRequestAsync(item, forResend: true);
+        if (targetTab is null)
         {
             return;
         }
 
-        await LoadHistoryRequestAsync(item);
-        await Workflow.SendRequestAsync();
+        await Workflow.SendRequestAsync(targetTab);
         NotifyShellState();
     }
 

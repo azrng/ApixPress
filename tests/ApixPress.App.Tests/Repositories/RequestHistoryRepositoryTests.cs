@@ -142,6 +142,33 @@ public sealed class RequestHistoryRepositoryTests
         Assert.Single(await repository.GetHistoryAsync(projectId, 10, CancellationToken.None));
     }
 
+    [Fact]
+    public async Task SearchPage_ShouldFilterBeforeLimitAndMatchOnlyLiteralTextInThisProject()
+    {
+        using var factory = new TestSqliteConnectionFactory();
+        await factory.InitializeAsync();
+        var project = await CreateProjectAsync(factory);
+        var other = await CreateProjectAsync(factory);
+        var repository = new RequestHistoryRepository(factory);
+        var time = DateTime.UtcNow;
+        for (var i = 0; i < 53; i++)
+        {
+            var row = CreateEntity(i == 52 ? other : project, $"row-{i}", time.AddSeconds(-i));
+            row.RequestSnapshotJson = i >= 50
+                ? """{"Method":"PATCH","Url":"/Équipe/_%"}"""
+                : """{"method":"GET","url":"/recent"}""";
+            row.ResponseSnapshotJson = i >= 50 ? """{"StatusCode":409}""" : "{}";
+            await repository.UpsertAsync(row, CancellationToken.None);
+        }
+        foreach (var term in new[] { "équipe/_%", "patch", "409", "_%" })
+        {
+            var first = Assert.Single(await repository.GetHistoryPageAsync(project, null, null, 1, CancellationToken.None, term));
+            Assert.Equal("row-50", first.Id);
+            var next = await repository.GetHistoryPageAsync(project, first.Timestamp, first.Id, 50, CancellationToken.None, term);
+            Assert.Equal("row-51", Assert.Single(next).Id);
+        }
+    }
+
     /// <summary>request_history.project_id 有外键约束：先按既有模式落一个真实项目。</summary>
     private static async Task<string> CreateProjectAsync(TestSqliteConnectionFactory factory)
     {

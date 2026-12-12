@@ -7,11 +7,13 @@ public interface IRequestHistoryService
 {
     Task<IReadOnlyList<RequestHistoryItemDto>> GetHistoryAsync(string projectId, CancellationToken cancellationToken);
 
+    /// <summary>在当前项目的保留历史中匹配关键词，再按时间和记录编号分页。</summary>
     Task<RequestHistoryPageDto> GetHistoryPageAsync(
         string projectId,
         DateTime? beforeTimestamp,
         string? beforeId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        string? searchText = null);
 
     /// <summary>读取用于备份的完整历史记录。</summary>
     Task<IReadOnlyList<RequestHistoryItemDto>> GetAllHistoryAsync(string projectId, CancellationToken cancellationToken);
