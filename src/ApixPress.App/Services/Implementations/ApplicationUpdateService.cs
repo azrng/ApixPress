@@ -192,11 +192,10 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
             return ResultModel<AppUpdateStagedPackageDto>.Failure("更新包校验信息为空。", "app_update_package_hash_missing");
         }
 
-        // 工作区按目标版本命名：下载完成后的登记可跨进程重启被 Program 识别，且同版本重复下载幂等复用
+        // 同一份程序按版本复用工作区，其他路径下的便携副本使用独立目录。
         var stagedVersion = AppVersions.Normalize(updateInfo.LatestVersion);
         var workspacePath = Path.Combine(
-            _tempDirectoryProvider(),
-            "ApixPress-Update",
+            GetStagingRoot(currentProcessPath),
             stagedVersion.Length > 0 ? SanitizeFileName(stagedVersion) : Guid.NewGuid().ToString("N"));
         try
         {
@@ -306,107 +305,130 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
 
     public AppUpdateStagedPackageDto? TryReadPendingUpdate(string currentVersion)
     {
-        var stagingRoot = GetStagingRoot();
-        var descriptorPath = Path.Combine(stagingRoot, PendingDescriptorFileName);
-        if (!File.Exists(descriptorPath))
-        {
+        var executablePath = _processPathProvider();
+        if (string.IsNullOrWhiteSpace(executablePath))
             return null;
-        }
 
-        AppUpdateStagedPackageDto? descriptor = null;
-        try
-        {
-            descriptor = JsonSerializer.Deserialize(
-                File.ReadAllText(descriptorPath),
-                AppDocumentJsonSerializerContext.Default.AppUpdateStagedPackageDto);
-        }
-        catch (Exception)
-        {
-            // 登记文件损坏按无登记处理
-        }
+        return ReadPendingUpdate(GetStagingRoot(executablePath), currentVersion)
+            ?? ReadPendingUpdate(GetLegacyStagingRoot(), currentVersion);
+    }
 
-        // 多个便携副本可能共用临时根目录，启动时只处理本程序的登记。
-        if (descriptor is { RestartExecutablePath.Length: > 0 } && !TargetsCurrentExecutable(descriptor))
-        {
+    private AppUpdateStagedPackageDto? ReadPendingUpdate(string stagingRoot, string currentVersion)
+    {
+        var descriptor = ReadPendingDescriptor(stagingRoot);
+        // 旧目录可能存着另一份便携副本的登记，只有当前程序可以处理它。
+        if (descriptor is null || !TargetsCurrentExecutable(descriptor))
             return null;
-        }
 
-        if (descriptor is null
-            || string.IsNullOrWhiteSpace(descriptor.WorkspaceDirectory)
-            || string.IsNullOrWhiteSpace(descriptor.ExtractDirectory) || !Directory.Exists(descriptor.ExtractDirectory)
-            || string.IsNullOrWhiteSpace(descriptor.RestartExecutablePath) || !File.Exists(descriptor.RestartExecutablePath))
+        if (GetStagedWorkspace(stagingRoot, descriptor.WorkspaceDirectory) is { } workspace
+            && GetStagedWorkspace(workspace, descriptor.ExtractDirectory) is not null
+            && Directory.Exists(descriptor.ExtractDirectory)
+            && File.Exists(descriptor.RestartExecutablePath)
+            && AppVersions.TryParse(descriptor.TargetVersion, out var targetVersion)
+            && AppVersions.TryParse(currentVersion, out var parsedCurrentVersion)
+            && targetVersion > parsedCurrentVersion)
         {
-            ClearPendingUpdate();
-            return null;
+            return descriptor;
         }
 
-        // 目标版本不高于当前版本（含安装完成后新版本首次启动）时清掉登记
-        if (!AppVersions.TryParse(descriptor.TargetVersion, out var targetVersion)
-            || !AppVersions.TryParse(currentVersion, out var parsedCurrentVersion)
-            || targetVersion <= parsedCurrentVersion)
-        {
-            ClearPendingUpdate();
-            return null;
-        }
-
-        return descriptor;
+        DeletePendingDescriptor(stagingRoot, descriptor);
+        return null;
     }
 
     public void WritePendingUpdate(AppUpdateStagedPackageDto stagedPackage)
     {
         ArgumentNullException.ThrowIfNull(stagedPackage);
 
-        var stagingRoot = GetStagingRoot();
+        var executablePath = _processPathProvider();
+        if (string.IsNullOrWhiteSpace(executablePath) || !TargetsCurrentExecutable(stagedPackage))
+            throw new ArgumentException("待安装更新的目标与当前程序不一致。", nameof(stagedPackage));
+
+        var stagingRoot = GetStagingRoot(executablePath);
+        var keepDirectory = GetStagedWorkspace(stagingRoot, stagedPackage.WorkspaceDirectory)
+            ?? throw new ArgumentException("待安装更新的工作区不在当前程序的暂存目录内。", nameof(stagedPackage));
         Directory.CreateDirectory(stagingRoot);
         var descriptorPath = Path.Combine(stagingRoot, PendingDescriptorFileName);
-        var tempPath = descriptorPath + ".tmp";
+        var tempPath = $"{descriptorPath}.{Guid.NewGuid():N}.tmp";
 
-        // 先写临时文件再原子替换，避免写一半断电留下损坏登记
-        File.WriteAllText(
-            tempPath,
-            JsonSerializer.Serialize(stagedPackage, AppDocumentJsonSerializerContext.Default.AppUpdateStagedPackageDto),
-            new UTF8Encoding(false));
-        File.Move(tempPath, descriptorPath, overwrite: true);
+        // 原子替换登记文件，避免重启时读到半份 JSON。
+        try
+        {
+            File.WriteAllText(
+                tempPath,
+                JsonSerializer.Serialize(stagedPackage, AppDocumentJsonSerializerContext.Default.AppUpdateStagedPackageDto),
+                new UTF8Encoding(false));
+            File.Move(tempPath, descriptorPath, overwrite: true);
+        }
+        finally
+        {
+            TryDeleteFile(tempPath);
+        }
 
-        // 只保留本次版本的工作区，暂存根目录内其它目录一律视为旧版本残留
-        var keepDirectory = Path.GetFullPath(stagedPackage.WorkspaceDirectory);
         foreach (var directory in Directory.EnumerateDirectories(stagingRoot))
         {
-            if (!string.Equals(Path.GetFullPath(directory), keepDirectory, StringComparison.OrdinalIgnoreCase))
-            {
+            if (!string.Equals(directory, keepDirectory, StringComparison.OrdinalIgnoreCase))
                 DeleteDirectoryIfExists(directory);
-            }
         }
     }
 
     public void ClearPendingUpdate()
     {
-        var stagingRoot = GetStagingRoot();
+        var executablePath = _processPathProvider();
+        if (string.IsNullOrWhiteSpace(executablePath))
+            return;
+
+        ClearOwnedPendingUpdate(GetStagingRoot(executablePath));
+        ClearOwnedPendingUpdate(GetLegacyStagingRoot());
+    }
+
+    private void ClearOwnedPendingUpdate(string stagingRoot)
+    {
+        var descriptor = ReadPendingDescriptor(stagingRoot);
+        if (descriptor is not null && TargetsCurrentExecutable(descriptor))
+            DeletePendingDescriptor(stagingRoot, descriptor);
+    }
+
+    private static AppUpdateStagedPackageDto? ReadPendingDescriptor(string stagingRoot)
+    {
         var descriptorPath = Path.Combine(stagingRoot, PendingDescriptorFileName);
-        AppUpdateStagedPackageDto? descriptor = null;
+        if (!File.Exists(descriptorPath))
+            return null;
+
         try
         {
-            if (File.Exists(descriptorPath))
-            {
-                descriptor = JsonSerializer.Deserialize(
-                    File.ReadAllText(descriptorPath),
-                    AppDocumentJsonSerializerContext.Default.AppUpdateStagedPackageDto);
-            }
+            return JsonSerializer.Deserialize(
+                File.ReadAllText(descriptorPath),
+                AppDocumentJsonSerializerContext.Default.AppUpdateStagedPackageDto);
         }
-        catch (Exception)
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
         {
-            // 登记损坏时只删登记本身
+            return null;
         }
+    }
 
-        // 只清理暂存根目录内的登记工作区，防止登记被篡改后误删无关目录
-        if (descriptor?.WorkspaceDirectory is { Length: > 0 } workspace
-            && Path.GetFullPath(workspace).StartsWith(stagingRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            && !Path.GetFullPath(workspace).Equals(stagingRoot, StringComparison.OrdinalIgnoreCase))
-        {
+    private static void DeletePendingDescriptor(string stagingRoot, AppUpdateStagedPackageDto descriptor)
+    {
+        if (GetStagedWorkspace(stagingRoot, descriptor.WorkspaceDirectory) is { } workspace)
             DeleteDirectoryIfExists(workspace);
-        }
 
-        TryDeleteFile(descriptorPath);
+        TryDeleteFile(Path.Combine(stagingRoot, PendingDescriptorFileName));
+    }
+
+    private static string? GetStagedWorkspace(string stagingRoot, string? workspace)
+    {
+        if (string.IsNullOrWhiteSpace(workspace))
+            return null;
+
+        try
+        {
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(stagingRoot));
+            var path = Path.GetFullPath(workspace);
+            return path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? path : null;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or IOException)
+        {
+            return null;
+        }
     }
 
     public bool TryApplyPendingUpdate(AppUpdateStagedPackageDto pendingUpdate)
@@ -438,10 +460,14 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
         && string.Equals(executablePath, descriptor.RestartExecutablePath, StringComparison.OrdinalIgnoreCase)
         && string.Equals(Path.GetDirectoryName(executablePath), descriptor.TargetDirectory, StringComparison.OrdinalIgnoreCase);
 
-    private string GetStagingRoot()
+    private string GetStagingRoot(string executablePath)
     {
-        return Path.Combine(_tempDirectoryProvider(), "ApixPress-Update");
+        var normalizedPath = Path.GetFullPath(executablePath).ToUpperInvariant();
+        var pathHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedPath)));
+        return Path.Combine(_tempDirectoryProvider(), "ApixPress-Updates", pathHash);
     }
+
+    private string GetLegacyStagingRoot() => Path.Combine(_tempDirectoryProvider(), "ApixPress-Update");
 
     private static void TryDeleteFile(string path)
     {

@@ -25,7 +25,7 @@
 | ID | 任务名称 | 任务目标 | 当前阶段 | 负责人 | 状态 | 优先级 | 最近更新时间 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | T157 | NativeAOT 单文件发布 | 验证单 EXE 启动、四个原生库与更新 ZIP；见 doc/design/update-and-release.md | 阶段 3 | Codex | DONE | P2 | 2026-12-12 |
-| T158 | 近期功能链路审查 | 修复失效背景恢复及跨副本应用待更新登记，626 项测试通过 | 阶段 3 | Codex | DONE | P2 | 2026-12-12 |
+| T158 | 近期功能链路审查 | 修复失效背景恢复并隔离便携副本的更新暂存与登记，627 项测试通过 | 阶段 3 | Codex | DONE | P2 | 2026-12-12 |
 | T156 | 扩展工作台背景范围 | 三页背景已接入并走查，625 项测试通过；见 doc/design/ui/custom-background.md | 阶段 3 | Codex | DONE | P2 | 2026-12-12 |
 | T154 | 网络代理独立设置入口 | 设置一级入口与连接测试已接入，613 项测试通过；见 doc/design/request/request-proxy.md | 阶段 3 | Codex | DONE | P2 | 2026-12-12 |
 | T155 | 地址栏识别粘贴 cURL | 两处地址栏自动填充草稿，用户示例与窗口验证通过；见 doc/design/request/curl-paste.md | 阶段 3 | Codex | DONE | P2 | 2026-12-12 |

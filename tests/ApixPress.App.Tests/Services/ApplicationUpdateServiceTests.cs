@@ -297,8 +297,8 @@ public sealed class ApplicationUpdateServiceTests
 
         Assert.False(result.IsSuccess);
         Assert.Contains("哈希", result.Message);
-        // 失败后 guid 工作区应被整体清理（父目录 ApixPress-Update 只是壳，允许保留）
-        Assert.Empty(Directory.GetDirectories(Path.Combine(tempRoot, "ApixPress-Update")));
+        // 失败只清理本副本的版本工作区，暂存根目录可以保留。
+        Assert.Empty(Directory.GetDirectories(GetScopedTestRoot(tempRoot, executablePath)));
         Directory.Delete(tempRoot, recursive: true);
     }
 
@@ -429,9 +429,10 @@ public sealed class ApplicationUpdateServiceTests
         var configuration = CreateConfiguration();
         using var httpClient = new HttpClient(new FakeHttpMessageHandler("[]"));
         var tempRoot = Path.Combine(Path.GetTempPath(), $"ApixPress-update-tests-{Guid.NewGuid():N}");
-        var workspace = Path.Combine(tempRoot, "ApixPress-Update", "1.2.0.0");
-        var extractDirectory = Path.Combine(workspace, "package");
         var restartExecutable = Path.Combine(tempRoot, "app", "ApixPress.exe");
+        var stagingRoot = GetScopedTestRoot(tempRoot, restartExecutable);
+        var workspace = Path.Combine(stagingRoot, "1.2.0.0");
+        var extractDirectory = Path.Combine(workspace, "package");
         Directory.CreateDirectory(extractDirectory);
         Directory.CreateDirectory(Path.GetDirectoryName(restartExecutable)!);
         File.WriteAllText(restartExecutable, "stub");
@@ -455,7 +456,7 @@ public sealed class ApplicationUpdateServiceTests
         Assert.Equal("1.2.0.0", pending!.TargetVersion);
         Assert.Equal(extractDirectory, pending.ExtractDirectory);
         // 登记文件独立于工作区，安装脚本自删工作区也不会丢登记
-        Assert.True(File.Exists(Path.Combine(tempRoot, "ApixPress-Update", "pending-update.json")));
+        Assert.True(File.Exists(Path.Combine(stagingRoot, "pending-update.json")));
 
         Directory.Delete(tempRoot, recursive: true);
     }
@@ -488,6 +489,7 @@ public sealed class ApplicationUpdateServiceTests
             Assert.Null(otherCopy.TryReadPendingUpdate("1.3.0.0"));
             Assert.False(otherCopy.TryApplyPendingUpdate(pending));
             Assert.False(scriptStarted);
+            otherCopy.ClearPendingUpdate();
             Assert.NotNull(owner.TryReadPendingUpdate("1.1.0.0"));
             Assert.True(Directory.Exists(pending.ExtractDirectory));
         }
@@ -534,21 +536,26 @@ public sealed class ApplicationUpdateServiceTests
         var configuration = CreateConfiguration();
         using var httpClient = new HttpClient(new FakeHttpMessageHandler("[]"));
         var tempRoot = Path.Combine(Path.GetTempPath(), $"ApixPress-update-tests-{Guid.NewGuid():N}");
-        WriteStagedDescriptor(tempRoot, targetVersion: "1.1.0.0");
+        var executablePath = Path.Combine(tempRoot, "ApixPress.exe");
+        var stagingRoot = GetScopedTestRoot(tempRoot, executablePath);
+        var oldWorkspace = Path.Combine(stagingRoot, "1.1.0.0");
+        var newWorkspace = Path.Combine(stagingRoot, "1.2.0.0");
+        Directory.CreateDirectory(oldWorkspace);
+        Directory.CreateDirectory(Path.Combine(newWorkspace, "package"));
+        File.WriteAllText(executablePath, "stub");
         var service = CreatePendingTestService(configuration, httpClient, tempRoot);
 
-        Directory.CreateDirectory(Path.Combine(tempRoot, "ApixPress-Update", "1.2.0.0", "package"));
         service.WritePendingUpdate(new AppUpdateStagedPackageDto
         {
-            WorkspaceDirectory = Path.Combine(tempRoot, "ApixPress-Update", "1.2.0.0"),
-            PackageFilePath = Path.Combine(tempRoot, "ApixPress-Update", "1.2.0.0", "package.zip"),
-            ExtractDirectory = Path.Combine(tempRoot, "ApixPress-Update", "1.2.0.0", "package"),
+            WorkspaceDirectory = newWorkspace,
+            PackageFilePath = Path.Combine(newWorkspace, "package.zip"),
+            ExtractDirectory = Path.Combine(newWorkspace, "package"),
             TargetDirectory = tempRoot,
-            RestartExecutablePath = Path.Combine(tempRoot, "ApixPress.exe"),
+            RestartExecutablePath = executablePath,
             TargetVersion = "1.2.0.0"
         });
 
-        Assert.False(Directory.Exists(Path.Combine(tempRoot, "ApixPress-Update", "1.1.0.0")));
+        Assert.False(Directory.Exists(oldWorkspace));
         Assert.NotNull(service.TryReadPendingUpdate("1.0.0.0"));
         Directory.Delete(tempRoot, recursive: true);
     }
@@ -587,8 +594,66 @@ public sealed class ApplicationUpdateServiceTests
         Assert.True(first.IsSuccess && second.IsSuccess);
         // 工作区按版本号命名：同一版本重复下载落在同一目录
         Assert.Equal(first.Data!.WorkspaceDirectory, second.Data!.WorkspaceDirectory);
-        Assert.Equal(Path.Combine(tempRoot, "ApixPress-Update", "1.9.0.0"), first.Data.WorkspaceDirectory);
+        Assert.Equal(Path.Combine(GetScopedTestRoot(tempRoot, executablePath), "1.9.0.0"), first.Data.WorkspaceDirectory);
         Directory.Delete(tempRoot, recursive: true);
+    }
+
+    [Fact]
+    public async Task PortableCopiesCanStageTheSameVersionAndClearIndependently()
+    {
+        using var httpClient = new HttpClient(new FakeHttpMessageHandler("[]"));
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ApixPress-update-tests-{Guid.NewGuid():N}");
+
+        try
+        {
+            (ApplicationUpdateService Service, AppUpdateCheckResultDto Update) CreateCopy(string name)
+            {
+                var directory = Path.Combine(tempRoot, name);
+                var executablePath = Path.Combine(directory, "ApixPress.exe");
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(executablePath, "stub");
+
+                var zip = CreateZipBytes("ApixPress.exe", name);
+                var service = new ApplicationUpdateService(
+                    CreateConfiguration(), httpClient,
+                    _ => null, () => executablePath, () => 9527, () => directory, () => tempRoot,
+                    downloadHttpClientFactory: () => new HttpClient(new FakeHttpMessageHandler(zip, "application/zip")));
+                return (service, new AppUpdateCheckResultDto
+                {
+                    PackageName = "ApixPress-aot-win-x64",
+                    PackageHash = Convert.ToHexString(SHA256.HashData(zip)),
+                    LatestVersion = "1.2.0.0",
+                    HasUpdate = true,
+                    DownloadUrl = "https://example.com/update.zip"
+                });
+            }
+
+            var first = CreateCopy("first");
+            var second = CreateCopy("second");
+            var staged = await Task.WhenAll(
+                first.Service.PrepareUpdatePackageAsync(first.Update, progress: null, CancellationToken.None),
+                second.Service.PrepareUpdatePackageAsync(second.Update, progress: null, CancellationToken.None));
+
+            Assert.All(staged, result => Assert.True(result.IsSuccess, result.Message));
+            var firstPackage = staged[0].Data!;
+            var secondPackage = staged[1].Data!;
+            Assert.NotEqual(firstPackage.WorkspaceDirectory, secondPackage.WorkspaceDirectory);
+            Assert.Equal("first", await File.ReadAllTextAsync(Path.Combine(firstPackage.ExtractDirectory, "ApixPress.exe")));
+            Assert.Equal("second", await File.ReadAllTextAsync(Path.Combine(secondPackage.ExtractDirectory, "ApixPress.exe")));
+
+            first.Service.WritePendingUpdate(firstPackage);
+            second.Service.WritePendingUpdate(secondPackage);
+            Assert.Equal(firstPackage.WorkspaceDirectory, first.Service.TryReadPendingUpdate("1.1.0.0")?.WorkspaceDirectory);
+            Assert.Equal(secondPackage.WorkspaceDirectory, second.Service.TryReadPendingUpdate("1.1.0.0")?.WorkspaceDirectory);
+
+            first.Service.ClearPendingUpdate();
+            Assert.False(Directory.Exists(firstPackage.WorkspaceDirectory));
+            Assert.NotNull(second.Service.TryReadPendingUpdate("1.1.0.0"));
+        }
+        finally
+        {
+            Directory.Delete(tempRoot, recursive: true);
+        }
     }
 
     [Fact]
@@ -640,6 +705,12 @@ public sealed class ApplicationUpdateServiceTests
         // 失败保留登记，下次启动继续重试
         Assert.NotNull(service.TryReadPendingUpdate("1.1.0.0"));
         Directory.Delete(tempRoot, recursive: true);
+    }
+
+    private static string GetScopedTestRoot(string tempRoot, string executablePath)
+    {
+        var executableHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(executablePath.ToUpperInvariant())));
+        return Path.Combine(tempRoot, "ApixPress-Updates", executableHash);
     }
 
     /// <summary>在 tempRoot 下伪造一份"下载完成并已登记"的暂存工作区（1.2.0.0 版本目录 + 登记文件）。</summary>
