@@ -3,7 +3,7 @@ doc_id: DES-T077
 doc_type: design
 module: project-data
 status: implemented
-last_updated: 2026-09-24
+last_updated: 2026-12-12
 requirement_doc: ../../requirements/project-data/request-case-delivery.md
 contract_doc: ../../contracts/project-data/request-case-delivery.md
 ---
@@ -154,7 +154,7 @@ Error:   | 导入失败，已回滚本次变更：...                [重新预�
 1. 导出入口与项目备份入口分开；进入交付入口时读取当前项目接口、请求用例和环境摘要。
 2. 选择变化立即更新自动附带父接口和交付统计；没有选中项时禁用生成按钮。
 3. 生成交付包使用临时文件和原子替换；用户取消文件选择不视为失败。
-4. 导入先预览，预览期间不写入；用户关闭或取消时清除待导入决策。
+4. 导入先预览，预览期间不写入。预览完成后先解除忙碌状态再打开决策弹窗，用户关闭或取消时清除待导入决策。
 5. 冲突决策必须逐项可改；存在孤儿项或未决项时禁用确认导入。
 6. 确认导入时显示 loading，禁止重复确认，允许取消；取消或异常后显示回滚结果。
 7. 成功后刷新接口树、请求用例节点、环境列表和计数，并显示本次新增、更新、跳过和另存数量。

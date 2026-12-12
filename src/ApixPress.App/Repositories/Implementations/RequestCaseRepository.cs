@@ -1,3 +1,4 @@
+using System.Data;
 using ApixPress.App.Data.Ado;
 using ApixPress.App.Data.Context;
 using ApixPress.App.Models.Entities;
@@ -186,31 +187,35 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
             cancellationToken: cancellationToken));
     }
 
+    private const string UpsertSql = """
+                       insert into request_cases (
+                           id, project_id, entry_type, name, group_name, folder_path, parent_id, tags_json, description, request_snapshot_json, source_project_id, source_id, updated_at
+                       ) values (
+                           @Id, @ProjectId, @EntryType, @Name, @GroupName, @FolderPath, @ParentId, @TagsJson, @Description, @RequestSnapshotJson, @SourceProjectId, @SourceId, @UpdatedAt
+                       )
+                       on conflict(id) do update set
+                           entry_type = excluded.entry_type,
+                           name = excluded.name,
+                           group_name = excluded.group_name,
+                           folder_path = excluded.folder_path,
+                           parent_id = excluded.parent_id,
+                           tags_json = excluded.tags_json,
+                           description = excluded.description,
+                           request_snapshot_json = excluded.request_snapshot_json,
+                           source_project_id = excluded.source_project_id,
+                           source_id = excluded.source_id,
+                           updated_at = excluded.updated_at
+                       where request_cases.project_id = excluded.project_id
+                       """;
+
     public async Task UpsertAsync(RequestCaseEntity entity, CancellationToken cancellationToken)
     {
-        const string sql = """
-                           insert into request_cases (
-                               id, project_id, entry_type, name, group_name, folder_path, parent_id, tags_json, description, request_snapshot_json, source_project_id, source_id, updated_at
-                           ) values (
-                               @Id, @ProjectId, @EntryType, @Name, @GroupName, @FolderPath, @ParentId, @TagsJson, @Description, @RequestSnapshotJson, @SourceProjectId, @SourceId, @UpdatedAt
-                           )
-                           on conflict(id) do update set
-                               project_id = excluded.project_id,
-                               entry_type = excluded.entry_type,
-                               name = excluded.name,
-                               group_name = excluded.group_name,
-                               folder_path = excluded.folder_path,
-                               parent_id = excluded.parent_id,
-                               tags_json = excluded.tags_json,
-                               description = excluded.description,
-                               request_snapshot_json = excluded.request_snapshot_json,
-                               source_project_id = excluded.source_project_id,
-                               source_id = excluded.source_id,
-                               updated_at = excluded.updated_at
-                           """;
-
         using var connection = _connectionFactory.CreateConnection();
-        await Task.Run(async () => await connection.ExecuteAsync(sql, EntityParams(entity), cancellationToken: cancellationToken));
+        var affected = await Task.Run(() => connection.ExecuteAsync(UpsertSql, EntityParams(entity), cancellationToken: cancellationToken));
+        if (affected != 1)
+        {
+            throw new InvalidOperationException("用例标识已被其他项目占用。");
+        }
     }
 
     public async Task UpsertRangeAsync(IReadOnlyList<RequestCaseEntity> entities, CancellationToken cancellationToken)
@@ -220,40 +225,26 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
             return;
         }
 
-        const string sql = """
-                           insert into request_cases (
-                               id, project_id, entry_type, name, group_name, folder_path, parent_id, tags_json, description, request_snapshot_json, source_project_id, source_id, updated_at
-                           ) values (
-                               @Id, @ProjectId, @EntryType, @Name, @GroupName, @FolderPath, @ParentId, @TagsJson, @Description, @RequestSnapshotJson, @SourceProjectId, @SourceId, @UpdatedAt
-                           )
-                           on conflict(id) do update set
-                               project_id = excluded.project_id,
-                               entry_type = excluded.entry_type,
-                               name = excluded.name,
-                               group_name = excluded.group_name,
-                               folder_path = excluded.folder_path,
-                               parent_id = excluded.parent_id,
-                               tags_json = excluded.tags_json,
-                               description = excluded.description,
-                               request_snapshot_json = excluded.request_snapshot_json,
-                               source_project_id = excluded.source_project_id,
-                               source_id = excluded.source_id,
-                               updated_at = excluded.updated_at
-                           """;
-
         // 连接打开、事务与提交整体放入线程池：批量写入时 Commit 不阻塞 UI 线程
         await Task.Run(async () =>
         {
             using var connection = _connectionFactory.CreateConnection();
             connection.Open();
             using var transaction = connection.BeginTransaction();
-            await connection.ExecuteBatchAsync(
-                sql,
-                [.. entities.Select(EntityParams)],
-                transaction,
-                cancellationToken);
+            await UpsertRangeAsync(connection, transaction, entities, cancellationToken);
             transaction.Commit();
         });
+    }
+
+    internal static async Task UpsertRangeAsync(IDbConnection connection, IDbTransaction transaction,
+        IReadOnlyList<RequestCaseEntity> entities, CancellationToken cancellationToken)
+    {
+        var affected = await connection.ExecuteBatchAsync(UpsertSql, [.. entities.Select(EntityParams)], transaction, cancellationToken);
+        // 主键是全库唯一的。碰到其他项目的记录时拒绝整个批次，避免静默漏写。
+        if (affected != entities.Count)
+        {
+            throw new InvalidOperationException("用例标识已被其他项目占用。");
+        }
     }
 
     public async Task DeleteAsync(string projectId, string id, CancellationToken cancellationToken)
@@ -308,27 +299,6 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
             return;
         }
 
-        const string upsertSql = """
-                                 insert into request_cases (
-                                     id, project_id, entry_type, name, group_name, folder_path, parent_id, tags_json, description, request_snapshot_json, source_project_id, source_id, updated_at
-                                 ) values (
-                                     @Id, @ProjectId, @EntryType, @Name, @GroupName, @FolderPath, @ParentId, @TagsJson, @Description, @RequestSnapshotJson, @SourceProjectId, @SourceId, @UpdatedAt
-                                 )
-                                 on conflict(id) do update set
-                                     project_id = excluded.project_id,
-                                     entry_type = excluded.entry_type,
-                                     name = excluded.name,
-                                     group_name = excluded.group_name,
-                                     folder_path = excluded.folder_path,
-                                     parent_id = excluded.parent_id,
-                                     tags_json = excluded.tags_json,
-                                     description = excluded.description,
-                                     request_snapshot_json = excluded.request_snapshot_json,
-                                     source_project_id = excluded.source_project_id,
-                                     source_id = excluded.source_id,
-                                     updated_at = excluded.updated_at
-                                 """;
-
         // 删除与写入保持同一事务，整体放入线程池：导入同步的 Commit 不阻塞 UI 线程
         await Task.Run(async () =>
         {
@@ -350,15 +320,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                 }
             }
 
-            if (upserts.Count > 0)
-            {
-                await connection.ExecuteBatchAsync(
-                    upsertSql,
-                    [.. upserts.Select(EntityParams)],
-                    transaction,
-                    cancellationToken);
-            }
-
+            await UpsertRangeAsync(connection, transaction, upserts, cancellationToken);
             transaction.Commit();
         });
     }

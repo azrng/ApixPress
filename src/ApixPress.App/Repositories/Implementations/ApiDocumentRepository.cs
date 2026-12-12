@@ -316,8 +316,14 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
         ApiDocumentEntity document,
         IReadOnlyList<ApiEndpointEntity> endpoints,
         IReadOnlyList<RequestParameterEntity> parameters,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<RequestCaseEntity>? requestCases = null)
     {
+        if (requestCases?.Any(item => item.ProjectId != document.ProjectId) == true)
+        {
+            throw new ArgumentException("备份中的接口和用例必须属于目标项目。", nameof(requestCases));
+        }
+
         const string deleteEmptyDocumentsSql = """
                                                delete from api_documents
                                                where project_id = @ProjectId
@@ -441,6 +447,12 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
                 transaction,
                 cancellationToken: cancellationToken);
 
+            if (requestCases is { Count: > 0 })
+            {
+                await RequestCaseRepository.UpsertRangeAsync(connection, transaction, requestCases, cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
             transaction.Commit();
         });
     }

@@ -22,6 +22,11 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
             throw new ArgumentException("交付包导入缺少目标项目。", nameof(plan));
         }
 
+        if (plan.RequestCases.Any(item => item.ProjectId != plan.ProjectId))
+        {
+            throw new ArgumentException("交付的接口和用例必须属于目标项目。", nameof(plan));
+        }
+
         await Task.Run(async () =>
         {
             using var connection = _connectionFactory.CreateConnection();
@@ -230,51 +235,7 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                         cancellationToken: cancellationToken);
                 }
 
-                if (plan.RequestCases.Count > 0)
-                {
-                    await connection.ExecuteBatchAsync(
-                        """
-                        insert into request_cases (
-                            id, project_id, entry_type, name, group_name, folder_path, parent_id, tags_json,
-                            description, request_snapshot_json, source_project_id, source_id, updated_at
-                        ) values (
-                            @Id, @ProjectId, @EntryType, @Name, @GroupName, @FolderPath, @ParentId, @TagsJson,
-                            @Description, @RequestSnapshotJson, @SourceProjectId, @SourceId, @UpdatedAt
-                        )
-                        on conflict(id) do update set
-                            project_id = excluded.project_id,
-                            entry_type = excluded.entry_type,
-                            name = excluded.name,
-                            group_name = excluded.group_name,
-                            folder_path = excluded.folder_path,
-                            parent_id = excluded.parent_id,
-                            tags_json = excluded.tags_json,
-                            description = excluded.description,
-                            request_snapshot_json = excluded.request_snapshot_json,
-                            source_project_id = excluded.source_project_id,
-                            source_id = excluded.source_id,
-                            updated_at = excluded.updated_at
-                        """,
-                        plan.RequestCases
-                            .Select(requestCase => new SqlParams()
-                                .Add("@Id", requestCase.Id)
-                                .Add("@ProjectId", requestCase.ProjectId)
-                                .Add("@EntryType", requestCase.EntryType)
-                                .Add("@Name", requestCase.Name)
-                                .Add("@GroupName", requestCase.GroupName)
-                                .Add("@FolderPath", requestCase.FolderPath)
-                                .Add("@ParentId", requestCase.ParentId)
-                                .Add("@TagsJson", requestCase.TagsJson)
-                                .Add("@Description", requestCase.Description)
-                                .Add("@RequestSnapshotJson", requestCase.RequestSnapshotJson)
-                                .Add("@SourceProjectId", requestCase.SourceProjectId)
-                                .Add("@SourceId", requestCase.SourceId)
-                                .Add("@UpdatedAt", requestCase.UpdatedAt))
-                            .ToList(),
-                        transaction,
-                        cancellationToken: cancellationToken);
-                }
-
+                await RequestCaseRepository.UpsertRangeAsync(connection, transaction, plan.RequestCases, cancellationToken);
                 cancellationToken.ThrowIfCancellationRequested();
                 transaction.Commit();
             }

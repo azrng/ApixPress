@@ -899,6 +899,7 @@ public static class ViewModelSharedTestDoubles
         public ProjectDataExportRequestDto? LastRequest { get; private set; }
         public RequestCaseDeliveryRequestDto? LastRequestCaseDeliveryRequest { get; private set; }
         public RequestCaseDeliveryOptionsDto DeliveryOptions { get; set; } = new();
+        public List<RequestCaseDeliveryPreviewItemDto> DeliveryPreviewItems { get; set; } = [];
         public ProjectDataExportSettingsDto? LoadSettingsResult { get; set; }
         public List<(string ProjectId, ProjectDataExportSettingsDto Settings)> SavedSettings { get; } = [];
 
@@ -947,6 +948,7 @@ public static class ViewModelSharedTestDoubles
         {
             return Task.FromResult<IResultModel<RequestCaseDeliveryPreviewDto>>(ResultModel<RequestCaseDeliveryPreviewDto>.Success(new RequestCaseDeliveryPreviewDto
             {
+                Items = DeliveryPreviewItems,
                 FilePath = filePath
             }));
         }

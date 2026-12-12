@@ -211,7 +211,8 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             var importedInterfaces = existingCases
                 .Where(item => string.Equals(item.EntryType, "http-interface", StringComparison.OrdinalIgnoreCase))
                 .Select(item => new ImportedInterfaceRecord(item, DeserializeRequestSnapshot(item.RequestSnapshotJson)))
-                .Where(item => IsImportedInterface(item.Snapshot))
+                // 交付包按来源标识更新，不参与按方法与路径执行的文档同步。
+                .Where(item => item.Snapshot.EndpointId.StartsWith(ImportedEndpointKeyPrefix, StringComparison.OrdinalIgnoreCase))
                 .ToDictionary(item => item.Snapshot.EndpointId, StringComparer.OrdinalIgnoreCase);
             var importedInterfaceIds = importedInterfaces.Values
                 .Select(item => item.Id)
@@ -236,7 +237,6 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             {
                 if (explicitlyPreservedEndpointIds.Contains(removedInterface.Snapshot.EndpointId))
                 {
-                    upserts.Add(BuildPreservedImportedInterfaceEntity(removedInterface, preserveImportedIdentity: true));
                     continue;
                 }
 
@@ -331,9 +331,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
         return $"{ImportedEndpointKeyPrefix}{method} {path}";
     }
 
-    private RequestCaseEntity BuildPreservedImportedInterfaceEntity(
-        ImportedInterfaceRecord requestCase,
-        bool preserveImportedIdentity = false)
+    private RequestCaseEntity BuildPreservedImportedInterfaceEntity(ImportedInterfaceRecord requestCase)
     {
         return new RequestCaseEntity
         {
@@ -343,14 +341,10 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             Name = requestCase.Name,
             GroupName = requestCase.GroupName,
             FolderPath = requestCase.FolderPath,
-            ParentId = preserveImportedIdentity
-                ? requestCase.Snapshot.EndpointId
-                : BuildPreservedInterfaceParentId(requestCase.Id),
+            ParentId = BuildPreservedInterfaceParentId(requestCase.Id),
             TagsJson = requestCase.TagsJson,
             Description = requestCase.Description,
-            RequestSnapshotJson = _serializer.ToJson(preserveImportedIdentity
-                ? requestCase.Snapshot
-                : BuildDetachedSnapshot(requestCase.Snapshot)),
+            RequestSnapshotJson = _serializer.ToJson(BuildDetachedSnapshot(requestCase.Snapshot)),
             UpdatedAt = DateTime.UtcNow
         };
     }

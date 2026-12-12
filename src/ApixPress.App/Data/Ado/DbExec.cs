@@ -28,8 +28,8 @@ public static class DbExec
         command.ExecuteNonQuery();
     }
 
-    /// <summary>同一语句绑定多组参数逐行执行(批量 upsert);计划只准备一次。</summary>
-    public static async Task ExecuteBatchAsync(
+    /// <summary>同一语句绑定多组参数逐行执行，计划只准备一次，返回累计受影响行数。</summary>
+    public static async Task<int> ExecuteBatchAsync(
         this IDbConnection connection,
         string sql,
         IReadOnlyList<SqlParams> rows,
@@ -38,17 +38,20 @@ public static class DbExec
     {
         if (rows.Count == 0)
         {
-            return;
+            return 0;
         }
 
         await using var command = await CreateCommandAsync(connection, sql, null, transaction, cancellationToken);
         command.Prepare();
+        var affected = 0;
         foreach (var row in rows)
         {
             command.Parameters.Clear();
             row.Apply(command);
-            await command.ExecuteNonQueryAsync(cancellationToken);
+            affected += await command.ExecuteNonQueryAsync(cancellationToken);
         }
+
+        return affected;
     }
 
     /// <summary>查询全部行,逐行经 <paramref name="mapper"/> 映射。</summary>
