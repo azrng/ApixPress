@@ -18,6 +18,8 @@
   <x:Double x:Key="Size.Dialog.ImportConflicts.Width">680</x:Double>
   <x:Double x:Key="Size.Dialog.ImportConflicts.MaxHeight">568</x:Double>
   <x:Double x:Key="Size.Dialog.ImportConflicts.ListMaxHeight">272</x:Double>
+  <x:Double x:Key="Size.Dialog.EnvironmentManager.Width">730</x:Double>
+  <x:Double x:Key="Size.Dialog.EnvironmentManager.Height">490</x:Double>
   <x:Double x:Key="Space.1">4</x:Double>
   <x:Double x:Key="Space.2">8</x:Double>
   <x:Double x:Key="Space.3">12</x:Double>

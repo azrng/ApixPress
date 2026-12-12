@@ -11,6 +11,7 @@ namespace ApixPress.App.Views.Preview;
 public partial class AppearancePreviewWindow : Window
 {
     internal const string StartupArgument = "--appearance-preview";
+    private bool _environmentManagerOpen;
 
     public AppearancePreviewWindow()
     {
@@ -28,9 +29,10 @@ public partial class AppearancePreviewWindow : Window
 
     internal AppearancePreviewWindow(Application application, string? initialSkin) : this()
     {
-        var viewModel = new AppearancePreviewViewModel(new FakeAppearancePreviewData(initialSkin), new AppSkinPalette(application));
+        var clipboard = new ClipboardService(new WindowHostService { MainWindow = this });
+        var viewModel = new AppearancePreviewViewModel(new FakeAppearancePreviewData(initialSkin), new AppSkinPalette(application), clipboard);
         DataContext = viewModel;
-        Opened += async (_, _) => await viewModel.SendCommand.ExecuteAsync(null);
+        Opened += async (_, _) => await Task.WhenAll(viewModel.SendCommand.ExecuteAsync(null), viewModel.EnvironmentPreview.LoadAsync());
     }
 
     private async void OnPreviewImportConflictClick(object? sender, RoutedEventArgs e)
@@ -39,6 +41,25 @@ public partial class AppearancePreviewWindow : Window
         {
             var dialogs = new DialogService(new WindowHostService { MainWindow = this });
             await dialogs.ShowDialogAsync<ImportOverwriteConfirmDialogView>(viewModel.CreateImportConflictDialog());
+        }
+    }
+
+    private async void OnEnvironmentManagerClick(object? sender, RoutedEventArgs e)
+    {
+        if (_environmentManagerOpen || DataContext is not AppearancePreviewViewModel viewModel)
+            return;
+
+        _environmentManagerOpen = true;
+        try
+        {
+            var manager = viewModel.EnvironmentPreview.Manager;
+            manager.PrepareToOpen();
+            var dialogs = new DialogService(new WindowHostService { MainWindow = this });
+            await dialogs.ShowDialogAsync<EnvironmentManagerView>(manager, "环境管理");
+        }
+        finally
+        {
+            _environmentManagerOpen = false;
         }
     }
 }

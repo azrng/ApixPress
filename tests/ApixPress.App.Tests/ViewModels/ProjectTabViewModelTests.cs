@@ -1102,7 +1102,7 @@ public sealed partial class ProjectTabViewModelTests
         var createFolderDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.WorkspaceCreateFolderDialogView());
         var deleteConfirmDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.WorkspaceDeleteConfirmDialogView());
         var requestCaseDeleteConfirmDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.RequestCaseDeleteConfirmDialogView());
-        var environmentDrawerException = Record.Exception(() => new ApixPress.App.Views.Controls.EnvironmentDrawerView());
+        var environmentManagerException = Record.Exception(() => new ApixPress.App.Views.Controls.EnvironmentManagerView());
         var environmentToolbarException = Record.Exception(() => new ApixPress.App.Views.Controls.ProjectWorkspaceToolbarView { DataContext = viewModel });
         var bodyTabException = Record.Exception(() => new ApixPress.App.Views.Controls.HttpInterfaceBodyTabView
         {
@@ -1141,7 +1141,7 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Null(createFolderDialogException);
         Assert.Null(deleteConfirmDialogException);
         Assert.Null(requestCaseDeleteConfirmDialogException);
-        Assert.Null(environmentDrawerException);
+        Assert.Null(environmentManagerException);
         Assert.Null(environmentToolbarException);
         Assert.Null(bodyTabException);
         Assert.Null(headersTabException);
@@ -1410,6 +1410,28 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal("https://demo.local/orders", viewModel.Editor.RequestUrl);
         Assert.True(viewModel.ResponseSection.HasResponse);
         Assert.Contains("\"items\":[]", viewModel.ResponseSection.BodyText);
+    }
+
+    [Fact]
+    public async Task OpenEnvironmentManagerReusesTheProjectDraftAndDialog()
+    {
+        var dialogs = new ViewModelSharedTestDoubles.FakeDialogService();
+        using var viewModel = CreateViewModel(new FakeApiWorkspaceService(), dialogService: dialogs);
+        await viewModel.InitializeAsync();
+
+        await viewModel.OpenEnvironmentManagerCommand.ExecuteAsync(null);
+        var first = Assert.Single(dialogs.Requests);
+        Assert.Equal(typeof(ApixPress.App.Views.Controls.EnvironmentManagerView), first.ViewType);
+        var manager = Assert.IsType<EnvironmentManagerViewModel>(first.DataContext);
+        var editing = Assert.IsType<ProjectEnvironmentItemViewModel>(manager.EditingEnvironment);
+        var savedUrl = editing.SavedBaseUrl;
+        editing.BaseUrl = "https://draft.example.test";
+
+        await viewModel.OpenEnvironmentManagerCommand.ExecuteAsync(null);
+        Assert.Same(manager, dialogs.Requests[1].DataContext);
+        Assert.Same(editing, manager.EditingEnvironment);
+        Assert.Equal("https://draft.example.test", editing.BaseUrl);
+        Assert.Equal(savedUrl, viewModel.EnvironmentPanel.GetSelectedEnvironmentDto()?.BaseUrl);
     }
 
     [Fact]

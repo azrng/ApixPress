@@ -1,7 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
-using Avalonia.VisualTree;
 using ApixPress.App.ViewModels;
 
 namespace ApixPress.App.Views.Controls;
@@ -11,15 +10,6 @@ public partial class ProjectWorkspaceToolbarView : UserControl
     public ProjectWorkspaceToolbarView()
     {
         InitializeComponent();
-    }
-
-    private void OnEnvironmentManagerButtonClick(object? sender, RoutedEventArgs e)
-    {
-        // 环境管理走右侧抽屉（多环境平铺编辑，对齐原型 07-environments）
-        if (this.FindAncestorOfType<MainWindow>() is { } mainWindow)
-        {
-            mainWindow.OpenEnvironmentDrawer();
-        }
     }
 
     // 环境菜单项点击：业务由 SelectEnvironmentCommand 承担，这里只负责收起浮层
@@ -38,7 +28,8 @@ public partial class ProjectWorkspaceToolbarView : UserControl
     private void OnEnvironmentManagerFromChipClick(object? sender, RoutedEventArgs e)
     {
         CloseEnvironmentChipFlyout();
-        OnEnvironmentManagerButtonClick(sender, e);
+        if (DataContext is ProjectTabViewModel tab && tab.OpenEnvironmentManagerCommand.CanExecute(null))
+            tab.OpenEnvironmentManagerCommand.Execute(null);
     }
 
     private void CloseEnvironmentChipFlyout()

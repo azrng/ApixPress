@@ -2,6 +2,8 @@ using ApixPress.App.Models.DTOs;
 using ApixPress.App.Models.Entities;
 using ApixPress.App.Repositories.Implementations;
 using ApixPress.App.Services.Implementations;
+using ApixPress.App.Tests.ViewModels;
+using ApixPress.App.ViewModels;
 using Azrng.Core.Json;
 using Microsoft.Extensions.Options;
 
@@ -12,6 +14,59 @@ public sealed partial class WorkspacePersistenceTests
     private static SysTextJsonSerializer CreateSerializer()
     {
         return new SysTextJsonSerializer(Options.Create(new DefaultJsonSerializerOptions()));
+    }
+
+    [Fact]
+    public async Task EnvironmentManagerPersistsVariablesAndActivatesOnlySavedConfiguration()
+    {
+        using var factory = new TestSqliteConnectionFactory();
+        await factory.InitializeAsync();
+        var environmentRepository = new ProjectEnvironmentRepository(factory);
+        var workspaceService = new ProjectWorkspaceService(new ProjectWorkspaceRepository(factory), environmentRepository);
+        var environmentService = new EnvironmentVariableService(new EnvironmentVariableRepository(factory), environmentRepository);
+        var created = await workspaceService.SaveAsync(new ProjectWorkspaceDto { Name = "环境管理联调" }, CancellationToken.None);
+        var project = Assert.IsType<ProjectWorkspaceDto>(created.Data);
+
+        using var panel = new EnvironmentPanelViewModel(environmentService);
+        await panel.LoadProjectAsync(project.Id);
+        var initial = Assert.IsType<ProjectEnvironmentItemViewModel>(panel.SelectedEnvironment);
+        var manager = new EnvironmentManagerViewModel(panel, new ViewModelSharedTestDoubles.FakeClipboardService());
+        manager.PrepareToOpen();
+        initial.BaseUrl = "https://dev.example.test";
+        await manager.AddEnvironmentCommand.ExecuteAsync(null);
+        var qa = Assert.IsType<ProjectEnvironmentItemViewModel>(manager.EditingEnvironment);
+        qa.Name = "测试";
+        qa.BaseUrl = "https://qa.example.test";
+        panel.AddVariableCommand.Execute(qa);
+        var token = Assert.Single(qa.Variables);
+        token.Key = "access_token";
+        token.Value = "test-fixture";
+
+        await manager.SaveAllCommand.ExecuteAsync(null);
+        Assert.False(initial.HasUnsavedChanges);
+        Assert.False(qa.HasUnsavedChanges);
+        Assert.Equal(initial.Id, panel.GetSelectedEnvironmentDto()?.Id);
+
+        qa.BaseUrl = "https://draft.example.test";
+        token.Value = "unsaved-fixture";
+        manager.CloseCommand.Execute(null);
+        manager.PrepareToOpen();
+        Assert.Same(qa, manager.EditingEnvironment);
+        await manager.ActivateCommand.ExecuteAsync(null);
+        var active = Assert.IsType<ProjectEnvironmentDto>(panel.GetSelectedEnvironmentDto());
+        Assert.Equal(qa.Id, active.Id);
+        Assert.Equal("https://qa.example.test", active.BaseUrl);
+        Assert.Equal("test-fixture", Assert.Single(active.ExecutionVariables!).Value);
+
+        using var freshPanel = new EnvironmentPanelViewModel(environmentService);
+        await freshPanel.LoadProjectAsync(project.Id);
+        Assert.Equal(qa.Id, freshPanel.GetSelectedEnvironmentDto()?.Id);
+
+        await manager.RemoveEnvironmentCommand.ExecuteAsync(null);
+        Assert.Equal(initial.Id, panel.GetSelectedEnvironmentDto()?.Id);
+        await freshPanel.LoadProjectAsync(project.Id);
+        Assert.Equal(initial.Id, freshPanel.GetSelectedEnvironmentDto()?.Id);
+        Assert.Single(freshPanel.Environments);
     }
 
     [Fact]

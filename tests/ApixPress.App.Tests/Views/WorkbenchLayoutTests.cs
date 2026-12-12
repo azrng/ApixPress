@@ -474,30 +474,19 @@ public sealed class WorkbenchLayoutTests
     }
 
     [Fact]
-    public void EnvironmentManager_ShouldUseDrawerWithLayeredEnvCardsAndSinglePrimarySave()
+    public void EnvironmentManager_SeparatesEditingSelectionFromRequestEnvironment()
     {
-        // 环境管理抽屉（对齐确认原型 07）：激活卡品牌分层、环境名标题式就地编辑、逐卡轻按钮保存，唯一主按钮为全局保存
-        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "EnvironmentDrawerView.axaml"));
-
-        // 激活分层：环境卡容器 + 标题式环境名 + 激活徽章
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Border"
-            && HasClass(element, "EnvironmentCard"));
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "TextBox"
-            && HasClass(element, "EnvironmentNameInput"));
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Border"
-            && HasClass(element, "EnvCardActiveChip"));
-        // 逐卡操作：设为激活 / 新增变量 / 轻按钮保存本环境
+        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "EnvironmentManagerView.axaml"));
+        var environments = document.Descendants().Single(element => element.Name.LocalName == "ListBox");
+        Assert.Equal("{Binding EditingEnvironment, Mode=TwoWay}", environments.Attribute("SelectedItem")?.Value);
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
-            && element.Attribute("Content")?.Value == "设为激活"
-            && element.Attribute("Command")?.Value?.Contains("SelectEnvironmentCommand") == true);
+            && element.Attribute("Command")?.Value == "{Binding ActivateCommand}");
+        var save = Assert.Single(document.Descendants(), element => HasClass(element, "DialogPrimaryButton"));
+        Assert.Equal("{Binding SaveCommand}", save.Attribute("Command")?.Value);
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
-            && element.Attribute("Command")?.Value?.Contains("AddVariableCommand") == true);
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
-            && HasClass(element, "EnvCardGhostButton")
-            && element.Attribute("Command")?.Value?.Contains("SaveEnvironmentCommand") == true);
-        // 唯一主按钮：全局保存
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
-            && element.Attribute("Command")?.Value?.Contains("SaveAllEnvironmentsCommand") == true);
+            && element.Attribute("Command")?.Value == "{Binding SaveAllCommand}");
+        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "PopConfirm"
+            && element.Attribute("ConfirmCommand")?.Value == "{Binding RemoveEnvironmentCommand}");
     }
 
     [Fact]

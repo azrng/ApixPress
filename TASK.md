@@ -9,6 +9,7 @@
 | T149 | 请求级 Auth 标签页 | 已接入发送、保存、重发并验证继承，背景透明已走查；见 doc/design/request/request-auth.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |
 | T150 | 工作台内置背景扩展 | 正式设置支持六张内置背景和重启恢复，已走查切换；见 doc/design/ui/custom-background.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |
 | T151 | 请求网络代理 | 调试和 URL 导入接入代理，本机 HTTP/SOCKS5 回归通过；见 doc/design/request/request-proxy.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |
+| T152 | 优化环境管理交互 | 正式入口已接入居中双栏弹窗，保存及切换经 SQLite 验证；见 doc/design/project-workspace.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |
 | T145 | WebDAV 云同步 | 坚果云类 WebDAV 定时快照备份+云端恢复（只推不拉）；阶段 2 已落地：加密快照/自动备份/拉取覆盖/临时文件清理，568 项测试通过；见 doc/design/sync/webdav-sync.md | 阶段 2 | omp | REVIEW | P1 | 2026-12-11 |
 | T116 | 全局审查与请求工作区修复 | 修复请求链路、备份、生成和导入；按沉淀型界面补路径参数、工作台窄布局、历史分页与无障碍交互 | 阶段 1 | Codex | DOING | P1 | 2026-12-10 |
 | T103 | 导入弹窗视觉与交互优化 | 重设计导入数据弹窗：去四层嵌套卡、紧凑分段切换、拖放区缩小并支持文件行、主按钮移底栏且未选文件/URL 时禁用；HTML 原型已废弃，改以沉淀型导入弹窗为基线按确认门控推进 | 阶段 0 | ZCode | DOING | P2 | 2026-12-10 |

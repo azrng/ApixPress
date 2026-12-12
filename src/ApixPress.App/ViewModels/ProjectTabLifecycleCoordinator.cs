@@ -118,10 +118,8 @@ internal sealed class ProjectTabLifecycleCoordinator
         // 相对路径请求依赖环境 BaseUrl 拼接，快捷请求又强制完整地址；改开 HTTP 接口标签承载，
         // 并回切记录时的环境。旧快照未记录环境（EnvironmentId 为空）时保持当前环境不动。
         var openAsHttpInterface = !ProjectRequestWorkflowViewModel.HasAbsoluteHttpUrl(snapshot.Url);
-        if (openAsHttpInterface)
-        {
-            RestoreRecordedEnvironment(snapshot.EnvironmentId);
-        }
+        if (openAsHttpInterface && !await RestoreRecordedEnvironmentAsync(snapshot.EnvironmentId))
+            return;
 
         var targetTab = openAsHttpInterface
             ? _workspace.ReuseActiveLandingOrCreateWorkspace()
@@ -153,22 +151,17 @@ internal sealed class ProjectTabLifecycleCoordinator
             WorkspaceStateChangeFlags.EditorState | WorkspaceStateChangeFlags.ShellState));
     }
 
-    /// <summary>把当前环境切回历史记录发送时的环境；与环境下拉选择同路径，赋值即触发激活与状态提示。</summary>
-    private void RestoreRecordedEnvironment(string environmentId)
+    /// <summary>相对路径历史请求使用记录中的环境，待切换成功后再打开编辑器。</summary>
+    private async Task<bool> RestoreRecordedEnvironmentAsync(string environmentId)
     {
         if (string.IsNullOrWhiteSpace(environmentId))
         {
-            return;
+            return true;
         }
 
         var recorded = _environmentPanel.Environments.FirstOrDefault(item =>
             string.Equals(item.Id, environmentId, StringComparison.OrdinalIgnoreCase));
-        if (recorded is null || ReferenceEquals(recorded, _environmentPanel.SelectedEnvironment))
-        {
-            return;
-        }
-
-        _environmentPanel.SelectedEnvironment = recorded;
+        return recorded is null || await _environmentPanel.ActivateEnvironmentAsync(recorded);
     }
 
     public void OnSelectedEnvironmentChanged(ProjectEnvironmentItemViewModel? environment)

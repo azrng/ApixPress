@@ -17,7 +17,7 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
     private CancellationTokenSource? _loadProjectCancellationTokenSource;
     private CancellationTokenSource? _activateEnvironmentCancellationTokenSource;
     private string _currentProjectId = string.Empty;
-    private bool _isUpdatingSelection;
+    private bool _activationInProgress;
 
     public event Action<ProjectEnvironmentItemViewModel?>? SelectedEnvironmentChanged;
 
@@ -61,20 +61,16 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
         }
 
         var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _loadProjectCancellationTokenSource).Token;
+        CancellationTokenSourceHelper.CancelAndDispose(ref _activateEnvironmentCancellationTokenSource);
         try
         {
             var drafts = string.Equals(_currentProjectId, projectId, StringComparison.OrdinalIgnoreCase)
                 ? Environments.Where(item => item.HasUnsavedChanges).ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, ProjectEnvironmentItemViewModel>(StringComparer.OrdinalIgnoreCase);
-            _currentProjectId = projectId;
-            Environments.Clear();
 
             if (string.IsNullOrWhiteSpace(projectId))
             {
-                _isUpdatingSelection = true;
-                SelectedEnvironment = null;
-                _isUpdatingSelection = false;
-                NotifySelectionState();
+                ClearProjectContext();
                 return;
             }
 
@@ -83,22 +79,12 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
                 drafts.TryGetValue(environment.Id, out var draft) ? draft : CreateEnvironmentItem(environment)).ToList();
             items.AddRange(drafts.Values.Where(item => !item.IsPersisted));
 
-            Environments.ReplaceWith(items);
-
-            _isUpdatingSelection = true;
-            SelectedEnvironment = ResolveSelection(items, preferredEnvironmentId);
-            _isUpdatingSelection = false;
-
-            if (SelectedEnvironment is not null)
-            {
-                UpdateActiveFlags(SelectedEnvironment.Id);
-            }
-
-            // 环境抽屉一次性加载全部变量，避免每个环境单独打开连接并发查询。
+            // 一次性加载变量，配置就绪后再替换请求使用的环境快照。
             var variablesByEnvironment = await _environmentVariableService.GetVariablesByEnvironmentIdsAsync(
-                Environments.Select(item => item.Id),
+                items.Select(item => item.Id),
                 cancellationToken);
-            foreach (var item in Environments)
+            cancellationToken.ThrowIfCancellationRequested();
+            foreach (var item in items)
             {
                 variablesByEnvironment.TryGetValue(item.Id, out var variables);
                 var environment = environments.FirstOrDefault(value => value.Id == item.Id);
@@ -110,6 +96,10 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
                 item.SetSavedState(environment, variables ?? []);
             }
 
+            _currentProjectId = projectId;
+            Environments.ReplaceWith(items);
+            SelectedEnvironment = ResolveSelection(items, preferredEnvironmentId);
+            UpdateActiveFlags(SelectedEnvironment?.Id ?? string.Empty);
             NotifySelectionState();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -119,11 +109,11 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
 
     public void ClearProjectContext()
     {
+        CancellationTokenSourceHelper.CancelAndDispose(ref _loadProjectCancellationTokenSource);
+        CancellationTokenSourceHelper.CancelAndDispose(ref _activateEnvironmentCancellationTokenSource);
         _currentProjectId = string.Empty;
         Environments.Clear();
-        _isUpdatingSelection = true;
         SelectedEnvironment = null;
-        _isUpdatingSelection = false;
         NotifySelectionState();
     }
 
@@ -175,15 +165,47 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private void SelectEnvironment(ProjectEnvironmentItemViewModel? item)
-    {
-        if (item is null || !item.IsPersisted || ReferenceEquals(item, SelectedEnvironment))
-        {
-            return;
-        }
+    private async Task SelectEnvironmentAsync(ProjectEnvironmentItemViewModel? item) =>
+        await ActivateEnvironmentAsync(item);
 
-        // 与 ComboBox 双向绑定路径一致：由 OnSelectedEnvironmentChanged 触发激活与变量加载
-        SelectedEnvironment = item;
+    internal async Task<bool> ActivateEnvironmentAsync(ProjectEnvironmentItemViewModel? item)
+    {
+        if (IsDisposed || _activationInProgress || item is not { IsPersisted: true }
+            || string.IsNullOrWhiteSpace(_currentProjectId) || !Environments.Contains(item))
+            return false;
+        if (ReferenceEquals(item, SelectedEnvironment))
+            return true;
+
+        _activationInProgress = true;
+        var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _activateEnvironmentCancellationTokenSource).Token;
+        try
+        {
+            var result = await _environmentVariableService.SetActiveEnvironmentAsync(_currentProjectId, item.Id, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!result.IsSuccess)
+            {
+                _messenger?.Send(new StatusMessageRequest($"环境切换失败：{result.Message}"));
+                return false;
+            }
+
+            UpdateActiveFlags(item.Id);
+            SelectedEnvironment = item;
+            SelectedEnvironmentChanged?.Invoke(item);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception)
+        {
+            _messenger?.Send(new StatusMessageRequest("环境切换失败，请重试。"));
+            return false;
+        }
+        finally
+        {
+            _activationInProgress = false;
+        }
     }
 
     [RelayCommand]
@@ -243,7 +265,7 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
     }
 
     /// <summary>保存单个环境与其变量；返回是否全部成功，失败时经状态栏反馈原因。</summary>
-    private async Task<bool> SaveEnvironmentCoreAsync(ProjectEnvironmentItemViewModel? item)
+    internal async Task<bool> SaveEnvironmentCoreAsync(ProjectEnvironmentItemViewModel? item)
     {
         if (item is null || string.IsNullOrWhiteSpace(_currentProjectId))
         {
@@ -295,7 +317,9 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
         item.SetSavedState(saved.Environment, saved.Variables);
         if (SelectedEnvironment is null && saved.Environment.IsActive)
         {
+            UpdateActiveFlags(item.Id);
             SelectedEnvironment = item;
+            SelectedEnvironmentChanged?.Invoke(item);
         }
         if (ReferenceEquals(item, SelectedEnvironment))
         {
@@ -327,14 +351,10 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
             if (ReferenceEquals(SelectedEnvironment, item))
             {
                 var nextSelection = Environments.FirstOrDefault(environment => environment.IsActive) ?? Environments.FirstOrDefault(environment => environment.IsPersisted);
-                _isUpdatingSelection = true;
+                UpdateActiveFlags(nextSelection?.Id ?? string.Empty);
                 SelectedEnvironment = nextSelection;
-                _isUpdatingSelection = false;
-                NotifySelectionState();
                 SelectedEnvironmentChanged?.Invoke(nextSelection);
             }
-
-            UpdateActiveFlags(SelectedEnvironment?.Id ?? string.Empty);
         }
     }
 
@@ -488,13 +508,6 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
 
         UpdateSelectionFlags(value);
         NotifySelectionState();
-        if (_isUpdatingSelection)
-        {
-            return;
-        }
-
-        var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _activateEnvironmentCancellationTokenSource).Token;
-        _ = ActivateEnvironmentSelectionAsync(value, cancellationToken);
     }
 
     private void UpdateSelectionFlags(ProjectEnvironmentItemViewModel? selected)
@@ -505,26 +518,4 @@ public partial class EnvironmentPanelViewModel : ViewModelBase
         }
     }
 
-    private async Task ActivateEnvironmentSelectionAsync(ProjectEnvironmentItemViewModel? value, CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (value is null || string.IsNullOrWhiteSpace(value.Id) || string.IsNullOrWhiteSpace(_currentProjectId))
-            {
-                SelectedEnvironmentChanged?.Invoke(value);
-                return;
-            }
-
-            var result = await _environmentVariableService.SetActiveEnvironmentAsync(_currentProjectId, value.Id, cancellationToken);
-            if (result.IsSuccess)
-            {
-                UpdateActiveFlags(value.Id);
-            }
-
-            SelectedEnvironmentChanged?.Invoke(value);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-    }
 }

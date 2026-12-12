@@ -1,4 +1,5 @@
 using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Interfaces;
 using ApixPress.App.Theming;
 using ApixPress.App.ViewModels;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,7 +13,7 @@ internal sealed partial class AppearancePreviewViewModel : ObservableObject
     private readonly RequestWorkspaceTabViewModel _quickRequestTab;
     private readonly RequestWorkspaceTabViewModel _interfaceRequestTab;
 
-    internal AppearancePreviewViewModel(IAppearancePreviewData data, AppSkinPalette palette)
+    internal AppearancePreviewViewModel(IAppearancePreviewData data, AppSkinPalette palette, IClipboardService clipboard)
     {
         _data = data;
         requestUrl = data.RequestUrl;
@@ -25,11 +26,13 @@ internal sealed partial class AppearancePreviewViewModel : ObservableObject
         Appearance.Load(settings);
         Project = PreviewWorkspaceFactory.Create(data);
         HttpProject = PreviewWorkspaceFactory.Create(data, isHttpInterface: true);
+        EnvironmentPreview = new EnvironmentPreviewViewModel(clipboard, () => FailSaving);
         _quickRequestTab = Project.ActiveWorkspaceTab!;
         _interfaceRequestTab = HttpProject.ActiveWorkspaceTab!;
     }
 
     public AppAppearanceSettingsViewModel Appearance { get; }
+    public EnvironmentPreviewViewModel EnvironmentPreview { get; }
     public ProjectTabViewModel Project { get; }
     public ProjectTabViewModel HttpProject { get; }
     public ProjectTabViewModel AuthProject => AuthWorkbenchIndex == 0 ? Project : HttpProject;

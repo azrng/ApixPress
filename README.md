@@ -48,7 +48,7 @@ dotnet run --project src/ApixPress.App   # 开发态启动主程序
 dotnet test tests/ApixPress.App.Tests    # 运行单元测试
 ```
 
-联调时先启动测试服务器，再在 ApixPress 中建环境变量 `baseURL = http://127.0.0.1:5180`：
+联调时先启动测试服务器，然后在项目工作台的环境菜单打开「管理环境…」，把前置 URL 设置为 `http://127.0.0.1:5180` 并保存。
 
 ```powershell
 dotnet run --project tools/ApixPress.TestApi

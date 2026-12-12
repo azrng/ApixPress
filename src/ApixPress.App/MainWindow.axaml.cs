@@ -20,7 +20,6 @@ public partial class MainWindow : Window
     private readonly DatabaseInitializer _databaseInitializer;
     private readonly IRequestHistoryRetentionService _historyRetentionService;
     private readonly IAutoSyncService _autoSyncService;
-    private bool _isEnvironmentDrawerOpen;
     private bool _isUseCasesDrawerOpen;
 
     private readonly IAppNotificationService _appNotificationService;
@@ -132,7 +131,7 @@ public partial class MainWindow : Window
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Handled)
+        if (e.Handled || _viewModel.ActiveProjectTab?.OpenEnvironmentManagerCommand.IsRunning == true)
         {
             return;
         }
@@ -214,48 +213,6 @@ public partial class MainWindow : Window
             finally
             {
                 _isUseCasesDrawerOpen = false;
-            }
-        });
-    }
-
-    private void OnOpenEnvironmentDrawer(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-    {
-        OpenEnvironmentDrawer();
-    }
-
-    // 供视图层（环境芯片「管理环境…」入口）调用的抽屉入口
-    internal void OpenEnvironmentDrawer()
-    {
-        if (_isEnvironmentDrawerOpen)
-        {
-            return;
-        }
-
-        _ = RunUiActionAsync(async () =>
-        {
-            _isEnvironmentDrawerOpen = true;
-            try
-            {
-                var drawer = new EnvironmentDrawerView();
-                DialogInteractionAssistant.Attach(drawer);
-                await OverlayDrawer.ShowStandardAsync(
-                    drawer,
-                    _viewModel,
-                    null,
-                    new DrawerOptions
-                    {
-                        Buttons = DialogButton.None,
-                        Title = "环境管理",
-                        Position = Ursa.Common.Position.Right,
-                        MinWidth = 480,
-                        MaxWidth = 560,
-                        CanResize = true,
-                        TopLevelHashCode = GetHashCode()
-                    });
-            }
-            finally
-            {
-                _isEnvironmentDrawerOpen = false;
             }
         });
     }

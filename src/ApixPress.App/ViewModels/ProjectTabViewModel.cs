@@ -6,6 +6,7 @@ using ApixPress.App.Messages;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Interfaces;
 using ApixPress.App.ViewModels.Base;
+using ApixPress.App.Views.Controls;
 
 namespace ApixPress.App.ViewModels;
 
@@ -19,6 +20,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
     private readonly ProjectTabComposition _composition;
     private readonly ProjectTabLifecycleCoordinator _lifecycle;
     private readonly IMessenger _messenger;
+    private readonly IDialogService _dialogService;
     private WorkspaceStateChangeFlags _pendingWorkspaceChanges;
     private bool _isApplyingWorkspaceChanges;
 
@@ -52,6 +54,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
         _fallbackWorkspaceTab = new RequestWorkspaceTabViewModel(filePickerService);
         _fallbackWorkspaceTab.ConfigureAsLanding();
         _messenger = new WeakReferenceMessenger();
+        _dialogService = dialogService;
         _messenger.Register<StatusMessageRequest>(this);
         _messenger.Register<BusyStateChangedMessage>(this);
         _messenger.Register<NavigationRequestMessage>(this);
@@ -82,6 +85,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
             handleProjectDeletedAsync,
             hostContext);
         EnvironmentPanel = _composition.EnvironmentPanel;
+        EnvironmentManager = new EnvironmentManagerViewModel(EnvironmentPanel, clipboardService);
         UseCasesPanel = _composition.UseCasesPanel;
         HistoryPanel = _composition.HistoryPanel;
         Workspace = _composition.Workspace;
@@ -103,6 +107,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
 
     public ProjectWorkspaceItemViewModel Project { get; }
     public EnvironmentPanelViewModel EnvironmentPanel { get; }
+    internal EnvironmentManagerViewModel EnvironmentManager { get; }
     public UseCasesPanelViewModel UseCasesPanel { get; }
     public RequestHistoryPanelViewModel HistoryPanel { get; }
     public ProjectWorkspaceTabsViewModel Workspace { get; }
@@ -116,6 +121,23 @@ public partial class ProjectTabViewModel : ViewModelBase,
     public ProjectQuickRequestSaveViewModel QuickRequestSave { get; }
     public ProjectHttpCaseSaveViewModel HttpCaseSave { get; }
     public ProjectTabSummaryViewModel Summary { get; }
+
+    [RelayCommand]
+    private async Task OpenEnvironmentManagerAsync()
+    {
+        if (IsDisposed || IsWorkspaceLoading)
+            return;
+
+        try
+        {
+            EnvironmentManager.PrepareToOpen();
+            await _dialogService.ShowDialogAsync<EnvironmentManagerView>(EnvironmentManager, "环境管理");
+        }
+        catch (Exception)
+        {
+            _messenger.Send(new StatusMessageRequest("环境管理打开失败，请重试。"));
+        }
+    }
 
     public ObservableCollection<RequestWorkspaceTabViewModel> WorkspaceTabs => Workspace.WorkspaceTabs;
     public ReadOnlyObservableCollection<RequestWorkspaceTabViewModel> VisibleWorkspaceTabs => Workspace.VisibleWorkspaceTabs;

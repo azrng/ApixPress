@@ -17,6 +17,7 @@ public static class ViewModelSharedTestDoubles
         public string EnvironmentSaveFailureMessage { get; set; } = "环境写入被拒绝（模拟）";
 
         public string? LastActivatedEnvironmentId { get; private set; }
+        public Task<IResultModel<ProjectEnvironmentDto>>? PendingActivationResult { get; set; }
 
         /// <summary>种子环境列表，默认与原硬编码一致（单个激活的 env-1）；用例可追加环境验证多环境选择。</summary>
         public List<ProjectEnvironmentDto> SeededEnvironments { get; } =
@@ -75,6 +76,9 @@ public static class ViewModelSharedTestDoubles
         public Task<IResultModel<ProjectEnvironmentDto>> SetActiveEnvironmentAsync(string projectId, string environmentId, CancellationToken cancellationToken)
         {
             LastActivatedEnvironmentId = environmentId;
+            if (PendingActivationResult is { } pending)
+                return pending.WaitAsync(cancellationToken);
+
             return Task.FromResult<IResultModel<ProjectEnvironmentDto>>(ResultModel<ProjectEnvironmentDto>.Success(new ProjectEnvironmentDto
             {
                 Id = environmentId,

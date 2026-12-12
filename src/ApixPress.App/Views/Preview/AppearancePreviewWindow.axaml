@@ -91,6 +91,27 @@
               </Border>
             </Grid>
           </TabItem>
+          <TabItem Header="环境管理">
+            <Grid x:DataType="preview:EnvironmentPreviewViewModel" DataContext="{Binding EnvironmentPreview}"
+                  RowDefinitions="Auto,*">
+              <Border Classes="EnvironmentCard">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Classes="CaptionText" Text="当前请求环境" />
+                      <TextBlock Text="{Binding Manager.Panel.EnvironmentChipText}" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="SecondaryButton" Content="模拟发送"
+                            Command="{Binding SimulateRequestCommand}" IsEnabled="{Binding !Manager.IsLoading}" />
+                    <Button Grid.Column="2" Classes="PrimaryButton" Content="管理环境"
+                            Click="OnEnvironmentManagerClick" IsEnabled="{Binding !Manager.IsLoading}" />
+                  </Grid>
+                  <TextBlock Classes="CaptionText" Text="{Binding RequestResult}" TextWrapping="Wrap"
+                             IsVisible="{Binding RequestResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </Border>
+            </Grid>
+          </TabItem>
           <TabItem Header="请求工作台">
             <Grid>
               <Image Source="{Binding Appearance.BackgroundSettings.Image}" Stretch="UniformToFill"
