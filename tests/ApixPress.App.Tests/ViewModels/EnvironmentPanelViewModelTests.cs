@@ -1,13 +1,16 @@
 using ApixPress.App.Tests.ViewModels;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.ViewModels;
+#if DEBUG
 using ApixPress.App.Views.Preview;
+#endif
 using Azrng.Core.Results;
 
 namespace ApixPress.App.Tests.ViewModels;
 
 public sealed class EnvironmentPanelViewModelTests
 {
+#if DEBUG
     [Fact]
     public async Task ManagerPreviewKeepsEditingSeparateFromSavedRequestEnvironment()
     {
@@ -57,6 +60,8 @@ public sealed class EnvironmentPanelViewModelTests
         Assert.Contains("https://new-qa.example.test/users", preview.RequestResult);
         Assert.Contains("Bearer 从「测试」读取", preview.RequestResult);
     }
+
+#endif
 
     [Fact]
     public async Task EnvironmentSwitchUsesPreviousSavedConfigurationUntilActivationSucceeds()
