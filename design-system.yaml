@@ -371,6 +371,11 @@ layout:
     card_gap: 16
     form_column_gap: 16
     form_row_gap: 12
+    workspace_tabs:
+      action_height: 28
+      close_target_size: 24
+      list_row_height: 36
+      unsaved_brush: "Brush.Status.Warning.Text"
     http_request:
       method_selector_min_width: 84
       method_menu_width: 116

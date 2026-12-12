@@ -442,14 +442,15 @@
   </Style>
 
   <Style Selector="Button.ProjectWorkspaceInnerTabCloseButton">
-    <Setter Property="Width" Value="16" />
-    <Setter Property="Height" Value="16" />
+    <Setter Property="Width" Value="24" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Height" Value="24" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Xl}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="VerticalAlignment" Value="Center" />
@@ -470,15 +471,16 @@
 
   <Style Selector="TextBlock.ProjectWorkspaceUnsavedGlyph">
     <Setter Property="FontSize" Value="8" />
-    <Setter Property="Foreground" Value="{StaticResource Brush.Brand.Primary}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Warning.Text}" />
     <Setter Property="VerticalAlignment" Value="Center" />
     <Setter Property="Margin" Value="0,1,2,0" />
   </Style>
 
-  <Style Selector="Button.ProjectWorkspaceInnerTabAddButton">
-    <Setter Property="Width" Value="22" />
-    <Setter Property="Height" Value="22" />
-    <Setter Property="Padding" Value="0" />
+  <Style Selector="Button.WorkspaceTabAction">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+    <Setter Property="Padding" Value="8,0" />
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
@@ -487,22 +489,13 @@
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="Button.ProjectWorkspaceInnerTabAddButton:pointerover">
-    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
-  </Style>
-
-  <Style Selector="Button.ProjectWorkspaceInnerTabMoreButton">
-    <Setter Property="Width" Value="24" />
-    <Setter Property="Height" Value="22" />
+  <Style Selector="Button.WorkspaceTabAction.WorkspaceTabIcon">
+    <Setter Property="Width" Value="28" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
-    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
-    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+    <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
   </Style>
 
-  <Style Selector="Button.ProjectWorkspaceInnerTabMoreButton:pointerover">
+  <Style Selector="Button.WorkspaceTabAction:pointerover">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>

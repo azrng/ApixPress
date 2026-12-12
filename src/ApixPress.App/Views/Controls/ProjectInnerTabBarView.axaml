@@ -50,13 +50,13 @@
                                 Command="{Binding CloseAllFromTabMenuCommand}" />
                     </ContextMenu>
                   </Border.ContextMenu>
-                  <Grid ColumnDefinitions="Auto,Auto,Auto,Auto"
+                  <Grid ColumnDefinitions="*,Auto,Auto,Auto"
                         ColumnSpacing="{StaticResource Space.1}">
                     <TextBlock Grid.Column="0"
                                MaxWidth="180"
                                VerticalAlignment="Center"
                                Text="{Binding HeaderText}"
-                                ToolTip.Tip="{Binding HeaderText}"
+                               ToolTip.Tip="{Binding HeaderText}"
                                TextTrimming="CharacterEllipsis" />
                     <TextBlock Grid.Column="1"
                                Classes="ProjectWorkspaceUnsavedGlyph"
@@ -68,6 +68,8 @@
                                Text="&#xE718;" />
                     <Button Grid.Column="3"
                             Classes="ProjectWorkspaceInnerTabCloseButton"
+                            AutomationProperties.Name="关闭标签"
+                            ToolTip.Tip="关闭标签（Ctrl+W）"
                             IsVisible="{Binding CanCloseFromTab}"
                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ActiveProjectTab.Workspace.CloseWorkspaceTabCommand}"
                             CommandParameter="{Binding}"
@@ -81,18 +83,21 @@
       </Border>
 
       <Grid Grid.Column="1"
-            Height="22"
+            Height="28"
             HorizontalAlignment="Left"
             VerticalAlignment="Center">
         <StackPanel Orientation="Horizontal"
                     Spacing="{StaticResource Space.1}">
-          <Button Classes="ProjectWorkspaceInnerTabAddButton"
-                  Content="+"
+          <Button Classes="WorkspaceTabAction WorkspaceTabIcon"
+                  AutomationProperties.Name="新建工作标签"
+                  Content="&#xE710;"
                   Command="{Binding Workspace.CreateWorkspaceTabCommand}"
                   ToolTip.Tip="新建工作标签" />
           <Button x:Name="WorkspaceTabMenuButton"
-                  Classes="ProjectWorkspaceInnerTabMoreButton"
-                  Content="..."
+                  Classes="WorkspaceTabAction WorkspaceTabIcon"
+                  AutomationProperties.Name="更多标签操作"
+                  ToolTip.Tip="更多标签操作"
+                  Content="&#xE712;"
                   Click="OnWorkspaceTabMenuButtonClick">
             <Button.ContextMenu>
               <ContextMenu x:Name="WorkspaceTabMoreContextMenu"
@@ -124,7 +129,8 @@
             </Button.ContextMenu>
           </Button>
           <Button x:Name="WorkspaceTabListButton"
-                  Classes="HttpSaveButton"
+                  Classes="WorkspaceTabAction"
+                  ToolTip.Tip="查看所有已打开的标签"
                   Content="所有标签"
                   AutomationProperties.Name="所有已打开的标签">
             <Button.Flyout>

@@ -28,7 +28,6 @@ public sealed partial class MainWindowViewModelTests
                 ValidateSslCertificate = false,
                 AutoFollowRedirects = false,
                 SendNoCacheHeader = true,
-                EnableVerboseLogging = true,
                 StorageDirectoryPath = @"D:\ApixPressData"
             }
         };
@@ -41,7 +40,6 @@ public sealed partial class MainWindowViewModelTests
         Assert.False(viewModel.SettingsCenter.ValidateSslCertificate);
         Assert.False(viewModel.SettingsCenter.AutoFollowRedirects);
         Assert.True(viewModel.SettingsCenter.SendNoCacheHeader);
-        Assert.True(viewModel.SettingsCenter.EnableVerboseLogging);
         Assert.Equal(@"D:\ApixPressData", viewModel.SettingsCenter.StorageDirectoryPath);
         Assert.Equal(viewModel.BrowserStatusText, viewModel.StatusMessage);
         Assert.True(viewModel.IsHomeTabActive);
@@ -390,7 +388,7 @@ public sealed partial class MainWindowViewModelTests
         {
             if (settings.UpdateProgressPercent == 50)
                 downloading.TrySetResult();
-            if (settings.ShowInstallPendingUpdateButton)
+            if (settings.InstallPendingUpdateCommand.CanExecute(null))
                 ready.TrySetResult();
         };
 
@@ -415,7 +413,9 @@ public sealed partial class MainWindowViewModelTests
         Assert.Equal(1, service.PrepareCalls);
         Assert.Equal(1, service.WritePendingCalls);
         Assert.Equal(0, service.ApplyCalls);
-        Assert.True(settings.ShowInstallPendingUpdateButton);
+        Assert.True(settings.HasPendingUpdate);
+        Assert.True(settings.InstallPendingUpdateCommand.CanExecute(null));
+        Assert.False(settings.ShowCancelUpdateButton);
         Assert.Contains("重启安装", settings.AboutUpdateStatus);
     }
 

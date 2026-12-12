@@ -19,7 +19,7 @@ public sealed class AppShellSettingsServiceTests
                 ValidateSslCertificate = false,
                 AutoFollowRedirects = false,
                 SendNoCacheHeader = true,
-                EnableVerboseLogging = true,
+                SyncServerChanged = true,
                 SkinId = "rose-pink",
                 AccentTheme = "skin-default",
                 BackgroundImageFileName = "preset:deepseek",
@@ -38,7 +38,6 @@ public sealed class AppShellSettingsServiceTests
             Assert.False(loadResult.Data.ValidateSslCertificate);
             Assert.False(loadResult.Data.AutoFollowRedirects);
             Assert.True(loadResult.Data.SendNoCacheHeader);
-            Assert.True(loadResult.Data.EnableVerboseLogging);
             Assert.Equal("rose-pink", loadResult.Data.SkinId);
             Assert.Equal("skin-default", loadResult.Data.AccentTheme);
             Assert.Equal("preset:deepseek", loadResult.Data.BackgroundImageFileName);
@@ -47,6 +46,7 @@ public sealed class AppShellSettingsServiceTests
 
             var restarted = await new AppShellSettingsService(tempFile).LoadAsync(CancellationToken.None);
             Assert.Equal("rose-pink", restarted.Data!.SkinId);
+            Assert.True(restarted.Data.SyncServerChanged);
             Assert.Equal("preset:deepseek", restarted.Data.BackgroundImageFileName);
             Assert.Equal(66, restarted.Data.BackgroundOverlayPercent);
             Assert.True(restarted.Data.BackgroundOnAdditionalPages);
@@ -61,19 +61,21 @@ public sealed class AppShellSettingsServiceTests
     }
 
     [Fact]
-    public async Task LegacyDisabledUpdateReminder_ShouldBeIgnoredAndOmittedOnSave()
+    public async Task LegacyReminderAndLoggingOptions_ShouldBeIgnoredAndOmittedOnSave()
     {
         var tempFile = Path.GetTempFileName();
         try
         {
-            await File.WriteAllTextAsync(tempFile, """{"enableUpdateReminder":false,"requestTimeoutMilliseconds":9000}""");
+            await File.WriteAllTextAsync(tempFile, """{"enableUpdateReminder":false,"enableVerboseLogging":true,"requestTimeoutMilliseconds":9000}""");
             var service = new AppShellSettingsService(tempFile);
             var loaded = await service.LoadAsync(CancellationToken.None);
             Assert.True(loaded.IsSuccess);
             Assert.Equal(9000, loaded.Data!.RequestTimeoutMilliseconds);
             var saved = await service.SaveAsync(loaded.Data, CancellationToken.None);
             Assert.True(saved.IsSuccess);
-            Assert.DoesNotContain("enableUpdateReminder", await File.ReadAllTextAsync(tempFile), StringComparison.OrdinalIgnoreCase);
+            var savedJson = await File.ReadAllTextAsync(tempFile);
+            Assert.DoesNotContain("enableUpdateReminder", savedJson, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("enableVerboseLogging", savedJson, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {

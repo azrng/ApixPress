@@ -27,6 +27,8 @@ related_docs:
 
 2026-12-12 已确认 [所有标签弹层](../../src/ApixPress.App/Views/Controls/ProjectInnerTabBarView.axaml) 的实际预览。标题旁显示打开的标签数，每行高 36，当前标签整行高亮并在右侧显示勾选。圆点表示未保存，长标题可悬停查看全文。选择标签后弹层关闭，底部保留「恢复关闭的标签」和 `Ctrl+Shift+T` 提示。
 
+同日确认标签栏预览。新建、更多操作和所有标签按钮高 28，关闭按钮点击区域为 24 × 24。标签栏和弹层共用黄色未保存标记。长标题省略时为关闭按钮保留空间。
+
 ## 数据模型
 
 `projects`（id/name/description/is_default/…）、`project_environments`（project_id/name/base_url/is_active/sort_order）、`environment_variables` 改挂 environment_id；`api_documents` / `request_cases` / `request_history` 均加 `project_id`。

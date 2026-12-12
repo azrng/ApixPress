@@ -172,7 +172,6 @@ public sealed class FeedbackReportService : IFeedbackReportService, ISingletonDe
         builder.AppendLine($"- SSL 证书验证: {(settings.ValidateSslCertificate ? "开启" : "关闭")}");
         builder.AppendLine($"- 自动重定向: {(settings.AutoFollowRedirects ? "开启" : "关闭")}");
         builder.AppendLine($"- 发送 no-cache 头: {(settings.SendNoCacheHeader ? "开启" : "关闭")}");
-        builder.AppendLine($"- 详细日志: {(settings.EnableVerboseLogging ? "开启" : "关闭")}");
         builder.AppendLine($"- 强调色: {settings.AccentTheme}");
         builder.AppendLine();
 

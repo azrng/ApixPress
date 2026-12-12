@@ -133,21 +133,6 @@
                   <TextBlock Classes="SettingsSubsectionTitle"
                              Text="外观" />
                   <controls:AppAppearanceSettingsView DataContext="{Binding ShellPanels.SettingsCenter.Appearance}" />
-                  <TextBlock Classes="SettingsSubsectionTitle"
-                             Text="诊断" />
-                  <Border Classes="SettingsPageSection">
-                    <Grid ColumnDefinitions="*,Auto"
-                          ColumnSpacing="{StaticResource Space.4}">
-                      <StackPanel Spacing="4">
-                        <TextBlock Classes="SettingsGroupTitle"
-                                   Text="详细日志 (Verbose Logging)" />
-                        <TextBlock Classes="CaptionText"
-                                   Text="当前先保存为本地偏好项，后续会继续扩展到更完整的调试输出。" />
-                      </StackPanel>
-                      <ToggleSwitch Grid.Column="1"
-                                    IsChecked="{Binding ShellPanels.SettingsCenter.EnableVerboseLogging}" />
-                    </Grid>
-                  </Border>
                   <TextBlock Classes="CaptionText"
                              Text="{Binding ShellPanels.SettingsCenter.GeneralSettingsSaveStatus}" />
                 </StackPanel>
@@ -246,7 +231,7 @@
                                IsReadOnly="True"
                                AcceptsReturn="True"
                                TextWrapping="NoWrap" />
-                      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto"
+                      <Grid ColumnDefinitions="Auto,Auto,Auto,Auto"
                             ColumnSpacing="{StaticResource Space.2}">
                         <Button Classes="PrimaryButton"
                                 Content="在 GitHub 上反馈"
@@ -264,11 +249,10 @@
                                 Classes="DialogSecondaryButton"
                                 Content="打开日志目录"
                                 Command="{Binding ShellPanels.SettingsCenter.OpenFeedbackLogDirectoryCommand}" />
-                        <TextBlock Grid.Column="5"
-                                   Classes="CaptionText"
-                                   VerticalAlignment="Center"
-                                   Text="{Binding ShellPanels.SettingsCenter.FeedbackStatusText}" />
                       </Grid>
+                      <TextBlock Classes="CaptionText"
+                                 TextWrapping="Wrap"
+                                 Text="{Binding ShellPanels.SettingsCenter.FeedbackStatusText}" />
                     </StackPanel>
                   </Border>
                 </StackPanel>
@@ -287,8 +271,14 @@
                                    Text="轻量 API 协作与调试工作台" />
                         <Button Classes="PrimaryButton"
                                 HorizontalAlignment="Left"
+                                IsVisible="{Binding !ShellPanels.SettingsCenter.HasPendingUpdate}"
                                 Content="{Binding ShellPanels.SettingsCenter.CheckForUpdatesButtonText}"
                                 Command="{Binding ShellPanels.SettingsCenter.CheckForUpdatesCommand}" />
+                        <Button Classes="PrimaryButton"
+                                HorizontalAlignment="Left"
+                                Content="{Binding ShellPanels.SettingsCenter.InstallPendingUpdateButtonText}"
+                                IsVisible="{Binding ShellPanels.SettingsCenter.HasPendingUpdate}"
+                                Command="{Binding ShellPanels.SettingsCenter.InstallPendingUpdateCommand}" />
                       </StackPanel>
                       <Border Grid.Column="1"
                               Classes="AboutVersionPanel">
@@ -340,18 +330,11 @@
                             ColumnSpacing="{StaticResource Space.4}">
                         <TextBlock Classes="SettingsGroupTitle"
                                    Text="更新状态" />
-                        <StackPanel Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    Spacing="{StaticResource Space.2}">
-                          <Button Classes="DialogSecondaryButton"
-                                  Content="取消更新"
-                                  IsVisible="{Binding ShellPanels.SettingsCenter.IsUpdating}"
-                                  Command="{Binding ShellPanels.SettingsCenter.CancelUpdateCommand}" />
-                          <Button Classes="PrimaryButton"
-                                  Content="{Binding ShellPanels.SettingsCenter.InstallPendingUpdateButtonText}"
-                                  IsVisible="{Binding ShellPanels.SettingsCenter.ShowInstallPendingUpdateButton}"
-                                  Command="{Binding ShellPanels.SettingsCenter.InstallPendingUpdateCommand}" />
-                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Classes="DialogSecondaryButton"
+                                Content="取消更新"
+                                IsVisible="{Binding ShellPanels.SettingsCenter.ShowCancelUpdateButton}"
+                                Command="{Binding ShellPanels.SettingsCenter.CancelUpdateCommand}" />
                       </Grid>
                       <StackPanel IsVisible="{Binding ShellPanels.SettingsCenter.IsUpdating}"
                                   Spacing="6">
@@ -370,20 +353,6 @@
                                  Text="{Binding ShellPanels.SettingsCenter.LastUpdateCheckText, StringFormat='最近检查：{0}'}" />
                     </StackPanel>
                   </Border>
-                  <Border Classes="SettingsPageSection">
-                    <StackPanel Spacing="{StaticResource Space.2}">
-                      <TextBlock Classes="SettingsGroupTitle"
-                                 Text="软件信息" />
-                      <TextBlock Classes="CaptionText"
-                                 Text="{Binding AppDisplayName, StringFormat='软件名称：{0}'}" />
-                      <TextBlock Classes="CaptionText"
-                                 Text="{Binding ShellPanels.SettingsCenter.CurrentAppVersion, StringFormat='版本号：{0}'}" />
-                      <TextBlock Classes="CaptionText"
-                                 Text="{Binding RuntimeStackText, StringFormat='技术栈：{0}'}" />
-                      <TextBlock Classes="CaptionText"
-                                 Text="本地数据：SQLite / 项目级工作目录隔离" />
-                    </StackPanel>
-                  </Border>
                 </StackPanel>
               </Grid>
 
@@ -394,12 +363,13 @@
                            Text="WebDAV 凭据" />
                 <Border Grid.Row="1"
                         Classes="SettingsPageSection">
-                  <StackPanel Spacing="{StaticResource Space.3}">
+                  <StackPanel IsEnabled="{Binding !ShellPanels.SettingsCenter.IsSyncWriting}"
+                              Spacing="{StaticResource Space.3}">
                     <StackPanel Spacing="4">
                       <TextBlock Classes="AboutMetaLabel"
                                  Text="网盘地址" />
                       <TextBox Classes="SectionInput"
-                               PlaceholderText="https://dav.jianguoyun.com/dav/ApixPress/"
+                               PlaceholderText="https://dav.jianguoyun.com/dav/"
                                Text="{Binding ShellPanels.SettingsCenter.SyncUrl}" />
                     </StackPanel>
                     <Grid ColumnDefinitions="*,*"
@@ -429,6 +399,7 @@
                     <Grid ColumnDefinitions="Auto,*,Auto"
                           ColumnSpacing="{StaticResource Space.3}">
                       <Button Classes="DialogSecondaryButton"
+                              IsEnabled="{Binding !ShellPanels.SettingsCenter.IsSyncBusy}"
                               Content="{Binding ShellPanels.SettingsCenter.SyncTestConnectionButtonText}"
                               Command="{Binding ShellPanels.SettingsCenter.TestSyncConnectionCommand}" />
                       <TextBlock Grid.Column="1"
@@ -457,6 +428,11 @@
                                      Text="定时备份到网盘" />
                           <TextBlock Classes="CaptionText"
                                      Text="只在应用运行且窗口打开时按间隔备份；只上传，绝不自动改动本机数据。" />
+                          <TextBlock Classes="CaptionText"
+                                     Foreground="{StaticResource Brush.Status.Warning.Text}"
+                                     IsVisible="{Binding ShellPanels.SettingsCenter.SyncServerChanged}"
+                                     TextWrapping="Wrap"
+                                     Text="服务器已更换，自动备份已暂停。请核对地址和凭据后手动开启。" />
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1"
                                       IsChecked="{Binding ShellPanels.SettingsCenter.SyncEnabled}" />
@@ -496,6 +472,7 @@
                         <Button Grid.Column="3"
                                 VerticalAlignment="Bottom"
                                 Classes="PrimaryButton"
+                                IsEnabled="{Binding !ShellPanels.SettingsCenter.IsSyncBusy}"
                                 Content="{Binding ShellPanels.SettingsCenter.SyncUploadButtonText}"
                                 Command="{Binding ShellPanels.SettingsCenter.UploadNowCommand}" />
                       </Grid>
@@ -510,10 +487,11 @@
                     <Button Grid.Column="1"
                             Classes="DialogSecondaryButton"
                             Content="刷新"
+                            IsEnabled="{Binding !ShellPanels.SettingsCenter.IsSyncBusy}"
                             Command="{Binding ShellPanels.SettingsCenter.RefreshSyncSnapshotsCommand}" />
                   </Grid>
                   <Border Classes="SettingsPageSection">
-                    <Panel MinHeight="72">
+                    <StackPanel MinHeight="72" Spacing="{StaticResource Space.2}">
                       <StackPanel IsVisible="{Binding ShellPanels.SettingsCenter.IsSyncSnapshotsLoading}"
                                   Orientation="Horizontal"
                                   Spacing="{StaticResource Space.2}"
@@ -526,8 +504,7 @@
                                    Text="读取云端快照..." />
                       </StackPanel>
                       <TextBlock Classes="CaptionText"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center"
+                                 Foreground="{StaticResource Brush.Status.Error.Text}"
                                  TextWrapping="Wrap"
                                  IsVisible="{Binding ShellPanels.SettingsCenter.ShowSyncSnapshotsError}"
                                  Text="{Binding ShellPanels.SettingsCenter.SyncSnapshotsErrorText}" />
@@ -535,8 +512,9 @@
                                  HorizontalAlignment="Center"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding ShellPanels.SettingsCenter.ShowSyncSnapshotsEmpty}"
-                                 Text="云端暂无历史快照；填写凭据并备份成功后这里会列出快照。" />
+                                 Text="{Binding ShellPanels.SettingsCenter.SyncSnapshotsEmptyText}" />
                       <ItemsControl ItemsSource="{Binding ShellPanels.SettingsCenter.SyncSnapshotItems}"
+                                    IsEnabled="{Binding !ShellPanels.SettingsCenter.IsSyncBusy}"
                                     IsVisible="{Binding ShellPanels.SettingsCenter.HasSyncSnapshots}">
                         <ItemsControl.ItemTemplate>
                           <DataTemplate x:DataType="vm:SyncSnapshotItemViewModel">
@@ -561,7 +539,7 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                    </Panel>
+                    </StackPanel>
                   </Border>
                 </StackPanel>
               </Grid>

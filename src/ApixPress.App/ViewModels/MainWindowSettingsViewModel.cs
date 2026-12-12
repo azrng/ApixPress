@@ -34,6 +34,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private readonly SemaphoreSlim _shellSettingsSaveSemaphore = new(1, 1);
     private CancellationTokenSource? _shellSettingsSaveCancellationTokenSource;
     private bool _initialized;
+    private string _savedStorageDirectory = string.Empty;
     private bool _isApplyingShellSettings;
 
     public MainWindowSettingsViewModel(
@@ -174,9 +175,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private bool sendNoCacheHeader;
 
-    [ObservableProperty]
-    private bool enableVerboseLogging;
-
     /// <summary>强调色预设标识（teal/blue/purple，T123 外观小节）。</summary>
     [ObservableProperty]
     private string accentTheme = "teal";
@@ -256,12 +254,14 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     /// <summary>生成的 Markdown 反馈报告全文（只读展示，可编辑副本由用户复制后自行修改）。</summary>
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyFeedbackReportCommand), nameof(SaveFeedbackReportFileCommand))]
     private string feedbackReportText = string.Empty;
 
     [ObservableProperty]
     private string feedbackStatusText = "报告在打开本页时自动生成。";
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyFeedbackReportCommand), nameof(SaveFeedbackReportFileCommand))]
     private bool isBuildingFeedbackReport;
 
     /// <summary>GitHub 反馈地址（服务配置，用于按钮提示与打开）。</summary>
@@ -270,14 +270,18 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     private string _feedbackSuggestedFileName = "apixpress-feedback.md";
 
-    partial void OnFeedbackMaskNamesChanged(bool value)
-    {
-        TriggerShellSettingsSave();
-    }
+    partial void OnFeedbackMaskNamesChanged(bool value) => FeedbackOptionsChanged();
 
-    partial void OnFeedbackIncludeLogsChanged(bool value)
+    partial void OnFeedbackIncludeLogsChanged(bool value) => FeedbackOptionsChanged();
+
+    private void FeedbackOptionsChanged()
     {
+        if (_isApplyingShellSettings || IsDisposed)
+            return;
+
         TriggerShellSettingsSave();
+        if (ShowFeedbackSettingsSection || IsBuildingFeedbackReport || FeedbackReportText.Length > 0)
+            _ = RefreshFeedbackReportAsync();
     }
 
     public string FeedbackReportActionButtonText => IsBuildingFeedbackReport ? "生成中..." : "刷新";
@@ -364,15 +368,14 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         TriggerShellSettingsSave();
     }
 
-    partial void OnEnableVerboseLoggingChanged(bool value)
-    {
-        TriggerShellSettingsSave();
-    }
-
     partial void OnStorageDirectoryPathChanged(string value)
     {
         OnPropertyChanged(nameof(EffectiveStorageDirectoryPath));
         OnPropertyChanged(nameof(StorageDirectoryModeText));
+        if (!_isApplyingShellSettings)
+            StorageSettingsSaveStatus = value == _savedStorageDirectory
+                ? "数据库目录未更改。"
+                : "正在保存数据库目录…";
         TriggerShellSettingsSave();
     }
 
@@ -380,7 +383,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     {
         CheckForUpdatesCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CheckForUpdatesButtonText));
-        OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
         InstallPendingUpdateCommand.NotifyCanExecuteChanged();
     }
 
@@ -388,7 +390,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     {
         CheckForUpdatesCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CheckForUpdatesButtonText));
-        OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
+        OnPropertyChanged(nameof(ShowCancelUpdateButton));
         OnPropertyChanged(nameof(InstallPendingUpdateButtonText));
         CancelUpdateCommand.NotifyCanExecuteChanged();
         InstallPendingUpdateCommand.NotifyCanExecuteChanged();
@@ -403,15 +405,15 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     partial void OnPendingUpdateVersionChanged(string value)
     {
         OnPropertyChanged(nameof(HasPendingUpdate));
-        OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
+        OnPropertyChanged(nameof(ShowCancelUpdateButton));
+        CancelUpdateCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(InstallPendingUpdateButtonText));
         InstallPendingUpdateCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>「重启安装」按钮可见性：有待安装登记且没有其它更新/重启流程占用。</summary>
-    public bool ShowInstallPendingUpdateButton => HasPendingUpdate && !IsUpdating && !IsCheckingForUpdates && !IsRestartingApplication;
+    public bool ShowCancelUpdateButton => IsUpdating && !HasPendingUpdate;
 
-    public string InstallPendingUpdateButtonText => IsUpdating ? "更新中..." : "重启安装";
+    public string InstallPendingUpdateButtonText => IsUpdating ? "正在重启…" : "重启安装";
 
     /// <summary>
     /// 刷新「已下载待安装」状态：启动后台下载完成、初始化发现有效登记或安装失败回退时调用。
@@ -463,7 +465,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 return;
             }
 
-            IsUpdating = false;
             var readyMessage = $"更新已就绪（{pending.TargetVersion}），即将退出并自动重启...";
             UpdateStageText = readyMessage;
             AboutUpdateStatus = readyMessage;
@@ -479,7 +480,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
     }
 
-    private bool CanInstallPendingUpdate() => ShowInstallPendingUpdateButton && !IsDisposed;
+    private bool CanInstallPendingUpdate() =>
+        HasPendingUpdate && !IsUpdating && !IsCheckingForUpdates && !IsRestartingApplication && !IsDisposed;
 
     partial void OnIsClearingSystemDataChanged(bool value)
     {
@@ -489,7 +491,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     partial void OnIsRestartingApplicationChanged(bool value)
     {
         OnPropertyChanged(nameof(RestartApplicationButtonText));
-        OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
         InstallPendingUpdateCommand.NotifyCanExecuteChanged();
     }
 
@@ -551,13 +552,16 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanRefreshFeedbackReport))]
     private async Task RefreshFeedbackReportAsync()
     {
-        if (IsDisposed || IsBuildingFeedbackReport)
+        if (IsDisposed)
         {
             return;
         }
 
-        IsBuildingFeedbackReport = true;
+        // 先撤下旧报告，再生成新内容，避免切换脱敏选项后仍能导出原文。
         var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _feedbackReportCancellationTokenSource).Token;
+        IsBuildingFeedbackReport = true;
+        FeedbackReportText = string.Empty;
+        FeedbackStatusText = "正在生成反馈报告…";
         try
         {
             var result = await _feedbackReportService.BuildReportAsync(
@@ -568,6 +572,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                     IncludeLogs = FeedbackIncludeLogs
                 },
                 cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (result.IsSuccess && result.Data is { } report)
             {
                 FeedbackReportText = report.Markdown;
@@ -584,44 +589,59 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
+        catch (Exception exception)
+        {
+            if (!cancellationToken.IsCancellationRequested)
+                FeedbackStatusText = $"生成反馈报告失败：{exception.Message}";
+        }
         finally
         {
-            IsBuildingFeedbackReport = false;
+            if (!cancellationToken.IsCancellationRequested)
+                IsBuildingFeedbackReport = false;
         }
     }
 
     private bool CanRefreshFeedbackReport() => !IsBuildingFeedbackReport;
 
-    [RelayCommand]
+    private bool CanExportFeedbackReport() =>
+        !IsDisposed && !IsBuildingFeedbackReport && !string.IsNullOrEmpty(FeedbackReportText);
+
+    [RelayCommand(CanExecute = nameof(CanExportFeedbackReport))]
     private async Task CopyFeedbackReportAsync()
     {
-        if (IsDisposed || string.IsNullOrEmpty(FeedbackReportText))
+        if (!CanExportFeedbackReport())
         {
             return;
         }
 
+        var source = _feedbackReportCancellationTokenSource;
         var copied = await _clipboardService.CopyTextAsync(FeedbackReportText, CancellationToken.None);
+        if (source != _feedbackReportCancellationTokenSource)
+            return;
         FeedbackStatusText = copied
             ? $"已复制反馈内容 {DateTime.Now:HH:mm:ss}，粘贴到 GitHub Issue 即可。"
             : "复制失败，剪贴板不可用。";
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanExportFeedbackReport))]
     private async Task SaveFeedbackReportFileAsync()
     {
-        if (IsDisposed || string.IsNullOrEmpty(FeedbackReportText))
+        if (!CanExportFeedbackReport())
         {
             return;
         }
 
+        var source = _feedbackReportCancellationTokenSource;
         var filePath = await _filePickerService.SaveFeedbackReportFileAsync(
             _feedbackSuggestedFileName, CancellationToken.None);
-        if (string.IsNullOrWhiteSpace(filePath))
+        if (string.IsNullOrWhiteSpace(filePath) || source != _feedbackReportCancellationTokenSource || !CanExportFeedbackReport())
         {
             return;
         }
 
         var result = await _feedbackReportService.SaveReportAsync(filePath, FeedbackReportText, CancellationToken.None);
+        if (source != _feedbackReportCancellationTokenSource)
+            return;
         FeedbackStatusText = result.IsSuccess
             ? $"已保存到 {filePath}"
             : result.Message;
@@ -673,7 +693,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
 
         StorageDirectoryPath = directory;
-        StorageSettingsSaveStatus = "已选择新的数据库存储目录，保存后将在下次启动时生效。";
         PublishStatus("已更新数据库存储目录，下次启动后生效。");
     }
 
@@ -686,7 +705,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
 
         StorageDirectoryPath = string.Empty;
-        StorageSettingsSaveStatus = "已恢复默认数据库存储目录，下次启动后生效。";
         PublishStatus("已恢复默认数据库存储目录。");
     }
 
@@ -961,7 +979,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         _updateCancellationTokenSource?.Cancel();
     }
 
-    private bool CanCancelUpdate() => IsUpdating && !IsDisposed;
+    private bool CanCancelUpdate() => ShowCancelUpdateButton && !IsDisposed;
 
     /// <summary>更新流程中止时区分“用户取消”与“真实失败”，避免把主动取消当错误弹给用户。</summary>
     private void ReportUpdateAborted(string serviceMessage)
@@ -1017,12 +1035,12 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             RequestProxy.Load(settings);
 
             _skinId = settings.SkinId;
+            _savedStorageDirectory = settings.StorageDirectoryPath;
             StorageDirectoryPath = settings.StorageDirectoryPath;
             RequestTimeoutMilliseconds = settings.RequestTimeoutMilliseconds;
             ValidateSslCertificate = settings.ValidateSslCertificate;
             AutoFollowRedirects = settings.AutoFollowRedirects;
             SendNoCacheHeader = settings.SendNoCacheHeader;
-            EnableVerboseLogging = settings.EnableVerboseLogging;
             AccentTheme = string.IsNullOrWhiteSpace(settings.AccentTheme)
                 ? "teal"
                 : settings.AccentTheme;
@@ -1096,9 +1114,9 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
         catch (Exception exception)
         {
-            // 自动保存异常不能静默（fire-and-forget 无人观察）：落两条状态文案，用户在设置页可见
             GeneralSettingsSaveStatus = $"自动保存失败：{exception.Message}";
-            StorageSettingsSaveStatus = $"自动保存失败：{exception.Message}";
+            if (StorageDirectoryPath != _savedStorageDirectory)
+                StorageSettingsSaveStatus = GeneralSettingsSaveStatus;
         }
     }
 
@@ -1107,19 +1125,20 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         await _shellSettingsSaveSemaphore.WaitAsync(cancellationToken);
         try
         {
+            var directory = StorageDirectoryPath;
             var result = await _appShellSettingsService.UpdateAsync(current => current with
             {
-                StorageDirectoryPath = StorageDirectoryPath,
+                StorageDirectoryPath = directory,
                 RequestTimeoutMilliseconds = (int)RequestTimeoutMilliseconds,
                 ValidateSslCertificate = ValidateSslCertificate,
                 AutoFollowRedirects = AutoFollowRedirects,
                 SendNoCacheHeader = SendNoCacheHeader,
-                EnableVerboseLogging = EnableVerboseLogging,
                 SkinId = _skinId,
                 AccentTheme = AccentTheme,
                 FeedbackMaskNames = FeedbackMaskNames,
                 FeedbackIncludeLogs = FeedbackIncludeLogs,
                 SyncEnabled = SyncEnabled,
+                SyncServerChanged = SyncServerChanged,
                 SyncUrl = SyncUrl.Trim(),
                 SyncUser = SyncUser.Trim(),
                 SyncToken = SyncToken,
@@ -1132,12 +1151,20 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 SyncLastError = SyncLastError
             }, cancellationToken);
 
+            if (!result.IsSuccess)
+                cancellationToken.ThrowIfCancellationRequested();
             GeneralSettingsSaveStatus = result.IsSuccess
                 ? $"已自动保存 {DateTime.Now:HH:mm:ss}"
                 : $"保存失败：{result.Message}";
-            StorageSettingsSaveStatus = result.IsSuccess
-                ? $"已保存存储设置 {DateTime.Now:HH:mm:ss}，下次启动后生效。"
-                : $"保存失败：{result.Message}";
+            if (directory != _savedStorageDirectory)
+            {
+                if (result.IsSuccess)
+                    _savedStorageDirectory = directory;
+                if (directory == StorageDirectoryPath)
+                    StorageSettingsSaveStatus = result.IsSuccess
+                        ? $"已保存存储设置 {DateTime.Now:HH:mm:ss}，下次启动后生效。"
+                        : GeneralSettingsSaveStatus;
+            }
             _notifyShellState();
             return result.IsSuccess;
         }

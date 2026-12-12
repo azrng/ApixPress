@@ -252,7 +252,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
     public string CurrentProjectSummary => ActiveProjectTab?.Summary.ProjectSummary ?? "在首页选择项目后，会以新的标签页打开快捷请求工作区。";
     public string CurrentEnvironmentLabel => ActiveProjectTab?.Summary.CurrentEnvironmentLabel ?? "未选择环境";
     public string BrowserStatusText => string.Empty;
-    public string RuntimeStackText { get; } = ".NET 10 / Avalonia 12 / Ursa 2";
     public string WindowMaximizeGlyph => IsWindowMaximized ? "\u2750" : "\u25A1";
 
     [ObservableProperty]

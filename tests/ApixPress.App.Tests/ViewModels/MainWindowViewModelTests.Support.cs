@@ -32,7 +32,8 @@ public sealed partial class MainWindowViewModelTests
         ViewModelSharedTestDoubles.FakeDialogService? dialogService = null,
         ViewModelSharedTestDoubles.FakeFeedbackReportService? feedbackReportService = null,
         FakeFilePickerService? filePickerService = null,
-        ViewModelSharedTestDoubles.FakeClipboardService? clipboardService = null)
+        ViewModelSharedTestDoubles.FakeClipboardService? clipboardService = null,
+        ISyncService? syncService = null)
     {
         return new MainWindowViewModel(
             new FakeRequestExecutionService(),
@@ -52,7 +53,7 @@ public sealed partial class MainWindowViewModelTests
             new FakeProjectHttpSettingsService(),
             clipboardService ?? new ViewModelSharedTestDoubles.FakeClipboardService(),
             feedbackReportService ?? new ViewModelSharedTestDoubles.FakeFeedbackReportService(),
-            new ViewModelSharedTestDoubles.FakeSyncService(),
+            syncService ?? new ViewModelSharedTestDoubles.FakeSyncService(),
             new FakeWindowHostService(),
             dialogService ?? new ViewModelSharedTestDoubles.FakeDialogService());
     }
@@ -175,25 +176,7 @@ public sealed partial class MainWindowViewModelTests
             Func<AppShellSettingsDto, AppShellSettingsDto> update, CancellationToken cancellationToken) =>
             SaveAsync(update(CurrentSettings), cancellationToken);
 
-        private static AppShellSettingsDto CloneSettings(AppShellSettingsDto settings)
-        {
-            return new AppShellSettingsDto
-            {
-                StorageDirectoryPath = settings.StorageDirectoryPath,
-                RequestTimeoutMilliseconds = settings.RequestTimeoutMilliseconds,
-                ValidateSslCertificate = settings.ValidateSslCertificate,
-                AutoFollowRedirects = settings.AutoFollowRedirects,
-                SendNoCacheHeader = settings.SendNoCacheHeader,
-                EnableVerboseLogging = settings.EnableVerboseLogging,
-                SkinId = settings.SkinId,
-                BackgroundImageFileName = settings.BackgroundImageFileName,
-                BackgroundOverlayPercent = settings.BackgroundOverlayPercent,
-                BackgroundOnAdditionalPages = settings.BackgroundOnAdditionalPages,
-                AccentTheme = settings.AccentTheme,
-                FeedbackMaskNames = settings.FeedbackMaskNames,
-                FeedbackIncludeLogs = settings.FeedbackIncludeLogs
-            };
-        }
+        private static AppShellSettingsDto CloneSettings(AppShellSettingsDto settings) => settings with { };
     }
 
     private sealed class FakeApiWorkspaceService : IApiWorkspaceService
