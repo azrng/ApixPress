@@ -4,6 +4,64 @@
         xmlns:iri="https://irihi.tech/shared"
         xmlns:vm="using:ApixPress.App.ViewModels"
         xmlns:views="using:ApixPress.App.Views.Controls">
+  <Styles.Resources>
+    <ControlTheme x:Key="HttpMethodMenu" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+      <Style Selector="^ /template/ Popup#PART_Popup">
+        <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
+        <Setter Property="VerticalOffset" Value="{StaticResource Space.1}" />
+      </Style>
+      <Style Selector="^:dropdownopen /template/ Border#PopupBorder">
+        <Setter Property="Width" Value="{StaticResource Size.Http.MethodMenu.Width}" />
+        <Setter Property="Padding" Value="{StaticResource Pad.1}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Background.Elevated}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+        <Setter Property="BoxShadow" Value="{StaticResource Shadow.Lg}" />
+      </Style>
+      <Style Selector="^:focus-visible /template/ Border#Background">
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+      </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="HttpMethodMenuItem" TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+      <Setter Property="MinHeight" Value="{StaticResource Space.7}" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+      <Setter Property="Padding" Value="{StaticResource Pad.2}" />
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Panel>
+            <ContentPresenter Name="PART_ContentPresenter"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Padding="{TemplateBinding Padding}"
+                              CornerRadius="{TemplateBinding CornerRadius}"
+                              Background="{TemplateBinding Background}"
+                              VerticalContentAlignment="Center"
+                              Foreground="{StaticResource Brush.Text.Primary}" />
+            <TextBlock Name="SelectionMark"
+                       IsVisible="False"
+                       IsHitTestVisible="False"
+                       Text="&#x2713;"
+                       Foreground="{StaticResource Brush.Selection.Text}"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Center"
+                       Margin="{StaticResource Pad.2}" />
+          </Panel>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+      </Style>
+      <Style Selector="^:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+      </Style>
+      <Style Selector="^:selected /template/ TextBlock#SelectionMark">
+        <Setter Property="IsVisible" Value="True" />
+      </Style>
+    </ControlTheme>
+  </Styles.Resources>
+
   <Style Selector="Button.ProjectWorkspaceToolbarButton">
     <Setter Property="Padding" Value="10,8" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
@@ -551,7 +609,7 @@
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
     <Setter Property="Padding" Value="5,2" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
-    <Setter Property="MinWidth" Value="56" />
+    <Setter Property="MinWidth" Value="{StaticResource Size.Http.MethodSelector.MinWidth}" />
     <Setter Property="MinHeight" Value="30" />
     <Setter Property="FontWeight" Value="SemiBold" />
   </Style>
@@ -758,6 +816,40 @@
        经 ClassHelper 透传 ParameterInput/HttpTableInput，外观与焦点态复用同行其他单元格输入的既有样式 -->
   <Style Selector="AutoCompleteBox.HeaderNameInput /template/ TextBox#PART_TextBox">
     <Setter Property="iri:ClassHelper.Classes" Value="ParameterInput HttpTableInput" />
+    <Setter Property="AutomationProperties.Name" Value="Header 名" />
+  </Style>
+
+  <Style Selector="AutoCompleteBox.HeaderNameInput">
+    <Setter Property="MaxDropDownHeight" Value="{StaticResource Size.Http.HeaderSuggestions.MaxHeight}" />
+  </Style>
+
+  <Style Selector="AutoCompleteBox.HeaderNameInput /template/ Popup#PART_Popup">
+    <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
+  </Style>
+
+  <Style Selector="AutoCompleteBox.HeaderNameInput /template/ ListBox#PART_SelectingItemsControl">
+    <Setter Property="MinWidth" Value="{StaticResource Size.Http.HeaderSuggestions.MinWidth}" />
+    <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="ScrollViewer.IsScrollChainingEnabled" Value="False" />
+  </Style>
+
+  <Style Selector="Border.HeaderNameSuggestion">
+    <Setter Property="Padding" Value="{StaticResource Pad.2}" />
+    <Setter Property="MinHeight" Value="{StaticResource Space.7}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+  </Style>
+
+  <Style Selector="ListBoxItem:pointerover Border.HeaderNameSuggestion">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+  </Style>
+
+  <Style Selector="ListBoxItem:selected Border.HeaderNameSuggestion">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+  </Style>
+
+  <Style Selector="TextBlock.HeaderNameSuggestionLabel">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
 
   <!-- 扁平化：标题栏不再独立成框，与下方表格卡片构成一个视觉整体（间距由父级 RowSpacing 提供） -->
@@ -825,6 +917,11 @@
                    views|HttpInterfaceBodyTabView.BackgroundImageEnabled Border.HttpConfigTableSurface,
                    views|HttpInterfaceBodyTabView.BackgroundImageEnabled Border.HttpConfigTableHeader,
                    views|HttpInterfaceBodyTabView.BackgroundImageEnabled Border.HttpConfigEmptyState">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="views|RequestAuthTabView.BackgroundImageEnabled TextBox.SectionInput,
+                   views|RequestAuthTabView.BackgroundImageEnabled ComboBox.SectionInput">
     <Setter Property="Background" Value="Transparent" />
   </Style>
 

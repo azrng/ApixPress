@@ -117,7 +117,8 @@ public sealed class RequestHistoryServiceTests
             DateTime? beforeTimestamp,
             string? beforeId,
             int limit,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? searchText = null)
         {
             LastHistoryPageLimit = limit;
             var query = HistoryItems.AsEnumerable();

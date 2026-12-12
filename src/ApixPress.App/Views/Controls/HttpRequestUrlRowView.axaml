@@ -19,6 +19,9 @@
             ColumnSpacing="{StaticResource Space.1}">
         <ComboBox Grid.Column="0"
                   Classes="HttpMethodSelector"
+                  AutomationProperties.Name="HTTP 请求方法"
+                  Theme="{DynamicResource HttpMethodMenu}"
+                  ItemContainerTheme="{DynamicResource HttpMethodMenuItem}"
                   iri:ClassHelper.Classes="{Binding Editor.MethodColorClass}"
                   ItemsSource="{Binding Editor.HttpMethods}"
                   SelectedItem="{Binding Editor.SelectedMethod}" />

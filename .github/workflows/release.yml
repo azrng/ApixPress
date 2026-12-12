@@ -93,15 +93,14 @@ jobs:
             -p:InformationalVersion=$version `
             -p:Version=$version
 
-      - name: Verify NativeAOT package files
+      - name: Verify NativeAOT single executable
         shell: pwsh
         run: |
-          # Avalonia/SkiaSharp 与 SQLite 缺任一原生库都会在启动时崩溃（BadImageFormatException），
-          # 中间产物目录（native\）不含这些库，必须在压缩前校验齐全
-          $required = @('ApixPress.exe', 'libSkiaSharp.dll', 'libHarfBuzzSharp.dll', 'av_libglesv2.dll', 'e_sqlite3.dll')
-          $missing = $required | Where-Object { -not (Test-Path (Join-Path '${{ env.AOT_PUBLISH_DIR }}' $_)) }
-          if ($missing) {
-            throw "NativeAOT 产物缺少文件: $($missing -join ', ')"
+          $publishDir = (Resolve-Path -LiteralPath '${{ env.AOT_PUBLISH_DIR }}').Path
+          $exe = Join-Path $publishDir 'ApixPress.exe'
+          $files = @(Get-ChildItem -LiteralPath $publishDir -Recurse -File -Force)
+          if ($files.Count -ne 1 -or $files[0].FullName -ne $exe) {
+            throw 'NativeAOT 发布目录必须只包含 ApixPress.exe。'
           }
 
       - name: Publish framework-dependent app
@@ -143,7 +142,7 @@ jobs:
           $aotHash = (Get-FileHash -LiteralPath $aotPackagePath -Algorithm SHA256).Hash.ToLowerInvariant()
           $fwHash = (Get-FileHash -LiteralPath $fwPackagePath -Algorithm SHA256).Hash.ToLowerInvariant()
           $pubTime = (Get-Date).ToUniversalTime().ToString("o")
-          # 同一版本两包：AOT 在前作为默认下载（更新器整目录 robocopy，天然兼容多文件产物）；
+          # 同一版本两包：单文件 AOT zip 作为默认更新包，FW 为备用包。
           # 应用更新服务取 Url 字段下载，PacketName 仅作展示；FW 保留为 JIT 兜底包
           $manifest = @(
             [ordered]@{
@@ -169,6 +168,7 @@ jobs:
         with:
           name: ApixPress-win-x64-release
           path: |
+            ${{ env.AOT_PUBLISH_DIR }}/ApixPress.exe
             ${{ steps.release_meta.outputs.aot_package_path }}
             ${{ steps.release_meta.outputs.fw_package_path }}
             ${{ steps.release_meta.outputs.manifest_path }}
@@ -181,6 +181,7 @@ jobs:
           name: ${{ steps.release_meta.outputs.release_name }}
           target_commitish: ${{ github.sha }}
           files: |
+            ${{ env.AOT_PUBLISH_DIR }}/ApixPress.exe
             ${{ steps.release_meta.outputs.aot_package_path }}
             ${{ steps.release_meta.outputs.fw_package_path }}
             ${{ steps.release_meta.outputs.manifest_path }}

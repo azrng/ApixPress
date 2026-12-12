@@ -5,11 +5,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace ApixPress.App.ViewModels;
 
+public sealed record BackgroundPresetOption(string Id, string DisplayName);
+
 public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDisposable
 {
     private readonly Func<Task<string?>> _chooseAsync;
     private readonly Func<string, Task<Bitmap?>>? _loadAsync;
-    private readonly Func<string, int, Task<bool>>? _saveAsync;
+    private readonly Func<string, int, bool, Task<bool>>? _saveAsync;
     private readonly Action<string>? _cleanup;
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private string _selectedId = string.Empty;
@@ -20,17 +22,35 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
     private bool _disposed;
 
     internal BackgroundSettingsViewModel(Func<Task<string?>> chooseAsync,
-        Func<string, Task<Bitmap?>>? loadAsync = null, Func<string, int, Task<bool>>? saveAsync = null,
-        Action<string>? cleanup = null)
+        Func<string, Task<Bitmap?>>? loadAsync = null, Func<string, int, bool, Task<bool>>? saveAsync = null,
+        Action<string>? cleanup = null, IReadOnlyList<BackgroundPresetOption>? presets = null)
     {
         _chooseAsync = chooseAsync;
         _loadAsync = loadAsync;
         _saveAsync = saveAsync;
         _cleanup = cleanup;
+        Presets = presets ?? [];
+    }
+
+    public IReadOnlyList<BackgroundPresetOption> Presets { get; }
+    public bool HasPresetChoices => Presets.Count > 0;
+
+    [ObservableProperty]
+    private BackgroundPresetOption? selectedPreset;
+
+    partial void OnSelectedPresetChanged(BackgroundPresetOption? value)
+    {
+        if (value is not null && (!HasImage || value.Id != _selectedId) && !_disposed)
+            _ = SelectPresetAsync(value.Id);
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAdditionalPageBackground), nameof(CanReset))]
     private bool hasImage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasAdditionalPageBackground))]
+    private bool showOnAdditionalPages;
 
     [ObservableProperty]
     private Bitmap? image;
@@ -44,6 +64,7 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
     private double overlayPercent = 75;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReset))]
     private bool isLoading;
 
     [ObservableProperty]
@@ -55,12 +76,18 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
     public double OverlayOpacity => OverlayPercent / 100;
     public string OverlayText => $"{OverlayPercent:0}%";
 
-    internal async Task LoadAsync(string? id, int overlay)
+    public bool HasAdditionalPageBackground => ShowOnAdditionalPages && HasImage;
+    public bool CanReset => HasImage || IsLoading || _selectedId.Length > 0;
+
+    internal async Task LoadAsync(string? id, int overlay, bool showOnAdditionalPages = false)
     {
         if (_disposed) return;
         _savedId = id ?? string.Empty;
+        _selectedId = _savedId;
+        OnPropertyChanged(nameof(CanReset));
         _loadingSettings = true;
         OverlayPercent = overlay is >= 50 and <= 90 ? overlay : 75;
+        ShowOnAdditionalPages = showOnAdditionalPages;
         _loadingSettings = false;
         if (!string.IsNullOrEmpty(id))
             await ApplyAsync(id, save: false);
@@ -69,6 +96,12 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
     partial void OnOverlayPercentChanged(double value)
     {
         if (!_disposed && !_loadingSettings && HasImage)
+            _ = SaveAsync();
+    }
+
+    partial void OnShowOnAdditionalPagesChanged(bool value)
+    {
+        if (!_disposed && !_loadingSettings)
             _ = SaveAsync();
     }
 
@@ -105,12 +138,14 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
     }
 
     [RelayCommand]
-    private async Task SelectPresetAsync()
+    private Task SelectPresetAsync() => SelectPresetAsync(BackgroundImageStore.PresetId);
+
+    private async Task SelectPresetAsync(string id)
     {
         if (_disposed) return;
         var revision = ++_selectionRevision;
         IsLoading = true;
-        try { await ApplyAsync(BackgroundImageStore.PresetId, save: true, revision); }
+        try { await ApplyAsync(id, save: true, revision); }
         finally { if (revision == _selectionRevision) IsLoading = false; }
     }
 
@@ -130,8 +165,9 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
             var previous = Image;
             Image = bitmap;
             _selectedId = selected;
-            ImageStatus = selected == BackgroundImageStore.PresetId ? "内置背景" : "已选择自定义图片";
             HasImage = true;
+            SelectedPreset = Presets.FirstOrDefault(preset => preset.Id == selected);
+            ImageStatus = SelectedPreset?.DisplayName ?? (selected == BackgroundImageStore.PresetId ? "内置背景" : "已选择自定义图片");
             Error = string.Empty;
             previous?.Dispose();
             if (save) await SaveAsync();
@@ -141,7 +177,10 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
             if (save && selected != _savedId && selected != _selectedId)
                 _cleanup?.Invoke(selected);
             if (currentRevision == _selectionRevision)
+            {
                 Error = "无法读取背景图片，请重新选择。";
+                SelectedPreset = HasImage ? Presets.FirstOrDefault(preset => preset.Id == _selectedId) : null;
+            }
         }
     }
 
@@ -156,8 +195,10 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
         Image = null;
         previous?.Dispose();
         _selectedId = string.Empty;
+        SelectedPreset = null;
         ImageStatus = "未选择图片";
         Error = string.Empty;
+        OnPropertyChanged(nameof(CanReset));
         _ = SaveAsync();
     }
 
@@ -168,10 +209,11 @@ public sealed partial class BackgroundSettingsViewModel : ObservableObject, IDis
         var revision = ++_saveRevision;
         var id = _selectedId;
         var overlay = (int)Math.Round(OverlayPercent);
+        var showOnAdditionalPages = ShowOnAdditionalPages;
         await _saveGate.WaitAsync();
         try
         {
-            var saved = await _saveAsync(id, overlay);
+            var saved = await _saveAsync(id, overlay, showOnAdditionalPages);
             if (saved)
             {
                 var previous = _savedId;

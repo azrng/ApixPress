@@ -1,0 +1,183 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:u="https://irihi.tech/ursa"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             x:Class="ApixPress.App.Views.Controls.EnvironmentManagerView"
+             x:DataType="vm:EnvironmentManagerViewModel"
+             Classes="DialogNoDefaultSubmit"
+             Width="{StaticResource Size.Dialog.EnvironmentManager.Width}"
+             Height="{StaticResource Size.Dialog.EnvironmentManager.Height}"
+             SizeChanged="OnSizeChanged">
+  <UserControl.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
+  </UserControl.KeyBindings>
+  <UserControl.Styles>
+    <Style Selector="Border.EnvironmentManagerList">
+      <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+      <Setter Property="Padding" Value="{StaticResource Pad.1}" />
+      <Setter Property="Width" Value="148" />
+    </Style>
+    <Style Selector="ComboBox.EnvironmentManagerPicker">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="UserControl.Compact ComboBox.EnvironmentManagerPicker">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="UserControl.Compact Border.EnvironmentManagerList">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="UserControl.Compact Grid.EnvironmentManagerBody">
+      <Setter Property="ColumnSpacing" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.EnvironmentError">
+      <Setter Property="Foreground" Value="{StaticResource Brush.Status.Error.Text}" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space.3}">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}" IsEnabled="{Binding !IsWorking}">
+      <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" VerticalAlignment="Center">
+        <TextBlock Classes="CaptionText" Text="当前请求环境" VerticalAlignment="Center" />
+        <Border Classes="EnvMenuActiveChip" VerticalAlignment="Center">
+          <TextBlock Classes="EnvMenuActiveChipText" Text="{Binding Panel.EnvironmentChipText}" />
+        </Border>
+      </StackPanel>
+      <u:PopConfirm Grid.Column="1" Placement="Bottom" PopupHeader="确认删除选中的环境？"
+                    PopupContent="删除当前请求环境时，系统会自动切换到其他已保存的环境。"
+                    IsVisible="{Binding HasEditingEnvironment}" ConfirmCommand="{Binding RemoveEnvironmentCommand}">
+        <u:IconButton Theme="{DynamicResource BorderlessIconButton}" Icon="{StaticResource SemiIconDelete}"
+                      Classes="Danger" AutomationProperties.Name="删除选中的环境" ToolTip.Tip="删除选中的环境" />
+      </u:PopConfirm>
+      <Button Grid.Column="2" Classes="SecondaryButton" Content="＋ 新建环境"
+              IsEnabled="{Binding !IsLoading}" Click="OnAddEnvironmentClick" />
+    </Grid>
+
+    <Panel Grid.Row="1">
+      <TextBlock IsVisible="{Binding IsLoading}" Classes="CaptionText" Text="正在加载环境…" />
+      <TextBlock IsVisible="{Binding ShowEmptyState}" Classes="CaptionText"
+                 VerticalAlignment="Center" HorizontalAlignment="Center"
+                 Text="选择环境，或新建一个环境。" />
+
+      <Grid Classes="EnvironmentManagerBody" RowDefinitions="Auto,*" ColumnDefinitions="Auto,*"
+            RowSpacing="{StaticResource Space.2}" ColumnSpacing="{StaticResource Space.4}"
+            IsVisible="{Binding HasEditingEnvironment}" IsEnabled="{Binding !IsWorking}">
+        <ComboBox Grid.ColumnSpan="2" Classes="SectionInput EnvironmentManagerPicker"
+                  HorizontalAlignment="Stretch" AutomationProperties.Name="选择要编辑的环境"
+                  ItemsSource="{Binding Panel.Environments}" SelectedItem="{Binding EditingEnvironment, Mode=TwoWay}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:ProjectEnvironmentItemViewModel">
+              <TextBlock Text="{Binding DisplayName}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <Border Grid.Row="1" Classes="EnvironmentManagerList">
+          <ListBox ItemsSource="{Binding Panel.Environments}"
+                   SelectedItem="{Binding EditingEnvironment, Mode=TwoWay}"
+                   Background="Transparent" AutomationProperties.Name="环境列表">
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ProjectEnvironmentItemViewModel">
+                <StackPanel Spacing="{StaticResource Space.1}">
+                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                  <Border Classes="EnvMenuActiveChip" HorizontalAlignment="Left" IsVisible="{Binding IsActive}">
+                    <TextBlock Classes="EnvMenuActiveChipText" Text="当前请求" />
+                  </Border>
+                  <TextBlock Classes="CaptionText" Text="有修改" IsVisible="{Binding HasUnsavedChanges}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Border>
+
+        <Grid Grid.Row="1" Grid.Column="1" RowDefinitions="*,Auto" RowSpacing="{StaticResource Space.2}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="{StaticResource Space.3}" Margin="{StaticResource Pad.Right1}">
+              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto"
+                    ColumnSpacing="{StaticResource Space.2}" RowSpacing="{StaticResource Space.1}">
+                <TextBlock Classes="CaptionText" Text="环境名称" />
+                <TextBox Grid.Row="1" x:Name="EnvironmentNameInput" Classes="SectionInput"
+                         AutomationProperties.Name="环境名称" VerticalAlignment="Center"
+                         Text="{Binding EditingEnvironment.Name, Mode=TwoWay}" />
+                <Border Grid.Row="1" Grid.Column="1" Classes="EnvMenuActiveChip"
+                        IsVisible="{Binding EditingEnvironment.IsActive}" VerticalAlignment="Center">
+                  <TextBlock Classes="EnvMenuActiveChipText" Text="当前请求环境" />
+                </Border>
+                <Button Grid.Row="1" Grid.Column="1" Classes="SecondaryButton" Content="设为当前环境"
+                        IsEnabled="{Binding EditingEnvironment.IsPersisted}"
+                        IsVisible="{Binding !EditingEnvironment.IsActive}" Command="{Binding ActivateCommand}" />
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="EnvironmentError" Text="{Binding NameError}"
+                           IsVisible="{Binding NameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </Grid>
+              <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="CaptionText" Text="前置 URL" />
+                <TextBox Classes="SectionInput" AutomationProperties.Name="前置 URL"
+                         PlaceholderText="https://api.example.test" Text="{Binding EditingEnvironment.BaseUrl, Mode=TwoWay}" />
+              </StackPanel>
+
+              <Separator />
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+                <TextBlock Classes="SettingsGroupTitle" Text="{Binding EditingEnvironment.VariableCountText}"
+                           VerticalAlignment="Center" />
+                <CheckBox Grid.Column="1" Content="显示变量值" IsChecked="{Binding ShowValues}"
+                          IsVisible="{Binding EditingEnvironment.HasVariables}" VerticalAlignment="Center" />
+                <Button Grid.Column="2" Classes="SecondaryButton" Content="＋ 新增变量"
+                        Command="{Binding Panel.AddVariableCommand}" CommandParameter="{Binding EditingEnvironment}" />
+              </Grid>
+              <TextBlock Classes="CaptionText" Text="暂无变量。可以添加 token、标识或其他请求参数。"
+                         TextWrapping="Wrap" IsVisible="{Binding !EditingEnvironment.HasVariables}" />
+              <ItemsControl ItemsSource="{Binding EditingEnvironment.Variables}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:EnvironmentVariableItemViewModel">
+                    <Grid Classes="EnvironmentVariableRow" ColumnDefinitions="Auto,*,1.2*,Auto,Auto"
+                          RowDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.1}">
+                      <CheckBox IsChecked="{Binding IsEnabled}" VerticalAlignment="Center" AutomationProperties.Name="启用变量" />
+                      <TextBox Grid.Column="1" Classes="SectionInput" PlaceholderText="变量名"
+                               Text="{Binding Key}" AutomationProperties.Name="变量名" />
+                      <TextBox Grid.Column="2" Classes="SectionInput" PlaceholderText="变量值"
+                               Text="{Binding Value}" PasswordChar="•" AutomationProperties.Name="变量值"
+                               RevealPassword="{Binding $parent[UserControl].((vm:EnvironmentManagerViewModel)DataContext).ShowValues}" />
+                      <Button Grid.Column="3" Classes="EnvCardGhostButton" Content="复制引用" VerticalAlignment="Center"
+                              Command="{Binding $parent[UserControl].((vm:EnvironmentManagerViewModel)DataContext).CopyReferenceCommand}"
+                              CommandParameter="{Binding}" />
+                      <u:PopConfirm Grid.Column="4" Placement="Left" PopupHeader="移除该变量？"
+                                    PopupContent="保存环境后，该变量将不再参与请求。"
+                                    ConfirmCommand="{Binding $parent[UserControl].((vm:EnvironmentManagerViewModel)DataContext).Panel.RemoveVariableCommand}"
+                                    ConfirmCommandParameter="{Binding}">
+                        <u:IconButton Theme="{DynamicResource BorderlessIconButton}" Icon="{StaticResource SemiIconDelete}"
+                                      Classes="Danger" VerticalAlignment="Center" ToolTip.Tip="从草稿移除变量"
+                                      AutomationProperties.Name="从草稿移除变量" />
+                      </u:PopConfirm>
+                      <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" Classes="EnvironmentError"
+                                 Text="{Binding KeyError}"
+                                 IsVisible="{Binding KeyError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Border Grid.Row="1" Classes="DialogFooter">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+              <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="CaptionText" Text="有未保存修改" IsVisible="{Binding EditingEnvironment.HasUnsavedChanges}" />
+                <TextBlock Classes="CaptionText" Text="{Binding Status}" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite"
+                           IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+              <Button Grid.Column="1" Classes="DialogSecondaryButton" Content="关闭" Command="{Binding CloseCommand}" />
+              <Button Grid.Column="2" Classes="DialogSecondaryButton" Content="保存全部修改" Command="{Binding SaveAllCommand}" />
+              <Button Grid.Column="3" Classes="DialogPrimaryButton" Content="保存此环境"
+                      ToolTip.Tip="保存此环境（Ctrl+S）"
+                      IsEnabled="{Binding EditingEnvironment.HasUnsavedChanges}" Command="{Binding SaveCommand}" />
+            </Grid>
+          </Border>
+        </Grid>
+      </Grid>
+    </Panel>
+  </Grid>
+</UserControl>

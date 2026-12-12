@@ -224,34 +224,5 @@ public sealed class AppShellSettingsService : IAppShellSettingsService, ISinglet
         }
     }
 
-    private static AppShellSettingsDto CloneSettings(AppShellSettingsDto settings)
-    {
-        return new AppShellSettingsDto
-        {
-            StorageDirectoryPath = settings.StorageDirectoryPath,
-            RequestTimeoutMilliseconds = settings.RequestTimeoutMilliseconds,
-            ValidateSslCertificate = settings.ValidateSslCertificate,
-            AutoFollowRedirects = settings.AutoFollowRedirects,
-            SendNoCacheHeader = settings.SendNoCacheHeader,
-            EnableVerboseLogging = settings.EnableVerboseLogging,
-            EnableUpdateReminder = settings.EnableUpdateReminder,
-            SkinId = settings.SkinId,
-            AccentTheme = settings.AccentTheme,
-            BackgroundImageFileName = settings.BackgroundImageFileName,
-            BackgroundOverlayPercent = settings.BackgroundOverlayPercent,
-            FeedbackMaskNames = settings.FeedbackMaskNames,
-            FeedbackIncludeLogs = settings.FeedbackIncludeLogs,
-            SyncEnabled = settings.SyncEnabled,
-            SyncUrl = settings.SyncUrl,
-            SyncUser = settings.SyncUser,
-            SyncToken = settings.SyncToken,
-            SyncBackupKey = settings.SyncBackupKey,
-            SyncIntervalMinutes = settings.SyncIntervalMinutes,
-            SyncKeepCount = settings.SyncKeepCount,
-            SyncIncludeHistory = settings.SyncIncludeHistory,
-            SyncLastAt = settings.SyncLastAt,
-            SyncLastOk = settings.SyncLastOk,
-            SyncLastError = settings.SyncLastError
-        };
-    }
+    private static AppShellSettingsDto CloneSettings(AppShellSettingsDto settings) => settings with { };
 }

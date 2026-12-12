@@ -474,30 +474,22 @@ public sealed class WorkbenchLayoutTests
     }
 
     [Fact]
-    public void EnvironmentManager_ShouldUseDrawerWithLayeredEnvCardsAndSinglePrimarySave()
+    public void EnvironmentManager_SeparatesEditingSelectionFromRequestEnvironment()
     {
-        // 环境管理抽屉（对齐确认原型 07）：激活卡品牌分层、环境名标题式就地编辑、逐卡轻按钮保存，唯一主按钮为全局保存
-        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "EnvironmentDrawerView.axaml"));
-
-        // 激活分层：环境卡容器 + 标题式环境名 + 激活徽章
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Border"
-            && HasClass(element, "EnvironmentCard"));
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "TextBox"
-            && HasClass(element, "EnvironmentNameInput"));
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Border"
-            && HasClass(element, "EnvCardActiveChip"));
-        // 逐卡操作：设为激活 / 新增变量 / 轻按钮保存本环境
+        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "EnvironmentManagerView.axaml"));
+        var environments = document.Descendants().Single(element => element.Name.LocalName == "ListBox");
+        Assert.Equal("{Binding EditingEnvironment, Mode=TwoWay}", environments.Attribute("SelectedItem")?.Value);
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
-            && element.Attribute("Content")?.Value == "设为激活"
-            && element.Attribute("Command")?.Value?.Contains("SelectEnvironmentCommand") == true);
+            && element.Attribute("Command")?.Value == "{Binding ActivateCommand}");
+        var save = Assert.Single(document.Descendants(), element => HasClass(element, "DialogPrimaryButton"));
+        Assert.Equal("{Binding SaveCommand}", save.Attribute("Command")?.Value);
+        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "KeyBinding"
+            && element.Attribute("Gesture")?.Value == "Ctrl+S"
+            && element.Attribute("Command")?.Value == save.Attribute("Command")?.Value);
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
-            && element.Attribute("Command")?.Value?.Contains("AddVariableCommand") == true);
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
-            && HasClass(element, "EnvCardGhostButton")
-            && element.Attribute("Command")?.Value?.Contains("SaveEnvironmentCommand") == true);
-        // 唯一主按钮：全局保存
-        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
-            && element.Attribute("Command")?.Value?.Contains("SaveAllEnvironmentsCommand") == true);
+            && element.Attribute("Command")?.Value == "{Binding SaveAllCommand}");
+        Assert.Contains(document.Descendants(), element => element.Name.LocalName == "PopConfirm"
+            && element.Attribute("ConfirmCommand")?.Value == "{Binding RemoveEnvironmentCommand}");
     }
 
     [Fact]
@@ -645,8 +637,9 @@ public sealed class WorkbenchLayoutTests
         Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制 Headers"
             && item.Attribute("Command")?.Value == "{Binding Editor.CopyResponseHeadersCommand}"
             && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
-        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制 cURL"
-            && item.Attribute("Command")?.Value == "{Binding Editor.CopyCurrentRequestCurlCommand}");
+        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制本次请求为 cURL"
+            && item.Attribute("Command")?.Value == "{Binding Editor.CopyResponseCurlCommand}"
+            && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
     }
 
     [Theory]
@@ -848,7 +841,9 @@ public sealed class WorkbenchLayoutTests
         Assert.All(menuItems, item => Assert.StartsWith("{Binding Editor.", item.Attribute("Command")?.Value ?? string.Empty));
         Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "{Binding ResponseSection.CopyBodyLabel}"
             && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
-        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制 cURL");
+        Assert.Contains(menuItems, item => item.Attribute("Header")?.Value == "复制本次请求为 cURL"
+            && item.Attribute("Command")?.Value == "{Binding Editor.CopyResponseCurlCommand}"
+            && item.Attribute("CommandParameter")?.Value == "{Binding ResponseSection}");
     }
 
     [Fact]
@@ -1051,6 +1046,14 @@ public sealed class WorkbenchLayoutTests
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
             && (element.Attribute("Command")?.Value ?? string.Empty).Contains("LoadMoreHistoryCommand"));
         Assert.Contains("HistoryLoadMoreErrorText", markup);
+        var search = Assert.Single(document.Descendants(), element => element.Name.LocalName == "TextBox"
+            && element.Attribute("Text")?.Value?.Contains("HistoryPanel.SearchText") == true);
+        Assert.Contains(search.Descendants(), element => element.Name.LocalName == "Button"
+            && element.Attribute("Command")?.Value == "{Binding HistoryPanel.ClearSearchCommand}"
+            && element.Attribute("IsVisible")?.Value == "{Binding HistoryPanel.HasSearchText}");
+        Assert.Contains(search.Descendants(), element => element.Name.LocalName == "KeyBinding"
+            && element.Attribute("Gesture")?.Value == "Escape"
+            && element.Attribute("Command")?.Value == "{Binding HistoryPanel.ClearSearchCommand}");
     }
 
     [Fact]

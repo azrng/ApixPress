@@ -17,6 +17,7 @@ public static class ViewModelSharedTestDoubles
         public string EnvironmentSaveFailureMessage { get; set; } = "环境写入被拒绝（模拟）";
 
         public string? LastActivatedEnvironmentId { get; private set; }
+        public Task<IResultModel<ProjectEnvironmentDto>>? PendingActivationResult { get; set; }
 
         /// <summary>种子环境列表，默认与原硬编码一致（单个激活的 env-1）；用例可追加环境验证多环境选择。</summary>
         public List<ProjectEnvironmentDto> SeededEnvironments { get; } =
@@ -75,6 +76,9 @@ public static class ViewModelSharedTestDoubles
         public Task<IResultModel<ProjectEnvironmentDto>> SetActiveEnvironmentAsync(string projectId, string environmentId, CancellationToken cancellationToken)
         {
             LastActivatedEnvironmentId = environmentId;
+            if (PendingActivationResult is { } pending)
+                return pending.WaitAsync(cancellationToken);
+
             return Task.FromResult<IResultModel<ProjectEnvironmentDto>>(ResultModel<ProjectEnvironmentDto>.Success(new ProjectEnvironmentDto
             {
                 Id = environmentId,
@@ -432,6 +436,7 @@ public static class ViewModelSharedTestDoubles
                     BodyMode = requestCase.RequestSnapshot.BodyMode,
                     BodyContent = requestCase.RequestSnapshot.BodyContent,
                     IgnoreSslErrors = requestCase.RequestSnapshot.IgnoreSslErrors,
+                    Auth = requestCase.RequestSnapshot.Auth,
                     QueryParameters = requestCase.RequestSnapshot.QueryParameters.ToList(),
                     PathParameters = requestCase.RequestSnapshot.PathParameters.ToList(),
                     Headers = requestCase.RequestSnapshot.Headers.ToList()
@@ -505,8 +510,16 @@ public static class ViewModelSharedTestDoubles
         public int SendCallCount { get; private set; }
 
         public RequestSnapshotDto? LastRequest { get; private set; }
+        public RequestAuthExecutionContext? LastAuthentication { get; private set; }
 
         public TaskCompletionSource<IResultModel<ResponseSnapshotDto>>? PendingSendResult { get; set; }
+
+        public Task<IResultModel<ResponseSnapshotDto>> SendAsync(RequestSnapshotDto request, ProjectEnvironmentDto environment,
+            RequestAuthExecutionContext authentication, Func<ResponseSnapshotDto, Task>? onHeadersReceived, CancellationToken cancellationToken)
+        {
+            LastAuthentication = authentication;
+            return SendAsync(request, environment, cancellationToken);
+        }
 
         public Task<IResultModel<ResponseSnapshotDto>> SendAsync(RequestSnapshotDto request, ProjectEnvironmentDto environment, CancellationToken cancellationToken)
         {
@@ -537,7 +550,8 @@ public static class ViewModelSharedTestDoubles
             string projectId,
             DateTime? beforeTimestamp,
             string? beforeId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? searchText = null)
         {
             GetHistoryCallCount++;
             cancellationToken.ThrowIfCancellationRequested();
@@ -548,6 +562,13 @@ public static class ViewModelSharedTestDoubles
 
             const int pageSize = 50;
             var query = Items.AsEnumerable();
+            if (!string.IsNullOrWhiteSpace(searchText))
+            {
+                query = query.Where(item => item.RequestSnapshot.Url.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    || item.RequestSnapshot.Method.Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    || (item.StatusCode?.ToString() ?? "-").Contains(searchText, StringComparison.OrdinalIgnoreCase)
+                    || item.Timestamp.ToLocalTime().ToString("MM-dd HH:mm").Contains(searchText, StringComparison.OrdinalIgnoreCase));
+            }
             if (beforeTimestamp is not null)
             {
                 query = query.Where(item => item.Timestamp < beforeTimestamp.Value

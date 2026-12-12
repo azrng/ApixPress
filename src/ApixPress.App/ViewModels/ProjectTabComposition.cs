@@ -105,6 +105,8 @@ internal sealed class ProjectTabComposition : DisposableObject
                 });
             useCasesPanel.SetRequestCaseLoader(catalog.LoadSavedRequestAsync);
             interfaceRoot = CreateInterfaceRoot(useCasesPanel, catalog);
+            workspace.CreateAuthPanel = () => new RequestAuthPanelViewModel(
+                _projectHttpSettingsService, _project.Id, () => catalog.OpenInterfaceRootCommand.ExecuteAsync(null), isHttpInterface: false);
             var import = CreateImport(catalog, environmentPanel);
             var workflow = CreateWorkflow(workspace, historyPanel, environmentPanel, catalog, interfaceRoot, workspaceContext);
             var quickRequestSave = CreateQuickRequestSave(workspaceContext);

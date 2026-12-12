@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using ApixPress.App.Helpers;
 using ApixPress.App.Messages;
 using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Interfaces;
 
 namespace ApixPress.App.ViewModels;
 
@@ -99,37 +100,39 @@ internal sealed class ProjectTabLifecycleCoordinator
         _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
     }
 
-    public async Task LoadHistoryRequestAsync(RequestHistoryItemViewModel? item)
+    /// <summary>打开所选历史并返回承载该记录的标签，供重发命令锁定发送目标。</summary>
+    public async Task<RequestWorkspaceTabViewModel?> LoadHistoryRequestAsync(RequestHistoryItemViewModel? item, bool forResend = false)
     {
         if (item is null)
         {
-            return;
+            return null;
         }
 
-        var detail = await _historyPanel.EnsureHistoryDetailLoadedAsync(item);
+        RequestHistoryItemDto? detail;
+        try
+        {
+            detail = await _historyPanel.EnsureHistoryDetailLoadedAsync(item, refresh: forResend);
+        }
+        catch (Exception exception)
+        {
+            _hostContext.Messenger.Send(new StatusMessageRequest($"载入历史请求失败，请刷新历史后重试。{exception.Message}"));
+            return null;
+        }
         if (detail is null)
         {
-            _hostContext.Messenger.Send(new StatusMessageRequest("载入历史请求失败，未找到对应记录。"));
+            _hostContext.Messenger.Send(new StatusMessageRequest("历史记录未能载入，请刷新历史后重试。"));
             _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
-            return;
+            return null;
         }
 
         var snapshot = detail.RequestSnapshot;
         // 相对路径请求依赖环境 BaseUrl 拼接，快捷请求又强制完整地址；改开 HTTP 接口标签承载，
         // 并回切记录时的环境。旧快照未记录环境（EnvironmentId 为空）时保持当前环境不动。
         var openAsHttpInterface = !ProjectRequestWorkflowViewModel.HasAbsoluteHttpUrl(snapshot.Url);
-        if (openAsHttpInterface)
-        {
-            RestoreRecordedEnvironment(snapshot.EnvironmentId);
-        }
+        if (openAsHttpInterface && !await RestoreRecordedEnvironmentAsync(snapshot.EnvironmentId, forResend))
+            return null;
 
-        var targetTab = openAsHttpInterface
-            ? _workspace.ReuseActiveLandingOrCreateWorkspace()
-            : _hostContext.GetActiveWorkspaceTab()?.IsLandingTab == true
-                ? _hostContext.GetActiveWorkspaceTab()
-                : _workspace.FindFirstQuickRequestTab() ?? _workspace.CreateWorkspaceTab(activate: false);
-
-        targetTab ??= _workspace.CreateWorkspaceTab(activate: false);
+        var targetTab = _workspace.ReuseActiveLandingOrCreateWorkspace();
         if (openAsHttpInterface)
         {
             targetTab.ConfigureAsHttpInterface();
@@ -151,24 +154,27 @@ internal sealed class ProjectTabLifecycleCoordinator
         _hostContext.Messenger.Send(new StatusMessageRequest($"已加载历史请求：{item.Method} {item.Url}"));
         _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(
             WorkspaceStateChangeFlags.EditorState | WorkspaceStateChangeFlags.ShellState));
+        return targetTab;
     }
 
-    /// <summary>把当前环境切回历史记录发送时的环境；与环境下拉选择同路径，赋值即触发激活与状态提示。</summary>
-    private void RestoreRecordedEnvironment(string environmentId)
+    /// <summary>相对路径历史请求使用记录中的环境，待切换成功后再打开编辑器。</summary>
+    private async Task<bool> RestoreRecordedEnvironmentAsync(string environmentId, bool forResend)
     {
         if (string.IsNullOrWhiteSpace(environmentId))
         {
-            return;
+            return true;
         }
 
         var recorded = _environmentPanel.Environments.FirstOrDefault(item =>
             string.Equals(item.Id, environmentId, StringComparison.OrdinalIgnoreCase));
-        if (recorded is null || ReferenceEquals(recorded, _environmentPanel.SelectedEnvironment))
+        if (recorded is null)
         {
-            return;
+            // 继续编辑允许用户调整地址；直接重发不能把相对地址发往另一个环境。
+            if (!forResend) return true;
+            _hostContext.Messenger.Send(new StatusMessageRequest("历史记录使用的环境已不存在，无法还原相对地址。"));
+            return false;
         }
-
-        _environmentPanel.SelectedEnvironment = recorded;
+        return await _environmentPanel.ActivateEnvironmentAsync(recorded);
     }
 
     public void OnSelectedEnvironmentChanged(ProjectEnvironmentItemViewModel? environment)

@@ -120,11 +120,23 @@
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}">
         <Button Content="选择图片" Command="{Binding ChooseCommand}"
                 ToolTip.Tip="推荐使用 1920 × 1080 像素的 16:9 横图" />
-        <Button Content="使用内置图" Command="{Binding SelectPresetCommand}" />
-        <Button Content="恢复默认" Command="{Binding ResetCommand}" IsEnabled="{Binding HasImage}" />
+        <Button Content="使用内置图" Command="{Binding SelectPresetCommand}" IsVisible="{Binding !HasPresetChoices}" />
+        <Button Content="恢复默认" Command="{Binding ResetCommand}" IsEnabled="{Binding CanReset}" />
       </StackPanel>
+      <ComboBox Classes="SectionInput" HorizontalAlignment="Stretch" PlaceholderText="选择内置背景"
+                AutomationProperties.Name="内置背景" IsVisible="{Binding HasPresetChoices}"
+                ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:BackgroundPresetOption">
+            <TextBlock Text="{Binding DisplayName}" />
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
       <TextBlock Classes="CaptionText" Text="推荐 1920 × 1080 像素的 16:9 横图" TextWrapping="Wrap" />
       <TextBlock Classes="CaptionText" Text="{Binding ImageStatus}" />
+      <CheckBox IsChecked="{Binding ShowOnAdditionalPages, Mode=TwoWay}">
+        <TextBlock Text="同时在首页、项目起始页和请求历史显示" TextWrapping="Wrap" />
+      </CheckBox>
       <TextBlock Classes="CaptionText" Text="正在加载…" IsVisible="{Binding IsLoading}" />
       <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="{StaticResource Brush.Status.Error.Text}" />
       <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.2}" IsVisible="{Binding HasSaveError}">

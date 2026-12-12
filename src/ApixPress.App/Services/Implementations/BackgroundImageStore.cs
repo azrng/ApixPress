@@ -1,4 +1,5 @@
 using ApixPress.App.Helpers;
+using ApixPress.App.ViewModels;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using SkiaSharp;
@@ -8,6 +9,19 @@ namespace ApixPress.App.Services.Implementations;
 internal sealed class BackgroundImageStore
 {
     internal const string PresetId = "preset:deepseek";
+    private static readonly (BackgroundPresetOption Option, string FileName)[] PresetCatalog =
+    [
+        (new(PresetId, "DeepSeek · 深海"), "deepseek-workbench.png"),
+        (new("preset:gpt", "GPT · 月光观星台"), "gpt-moonlit-observatory.webp"),
+        (new("preset:claude", "Claude · 秋日书库"), "claude-autumn-archive.webp"),
+        (new("preset:gemini", "Gemini · 极光观星台"), "gemini-aurora-observatory.webp"),
+        (new("preset:doubao", "豆包 · 雪夜窗边"), "doubao-snowy-window.webp"),
+        (new("preset:qwen", "通义千问 · 烟雨长廊"), "qwen-rain-pavilion.webp")
+    ];
+
+    internal static IReadOnlyList<BackgroundPresetOption> Presets { get; } =
+        Array.AsReadOnly(PresetCatalog.Select(preset => preset.Option).ToArray());
+
     private const int MaximumBytes = 20 * 1024 * 1024;
     private const long MaximumPixels = 40_000_000;
     private readonly string _directory;
@@ -41,9 +55,9 @@ internal sealed class BackgroundImageStore
     internal async Task<Bitmap> LoadAsync(string id)
     {
         byte[] bytes;
-        if (id == PresetId)
+        if (PresetCatalog.FirstOrDefault(preset => preset.Option.Id == id).FileName is { } presetFileName)
         {
-            using var stream = AssetLoader.Open(new Uri("avares://ApixPress/Assets/Backgrounds/deepseek-workbench.png"));
+            using var stream = AssetLoader.Open(new Uri($"avares://ApixPress/Assets/Backgrounds/{presetFileName}"));
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
             bytes = buffer.ToArray();

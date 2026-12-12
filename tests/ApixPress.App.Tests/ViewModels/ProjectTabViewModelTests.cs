@@ -1102,7 +1102,7 @@ public sealed partial class ProjectTabViewModelTests
         var createFolderDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.WorkspaceCreateFolderDialogView());
         var deleteConfirmDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.WorkspaceDeleteConfirmDialogView());
         var requestCaseDeleteConfirmDialogException = Record.Exception(() => new ApixPress.App.Views.Controls.RequestCaseDeleteConfirmDialogView());
-        var environmentDrawerException = Record.Exception(() => new ApixPress.App.Views.Controls.EnvironmentDrawerView());
+        var environmentManagerException = Record.Exception(() => new ApixPress.App.Views.Controls.EnvironmentManagerView());
         var environmentToolbarException = Record.Exception(() => new ApixPress.App.Views.Controls.ProjectWorkspaceToolbarView { DataContext = viewModel });
         var bodyTabException = Record.Exception(() => new ApixPress.App.Views.Controls.HttpInterfaceBodyTabView
         {
@@ -1141,7 +1141,7 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Null(createFolderDialogException);
         Assert.Null(deleteConfirmDialogException);
         Assert.Null(requestCaseDeleteConfirmDialogException);
-        Assert.Null(environmentDrawerException);
+        Assert.Null(environmentManagerException);
         Assert.Null(environmentToolbarException);
         Assert.Null(bodyTabException);
         Assert.Null(headersTabException);
@@ -1163,6 +1163,7 @@ public sealed partial class ProjectTabViewModelTests
         Assert.All(requestTabs, tab => Assert.DoesNotContain("BackgroundImageEnabled", tab.Classes));
         BackgroundTransparencyScope.SetIsEnabled(backgroundScope, true);
         Assert.All(requestTabs, tab => Assert.Contains("BackgroundImageEnabled", tab.Classes));
+        AssertAdditionalPageBackgroundFollowsSharedSettings();
     }
 
     private static void EnsureAvaloniaInitialized()
@@ -1410,6 +1411,28 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal("https://demo.local/orders", viewModel.Editor.RequestUrl);
         Assert.True(viewModel.ResponseSection.HasResponse);
         Assert.Contains("\"items\":[]", viewModel.ResponseSection.BodyText);
+    }
+
+    [Fact]
+    public async Task OpenEnvironmentManagerReusesTheProjectDraftAndDialog()
+    {
+        var dialogs = new ViewModelSharedTestDoubles.FakeDialogService();
+        using var viewModel = CreateViewModel(new FakeApiWorkspaceService(), dialogService: dialogs);
+        await viewModel.InitializeAsync();
+
+        await viewModel.OpenEnvironmentManagerCommand.ExecuteAsync(null);
+        var first = Assert.Single(dialogs.Requests);
+        Assert.Equal(typeof(ApixPress.App.Views.Controls.EnvironmentManagerView), first.ViewType);
+        var manager = Assert.IsType<EnvironmentManagerViewModel>(first.DataContext);
+        var editing = Assert.IsType<ProjectEnvironmentItemViewModel>(manager.EditingEnvironment);
+        var savedUrl = editing.SavedBaseUrl;
+        editing.BaseUrl = "https://draft.example.test";
+
+        await viewModel.OpenEnvironmentManagerCommand.ExecuteAsync(null);
+        Assert.Same(manager, dialogs.Requests[1].DataContext);
+        Assert.Same(editing, manager.EditingEnvironment);
+        Assert.Equal("https://draft.example.test", editing.BaseUrl);
+        Assert.Equal(savedUrl, viewModel.EnvironmentPanel.GetSelectedEnvironmentDto()?.BaseUrl);
     }
 
     [Fact]
@@ -1778,7 +1801,7 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Fact]
-    public async Task SendRequestCommand_ShouldApplyGlobalBearerAuthOnlyForHttpInterface()
+    public async Task SendRequestCommand_ShouldLoadSavedRootAuthWithoutOpeningRootTab()
     {
         var requestExecutionService = new FakeRequestExecutionService();
         var projectHttpSettingsService = new FakeProjectHttpSettingsService
@@ -1804,10 +1827,9 @@ public sealed partial class ProjectTabViewModelTests
 
         var httpRequest = requestExecutionService.LastRequest;
         Assert.NotNull(httpRequest);
-        Assert.Contains(httpRequest!.Headers, item =>
-            item.Name == "Authorization"
-            && item.Value == "Bearer {{apiKey}}"
-            && item.IsEnabled);
+        Assert.Equal(RequestAuthDto.Inherit, httpRequest.Auth?.Mode);
+        Assert.DoesNotContain(httpRequest.Headers, item => item.Name == "Authorization");
+        Assert.Equal("{{apiKey}}", requestExecutionService.LastAuthentication?.InterfaceRoot?.BearerToken);
 
         viewModel.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
         viewModel.Editor.RequestUrl = "https://demo.local/ping";
@@ -1815,11 +1837,12 @@ public sealed partial class ProjectTabViewModelTests
 
         var quickRequest = requestExecutionService.LastRequest;
         Assert.NotNull(quickRequest);
-        Assert.DoesNotContain(quickRequest!.Headers, item => item.Name == "Authorization");
+        Assert.Equal(RequestAuthDto.None, quickRequest.Auth?.Mode);
+        Assert.Null(requestExecutionService.LastAuthentication?.InterfaceRoot);
     }
 
     [Fact]
-    public async Task SendRequestCommand_ShouldApplyGlobalBasicAuthForHttpInterface()
+    public async Task SendRequestCommand_ShouldReadLatestRootAuthAndPreferManualHeader()
     {
         var requestExecutionService = new FakeRequestExecutionService();
         var projectHttpSettingsService = new FakeProjectHttpSettingsService
@@ -1844,10 +1867,20 @@ public sealed partial class ProjectTabViewModelTests
 
         var httpRequest = requestExecutionService.LastRequest;
         Assert.NotNull(httpRequest);
-        Assert.Contains(httpRequest!.Headers, item =>
-            item.Name == "Authorization"
-            && item.Value == "Basic ZGVtbzpzZWNyZXQ="
-            && item.IsEnabled);
+        Assert.Equal("demo", requestExecutionService.LastAuthentication?.InterfaceRoot?.BasicUsername);
+        Assert.Empty(httpRequest.Headers);
+
+        projectHttpSettingsService.CurrentSettings = new ProjectHttpAuthSettingsDto
+        {
+            ProjectId = "project-1", AuthMode = ProjectHttpAuthSettingsDto.ModeBearer, BearerToken = "new-token"
+        };
+        await viewModel.SendRequestCommand.ExecuteAsync(null);
+        Assert.Equal("new-token", requestExecutionService.LastAuthentication?.InterfaceRoot?.BearerToken);
+
+        viewModel.ConfigTab.Headers.Add(new RequestParameterItemViewModel { Name = "authorization", Value = "manual", IsEnabled = true });
+        await viewModel.SendRequestCommand.ExecuteAsync(null);
+        Assert.Null(requestExecutionService.LastAuthentication?.InterfaceRoot);
+        Assert.Contains(requestExecutionService.LastRequest!.Headers, item => item.Name == "authorization" && item.Value == "manual");
     }
 
     [Fact]

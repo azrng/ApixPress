@@ -27,13 +27,13 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     private readonly IAppShellSettingsService _appShellSettingsService;
     private readonly IEnvironmentVariableService _environmentVariableService;
     private readonly IJsonSerializer _serializer;
-    private readonly Func<bool, bool, int, HttpClient> _httpClientFactory;
+    private readonly Func<bool, bool, int, RequestProxyOptions, HttpClient> _httpClientFactory;
 
     public RequestExecutionService(
         IEnvironmentVariableService environmentVariableService,
         IAppShellSettingsService appShellSettingsService,
         IJsonSerializer serializer)
-        : this(environmentVariableService, appShellSettingsService, serializer, GetOrCreateHttpClient)
+        : this(environmentVariableService, appShellSettingsService, serializer, GetOrCreateRoutedHttpClient)
     {
     }
 
@@ -42,6 +42,16 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         IAppShellSettingsService appShellSettingsService,
         IJsonSerializer serializer,
         Func<bool, bool, int, HttpClient> httpClientFactory)
+        : this(environmentVariableService, appShellSettingsService, serializer,
+            (ignoreSslErrors, allowAutoRedirect, timeout, _) => httpClientFactory(ignoreSslErrors, allowAutoRedirect, timeout))
+    {
+    }
+
+    private RequestExecutionService(
+        IEnvironmentVariableService environmentVariableService,
+        IAppShellSettingsService appShellSettingsService,
+        IJsonSerializer serializer,
+        Func<bool, bool, int, RequestProxyOptions, HttpClient> httpClientFactory)
     {
         _environmentVariableService = environmentVariableService;
         _appShellSettingsService = appShellSettingsService;
@@ -60,17 +70,23 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         Func<ResponseSnapshotDto, Task>? onHeadersReceived,
         CancellationToken cancellationToken)
     {
-        return PerfLog.MeasureAsync("请求·发送总耗时", () => SendCoreAsync(request, environment, onHeadersReceived, cancellationToken));
+        return PerfLog.MeasureAsync("请求·发送总耗时", () => SendCoreAsync(request, environment, null, onHeadersReceived, cancellationToken));
     }
+
+    public Task<IResultModel<ResponseSnapshotDto>> SendAsync(RequestSnapshotDto request, ProjectEnvironmentDto environment,
+        RequestAuthExecutionContext authentication, Func<ResponseSnapshotDto, Task>? onHeadersReceived, CancellationToken cancellationToken) =>
+        PerfLog.MeasureAsync("请求·发送总耗时", () => SendCoreAsync(request, environment, authentication, onHeadersReceived, cancellationToken));
 
     private async Task<IResultModel<ResponseSnapshotDto>> SendCoreAsync(
         RequestSnapshotDto request,
         ProjectEnvironmentDto environment,
+        RequestAuthExecutionContext? authentication,
         Func<ResponseSnapshotDto, Task>? onHeadersReceived,
         CancellationToken cancellationToken)
     {
         ActualRequestSnapshotDto? actualRequest = null;
         ResponseSnapshotDto? responseHead = null;
+        OutgoingRequestAuth? auth = null;
         var assemblyStopwatch = Stopwatch.StartNew();
         try
         {
@@ -90,11 +106,19 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             }
 
             var finalUrl = BuildUrl(request, resolvedBaseUrl, activeVariables);
+            auth = RequestAuthResolver.Resolve(request, authentication, activeVariables, finalUrl);
+            var displayUrl = finalUrl;
+            if (auth is { Details.Location: "query" })
+            {
+                displayUrl = RequestAuthResolver.AppendQuery(finalUrl, auth.Details.Name, auth.MaskedValue);
+                finalUrl = RequestAuthResolver.AppendQuery(finalUrl, auth.Details.Name, auth.Value);
+            }
             var ignoreSslErrors = request.IgnoreSslErrors || !shellSettings.ValidateSslCertificate;
             var httpClient = _httpClientFactory(
                 ignoreSslErrors,
-                shellSettings.AutoFollowRedirects,
-                shellSettings.RequestTimeoutMilliseconds);
+                shellSettings.AutoFollowRedirects && auth?.Details.Mode != RequestAuthDto.ApiKey,
+                shellSettings.RequestTimeoutMilliseconds,
+                RequestProxyOptions.FromSettings(shellSettings));
             using var message = new HttpRequestMessage(new HttpMethod(request.Method), finalUrl);
 
             message.Content = BuildHttpContent(request, activeVariables);
@@ -134,8 +158,9 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 };
             }
 
-            actualRequest = CaptureActualRequest(request, message, finalUrl, activeVariables);
-            PerfLog.Log("请求·组装(变量/URL/头部)", assemblyStopwatch.ElapsedMilliseconds, $"{request.Method.ToUpperInvariant()} {finalUrl}");
+            ApplyAuthentication(message, auth);
+            actualRequest = await CaptureActualRequestAsync(request, message, displayUrl, activeVariables, auth, cancellationToken);
+            PerfLog.Log("请求·组装(变量/URL/头部)", assemblyStopwatch.ElapsedMilliseconds, $"{request.Method.ToUpperInvariant()} {displayUrl}");
 
             var stopwatch = Stopwatch.StartNew();
             using var response = await httpClient.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
@@ -150,7 +175,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                     Value = value
                 }))
                 .ToList();
-            var requestSummary = $"{request.Method.ToUpperInvariant()} {finalUrl}";
+            var requestSummary = $"{request.Method.ToUpperInvariant()} {displayUrl}";
             responseHead = new ResponseSnapshotDto
             {
                 StatusCode = (int)response.StatusCode,
@@ -189,19 +214,43 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         {
             return BuildFailureResult("请求已取消。", "request_cancelled", actualRequest);
         }
+        catch (RequestAuthValidationException exception)
+        {
+            return ResultModel<ResponseSnapshotDto>.Failure(exception.Message,
+                exception.FocusApiKeyName ? "request_auth_key_invalid" : "request_auth_invalid");
+        }
         catch (TaskCanceledException exception)
         {
-            return BuildFailureResult($"请求超时：{exception.Message}", "request_timeout", actualRequest, responseHead);
+            return BuildFailureResult(auth is null ? $"请求超时：{exception.Message}" : "请求超时，请检查连接后重试。",
+                "request_timeout", actualRequest, responseHead);
         }
         catch (HttpRequestException exception)
         {
             var operation = responseHead is null ? "请求发送失败" : "读取响应正文失败";
-            return BuildFailureResult($"{operation}：{exception.Message}", "request_http_failed", actualRequest, responseHead);
+            return BuildFailureResult(auth is null ? $"{operation}：{exception.Message}" : $"{operation}，请检查连接和请求设置。",
+                "request_http_failed", actualRequest, responseHead);
         }
         catch (Exception exception)
         {
             var operation = responseHead is null ? "请求发送失败" : "读取响应正文失败";
-            return BuildFailureResult($"{operation}：{exception.Message}", "request_send_failed", actualRequest, responseHead);
+            return BuildFailureResult(auth is null ? $"{operation}：{exception.Message}" : $"{operation}，请检查请求设置。",
+                "request_send_failed", actualRequest, responseHead);
+        }
+    }
+
+    private static void ApplyAuthentication(HttpRequestMessage message, OutgoingRequestAuth? auth)
+    {
+        if (auth is { Details.Location: "header" })
+        {
+            if (!message.Headers.TryAddWithoutValidation(auth.Details.Name, auth.Value))
+                throw new RequestAuthValidationException("这个 API Key 键名无法作为请求头发送。", focusApiKeyName: true);
+        }
+        else if (auth is { Details.Location: "cookie" })
+        {
+            var existing = message.Headers.TryGetValues("Cookie", out var values) ? string.Join("; ", values) : string.Empty;
+            message.Headers.Remove("Cookie");
+            var cookie = $"{auth.Details.Name}={auth.Value}";
+            message.Headers.TryAddWithoutValidation("Cookie", existing.Length == 0 ? cookie : $"{existing}; {cookie}");
         }
     }
 
@@ -380,11 +429,13 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     /// 采集实际发送的请求：URL 已完成变量替换与参数合并，Headers 为消息上真实携带的
     /// 请求头与内容头（不含传输层发送时才注入的 Host、Accept-Encoding 等）。
     /// </summary>
-    private static ActualRequestSnapshotDto CaptureActualRequest(
+    private static async Task<ActualRequestSnapshotDto> CaptureActualRequestAsync(
         RequestSnapshotDto request,
         HttpRequestMessage message,
         string finalUrl,
-        IReadOnlyDictionary<string, string> activeVariables)
+        IReadOnlyDictionary<string, string> activeVariables,
+        OutgoingRequestAuth? auth,
+        CancellationToken cancellationToken)
     {
         var headers = new List<ResponseHeaderDto>();
         headers.AddRange(EnumerateActualHeaders(message.Headers));
@@ -393,13 +444,36 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             headers.AddRange(EnumerateActualHeaders(message.Content.Headers));
         }
 
+        if (auth is not null && auth.Details.Location != "query")
+        {
+            var headerName = auth.Details.Location == "cookie" ? "Cookie" : auth.Details.Name;
+            for (var i = 0; i < headers.Count; i++)
+            {
+                var header = headers[i];
+                if (!string.Equals(header.Name, headerName, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                var value = auth.Details.Location == "cookie" && header.Value.EndsWith($"{auth.Details.Name}={auth.Value}", StringComparison.Ordinal)
+                    ? $"{header.Value[..^auth.Value.Length]}{auth.MaskedValue}" : auth.MaskedValue;
+                headers[i] = new ResponseHeaderDto { Name = header.Name, Value = value };
+            }
+        }
+
+        // URL 编码表单直接取将要发送的字节，保留空格、标点和重复字段的实际编码。
+        var body = message.Content switch
+        {
+            null => string.Empty,
+            FormUrlEncodedContent form => Encoding.ASCII.GetString(await form.ReadAsByteArrayAsync(cancellationToken)),
+            _ => ResolveActualBodyText(request, activeVariables)
+        };
         return new ActualRequestSnapshotDto
         {
             Method = request.Method.ToUpperInvariant(),
             Url = finalUrl,
+            AppliedAuth = auth?.Details,
             Headers = headers,
             BodyContentType = message.Content?.Headers.ContentType?.MediaType ?? string.Empty,
-            BodyText = message.Content is null ? string.Empty : ResolveActualBodyText(request, activeVariables),
+            BodyText = body.Length > ActualRequestBodyPreviewCharacterLimit ? body[..ActualRequestBodyPreviewCharacterLimit] : body,
+            IsBodyTruncated = body.Length > ActualRequestBodyPreviewCharacterLimit,
             HasBody = message.Content is not null
         };
     }
@@ -410,13 +484,6 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     /// </summary>
     private static string ResolveActualBodyText(RequestSnapshotDto request, IReadOnlyDictionary<string, string> activeVariables)
     {
-        if (request.BodyMode == BodyModes.FormUrlEncoded)
-        {
-            var fields = ResolveFormUrlEncodedPairs(request, request.BodyContent, activeVariables);
-            return LimitActualRequestBodyText(string.Join("&", fields.Select(field =>
-                $"{System.Net.WebUtility.UrlEncode(field.Key)}={System.Net.WebUtility.UrlEncode(field.Value)}")));
-        }
-
         if (request.BodyMode == BodyModes.FormData && request.FormFields.Count > 0)
         {
             var lines = request.FormFields
@@ -424,22 +491,15 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 .Select(field => field.FieldType == FormFieldTypes.File
                     ? $"{field.Name}={string.Join(", ", field.Files.Select(file => file.Name))}（文件）"
                     : $"{field.Name}={ReplaceVariables(field.Value, activeVariables)}");
-            return LimitActualRequestBodyText(string.Join("\n", lines));
+            return string.Join("\n", lines);
         }
 
         if (request.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(request.BodyContent))
         {
-            return LimitActualRequestBodyText($"[二进制文件] {request.BodyContent}");
+            return $"[二进制文件] {request.BodyContent}";
         }
 
-        return LimitActualRequestBodyText(ReplaceVariables(request.BodyContent, activeVariables));
-    }
-
-    private static string LimitActualRequestBodyText(string body)
-    {
-        return body.Length <= ActualRequestBodyPreviewCharacterLimit
-            ? body
-            : body[..ActualRequestBodyPreviewCharacterLimit];
+        return ReplaceVariables(request.BodyContent, activeVariables);
     }
 
     private static IEnumerable<ResponseHeaderDto> EnumerateActualHeaders(HttpHeaders headers)
@@ -674,11 +734,15 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     }
 
     /// <summary>根据全局设置创建或复用 HTTP 客户端。</summary>
-    internal static HttpClient GetOrCreateHttpClient(bool ignoreSslErrors, bool allowAutoRedirect, int timeoutMilliseconds)
+    internal static HttpClient GetOrCreateHttpClient(bool ignoreSslErrors, bool allowAutoRedirect, int timeoutMilliseconds) =>
+        GetOrCreateRoutedHttpClient(ignoreSslErrors, allowAutoRedirect, timeoutMilliseconds, RequestProxyOptions.System);
+
+    private static HttpClient GetOrCreateRoutedHttpClient(bool ignoreSslErrors, bool allowAutoRedirect, int timeoutMilliseconds,
+        RequestProxyOptions proxy)
     {
         CleanupExpiredClientsIfNeeded();
 
-        var options = new RequestClientOptions(ignoreSslErrors, allowAutoRedirect, timeoutMilliseconds);
+        var options = new RequestClientOptions(ignoreSslErrors, allowAutoRedirect, timeoutMilliseconds, proxy);
         var entry = SharedHttpClients.GetOrAdd(options, static key =>
         {
             var handler = new SocketsHttpHandler
@@ -690,6 +754,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 // 定期回收连接池，让 DNS 变更生效；同一 client 长期复用不再缓存过期连接
                 PooledConnectionLifetime = TimeSpan.FromMinutes(5)
             };
+            key.Proxy.ApplyTo(handler);
             if (key.IgnoreSslErrors)
             {
                 handler.SslOptions.RemoteCertificateValidationCallback = (_, _, _, _) => true;
@@ -721,7 +786,8 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         long CapturedSizeBytes,
         bool IsTruncated);
 
-    private readonly record struct RequestClientOptions(bool IgnoreSslErrors, bool AllowAutoRedirect, int TimeoutMilliseconds);
+    private readonly record struct RequestClientOptions(bool IgnoreSslErrors, bool AllowAutoRedirect, int TimeoutMilliseconds,
+        RequestProxyOptions Proxy);
 
     private sealed class SharedHttpClientEntry
     {

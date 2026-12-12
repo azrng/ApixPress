@@ -10,6 +10,7 @@ namespace ApixPress.App.ViewModels;
 public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 {
     private const string GeneralSection = "general";
+    private const string ProxySection = "proxy";
     private const string StorageSection = "storage";
     private const string FeedbackSection = "feedback";
     private const string AboutSection = "about";
@@ -70,9 +71,16 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 return files?.FirstOrDefault() is { } file ? await backgroundStore.ImportAsync(file.Path) : null;
             },
             async id => await backgroundStore.LoadAsync(id),
-            async (id, overlay) => (await _appShellSettingsService.UpdateAsync(
-                current => WithAppearance(current, current, id, overlay), CancellationToken.None)).IsSuccess,
-            backgroundStore.DeleteManaged);
+            async (id, overlay, showOnAdditionalPages) => (await _appShellSettingsService.UpdateAsync(
+                current => current with
+                {
+                    BackgroundImageFileName = id,
+                    BackgroundOverlayPercent = overlay,
+                    BackgroundOnAdditionalPages = showOnAdditionalPages
+                }, CancellationToken.None)).IsSuccess,
+            backgroundStore.DeleteManaged,
+            Services.Implementations.BackgroundImageStore.Presets);
+        RequestProxy = new RequestProxySettingsViewModel(appShellSettingsService);
         _feedbackReportService = feedbackReportService;
         _clipboardService = clipboardService;
         _syncService = syncService;
@@ -94,6 +102,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     public AppAppearanceSettingsViewModel Appearance { get; }
 
+    public RequestProxySettingsViewModel RequestProxy { get; }
+
     private string _skinId = "classic-dark";
 
     public string CurrentAppVersion { get; }
@@ -101,6 +111,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     public string UpdateChannelName { get; }
 
     public bool ShowGeneralSettingsSection => CurrentSettingsSection == GeneralSection;
+
+    public bool ShowProxySettingsSection => CurrentSettingsSection == ProxySection;
 
     public bool ShowStorageSettingsSection => CurrentSettingsSection == StorageSection;
 
@@ -110,6 +122,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     public string CurrentSettingsTitle => CurrentSettingsSection switch
     {
+        ProxySection => "网络代理",
         StorageSection => "存储",
         FeedbackSection => "反馈",
         AboutSection => "关于",
@@ -119,6 +132,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     public string CurrentSettingsSubtitle => CurrentSettingsSection switch
     {
+        ProxySection => "适用于调试请求和通过 URL 导入 OpenAPI 文档。",
         StorageSection => "设置数据库保存目录，并管理本地系统数据。",
         FeedbackSection => "生成诊断报告文本，粘贴到 GitHub Issue 反馈问题。",
         AboutSection => "查看版本信息和更新状态。",
@@ -320,6 +334,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     partial void OnCurrentSettingsSectionChanged(string value)
     {
         OnPropertyChanged(nameof(ShowGeneralSettingsSection));
+        OnPropertyChanged(nameof(ShowProxySettingsSection));
         OnPropertyChanged(nameof(ShowStorageSettingsSection));
         OnPropertyChanged(nameof(ShowFeedbackSettingsSection));
         OnPropertyChanged(nameof(ShowAboutSettingsSection));
@@ -487,6 +502,15 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private void ShowGeneralSettings()
     {
         SelectGeneralSection();
+    }
+
+    [RelayCommand]
+    private void ShowProxySettings()
+    {
+        if (!IsDisposed)
+        {
+            CurrentSettingsSection = ProxySection;
+        }
     }
 
     /// <summary>外观小节的强调色色块点击（T123）：切预设并触发自动保存。</summary>
@@ -938,6 +962,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         {
             var result = await _appShellSettingsService.LoadAsync(CancellationToken.None);
             var settings = result.Data ?? new AppShellSettingsDto();
+            RequestProxy.Load(settings);
 
             _skinId = settings.SkinId;
             StorageDirectoryPath = settings.StorageDirectoryPath;
@@ -952,7 +977,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 : settings.AccentTheme;
             Appearance.Load(settings);
             if (Appearance.BackgroundSettings is { } background)
-                await background.LoadAsync(settings.BackgroundImageFileName, settings.BackgroundOverlayPercent);
+                await background.LoadAsync(settings.BackgroundImageFileName, settings.BackgroundOverlayPercent,
+                    settings.BackgroundOnAdditionalPages);
             FeedbackMaskNames = settings.FeedbackMaskNames;
             FeedbackIncludeLogs = settings.FeedbackIncludeLogs;
             ApplySyncSettings(settings);
@@ -985,7 +1011,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         try
         {
             var result = await _appShellSettingsService.UpdateAsync(
-                current => WithAppearance(current, appearance), CancellationToken.None);
+                current => current with { SkinId = appearance.SkinId, AccentTheme = appearance.AccentTheme },
+                CancellationToken.None);
             return result.IsSuccess;
         }
         catch (Exception)
@@ -993,38 +1020,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             GeneralSettingsSaveStatus = "外观设置未保存。";
             return false;
         }
-    }
-
-    private static AppShellSettingsDto WithAppearance(AppShellSettingsDto current, AppShellSettingsDto appearance,
-        string? backgroundId = null, int? backgroundOverlay = null)
-    {
-        return new AppShellSettingsDto
-        {
-            StorageDirectoryPath = current.StorageDirectoryPath,
-            RequestTimeoutMilliseconds = current.RequestTimeoutMilliseconds,
-            ValidateSslCertificate = current.ValidateSslCertificate,
-            AutoFollowRedirects = current.AutoFollowRedirects,
-            SendNoCacheHeader = current.SendNoCacheHeader,
-            EnableVerboseLogging = current.EnableVerboseLogging,
-            EnableUpdateReminder = current.EnableUpdateReminder,
-            SkinId = appearance.SkinId,
-            AccentTheme = appearance.AccentTheme,
-            BackgroundImageFileName = backgroundId ?? current.BackgroundImageFileName,
-            BackgroundOverlayPercent = backgroundOverlay ?? current.BackgroundOverlayPercent,
-            FeedbackMaskNames = current.FeedbackMaskNames,
-            FeedbackIncludeLogs = current.FeedbackIncludeLogs,
-            SyncEnabled = current.SyncEnabled,
-            SyncUrl = current.SyncUrl,
-            SyncUser = current.SyncUser,
-            SyncToken = current.SyncToken,
-            SyncBackupKey = current.SyncBackupKey,
-            SyncIntervalMinutes = current.SyncIntervalMinutes,
-            SyncKeepCount = current.SyncKeepCount,
-            SyncIncludeHistory = current.SyncIncludeHistory,
-            SyncLastAt = current.SyncLastAt,
-            SyncLastOk = current.SyncLastOk,
-            SyncLastError = current.SyncLastError,
-        };
     }
 
     private void TriggerShellSettingsSave()
@@ -1061,7 +1056,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         await _shellSettingsSaveSemaphore.WaitAsync(cancellationToken);
         try
         {
-            var result = await _appShellSettingsService.UpdateAsync(current => new AppShellSettingsDto
+            var result = await _appShellSettingsService.UpdateAsync(current => current with
             {
                 StorageDirectoryPath = StorageDirectoryPath,
                 RequestTimeoutMilliseconds = (int)RequestTimeoutMilliseconds,
@@ -1072,8 +1067,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 EnableUpdateReminder = EnableUpdateReminder,
                 SkinId = _skinId,
                 AccentTheme = AccentTheme,
-                BackgroundImageFileName = current.BackgroundImageFileName,
-                BackgroundOverlayPercent = current.BackgroundOverlayPercent,
                 FeedbackMaskNames = FeedbackMaskNames,
                 FeedbackIncludeLogs = FeedbackIncludeLogs,
                 SyncEnabled = SyncEnabled,

@@ -24,7 +24,8 @@ public sealed class AppShellSettingsServiceTests
                 SkinId = "rose-pink",
                 AccentTheme = "skin-default",
                 BackgroundImageFileName = "preset:deepseek",
-                BackgroundOverlayPercent = 66
+                BackgroundOverlayPercent = 66,
+                BackgroundOnAdditionalPages = true
             }, CancellationToken.None);
 
             Assert.True(saveResult.IsSuccess);
@@ -44,11 +45,13 @@ public sealed class AppShellSettingsServiceTests
             Assert.Equal("skin-default", loadResult.Data.AccentTheme);
             Assert.Equal("preset:deepseek", loadResult.Data.BackgroundImageFileName);
             Assert.Equal(66, loadResult.Data.BackgroundOverlayPercent);
+            Assert.True(loadResult.Data.BackgroundOnAdditionalPages);
 
             var restarted = await new AppShellSettingsService(tempFile).LoadAsync(CancellationToken.None);
             Assert.Equal("rose-pink", restarted.Data!.SkinId);
             Assert.Equal("preset:deepseek", restarted.Data.BackgroundImageFileName);
             Assert.Equal(66, restarted.Data.BackgroundOverlayPercent);
+            Assert.True(restarted.Data.BackgroundOnAdditionalPages);
         }
         finally
         {
@@ -111,6 +114,7 @@ public sealed class AppShellSettingsServiceTests
             Assert.Equal("teal", firstLoad.Data.AccentTheme);
             Assert.Equal(string.Empty, firstLoad.Data.BackgroundImageFileName);
             Assert.Equal(75, firstLoad.Data.BackgroundOverlayPercent);
+            Assert.False(firstLoad.Data.BackgroundOnAdditionalPages);
 
             await File.WriteAllTextAsync(tempFile, """
                                               {

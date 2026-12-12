@@ -40,6 +40,8 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private CancellationTokenSource? _bodySearchDebounceCancellationTokenSource;
     private int _formatBodyGeneration;
     private PreviousResponseHeaders? _headersBeforeReading;
+    private ActualRequestSnapshotDto? _completedActualRequest;
+    private string _completedBodyMode = string.Empty;
     private bool _canRetryBeforeLoading;
     // 当前提示的严重度：info / warning / danger，用于横幅左侧色条与标题着色
     private string _noticeSeverity = "info";
@@ -116,6 +118,12 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     [ObservableProperty]
     private string actualRequestUrl = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActualRequestAuth))]
+    private string actualRequestAuth = string.Empty;
+
+    public bool HasActualRequestAuth => ActualRequestAuth.Length > 0;
 
     [ObservableProperty]
     private string actualRequestBodyContentType = string.Empty;
@@ -243,6 +251,8 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private void ApplyResultCore(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request)
     {
         CancelPendingBodyFormat();
+        _completedActualRequest = result.Data?.ActualRequest;
+        _completedBodyMode = request.BodyMode;
         _headersBeforeReading = null;
         IsLoading = false;
         HasResponse = true;
@@ -290,6 +300,22 @@ public partial class ResponseSectionViewModel : ViewModelBase
         }
 
         IsReadingBody = false;
+    }
+
+    /// <summary>复制当前响应的实际请求；正在读取新响应或缺少采集记录时给出具体提示。</summary>
+    internal string? BuildResponseCurl(out string message)
+    {
+        if (IsReadingBody || _completedActualRequest is not { Method.Length: > 0, Url.Length: > 0 } actual)
+        {
+            message = IsReadingBody ? "请在本次响应读取完成后复制 cURL。" : "这条响应没有实际请求快照，无法复制本次请求为 cURL。";
+            return null;
+        }
+
+        var curl = ProjectHttpDocumentFormatter.BuildActualCurlSnippet(actual, _completedBodyMode, out var needsBodyFile);
+        message = "本次请求的 cURL 命令已复制。";
+        if (actual.AppliedAuth is not null) message += "请替换已脱敏的认证值。";
+        if (needsBodyFile) message += "请将完整请求体文件填入占位位置。";
+        return curl;
     }
 
     private void ApplyResponseHeaders(ResponseSnapshotDto response)
@@ -385,6 +411,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     public void Reset()
     {
         CancelPendingBodyFormat();
+        _completedActualRequest = null;
         _headersBeforeReading = null;
         IsReadingBody = false;
         IsLoading = false;
@@ -609,6 +636,9 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
         ActualRequestMethod = actualRequest.Method;
         ActualRequestUrl = actualRequest.Url;
+        ActualRequestAuth = actualRequest.AppliedAuth is { } auth
+            ? $"{(auth.Source == "interfaceRoot" ? "接口根认证" : "请求级认证")} · {auth.Location switch { "query" => "Query", "cookie" => "Cookie", _ => "Header" }} · {auth.Name}"
+            : string.Empty;
         ActualRequestBodyContentType = actualRequest.BodyContentType;
         ActualRequestBodyText = LimitActualRequestBodyText(actualRequest.BodyText);
         SetActualRequestHeaderRows(actualRequest.Headers
@@ -661,6 +691,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     {
         ActualRequestMethod = string.Empty;
         ActualRequestUrl = string.Empty;
+        ActualRequestAuth = string.Empty;
         ActualRequestBodyContentType = string.Empty;
         ActualRequestBodyText = string.Empty;
         SetActualRequestHeaderRows([]);

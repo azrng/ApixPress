@@ -12,7 +12,7 @@ related_docs:
 
 # 首页主窗口与项目 Tab 化（已实施）
 
-> 原文标注「阶段 0 草案」；ShellTabs / 首页 / 项目 Tab / 快捷请求工作区 / 环境管理均已落地（MainWindowHomeView / ProjectInnerTabBarView / QuickRequestWorkbenchView / EnvironmentDrawerView 等），状态修正为已实施。
+> 原文标注「阶段 0 草案」；ShellTabs / 首页 / 项目 Tab / 快捷请求工作区 / 环境管理均已落地（MainWindowHomeView / ProjectInnerTabBarView / QuickRequestWorkbenchView / EnvironmentManagerView 等），状态修正为已实施。
 
 ## 模块重构
 

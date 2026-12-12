@@ -148,29 +148,8 @@ public sealed class AutoSyncService : IAutoSyncService, ISingletonDependency
         IncludeHistory = settings.SyncIncludeHistory
     };
 
-    private static AppShellSettingsDto WithSyncResult(AppShellSettingsDto settings, bool ok, string message, DateTime completedAt) => new()
+    private static AppShellSettingsDto WithSyncResult(AppShellSettingsDto settings, bool ok, string message, DateTime completedAt) => settings with
     {
-        StorageDirectoryPath = settings.StorageDirectoryPath,
-        RequestTimeoutMilliseconds = settings.RequestTimeoutMilliseconds,
-        ValidateSslCertificate = settings.ValidateSslCertificate,
-        AutoFollowRedirects = settings.AutoFollowRedirects,
-        SendNoCacheHeader = settings.SendNoCacheHeader,
-        EnableVerboseLogging = settings.EnableVerboseLogging,
-        EnableUpdateReminder = settings.EnableUpdateReminder,
-        SkinId = settings.SkinId,
-        AccentTheme = settings.AccentTheme,
-        BackgroundImageFileName = settings.BackgroundImageFileName,
-        BackgroundOverlayPercent = settings.BackgroundOverlayPercent,
-        FeedbackMaskNames = settings.FeedbackMaskNames,
-        FeedbackIncludeLogs = settings.FeedbackIncludeLogs,
-        SyncEnabled = settings.SyncEnabled,
-        SyncUrl = settings.SyncUrl,
-        SyncUser = settings.SyncUser,
-        SyncToken = settings.SyncToken,
-        SyncBackupKey = settings.SyncBackupKey,
-        SyncIntervalMinutes = settings.SyncIntervalMinutes,
-        SyncKeepCount = settings.SyncKeepCount,
-        SyncIncludeHistory = settings.SyncIncludeHistory,
         SyncLastAt = completedAt.ToString("O"),
         SyncLastOk = ok,
         SyncLastError = ok ? string.Empty : message

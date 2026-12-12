@@ -26,6 +26,9 @@
       <StackPanel Margin="{StaticResource Pad.Top2}"
                   Spacing="{StaticResource Space.4}">
 
+        <TextBlock Classes="CaptionText" IsVisible="{Binding HasActualRequestAuth}"
+                   Text="{Binding ActualRequestAuth}" TextWrapping="Wrap" />
+
         <StackPanel Spacing="{StaticResource Space.2}">
           <TextBlock Classes="CaptionText"
                      Text="请求 URL" />

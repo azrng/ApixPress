@@ -1,7 +1,11 @@
 namespace ApixPress.App.Models.DTOs;
 
-public sealed class AppShellSettingsDto
+public sealed record AppShellSettingsDto
 {
+    public const string ProxySystem = "system";
+    public const string ProxyDirect = "direct";
+    public const string ProxyManual = "manual";
+
     public string StorageDirectoryPath { get; init; } = string.Empty;
 
     public int RequestTimeoutMilliseconds { get; init; } = 30000;
@@ -11,6 +15,12 @@ public sealed class AppShellSettingsDto
     public bool AutoFollowRedirects { get; init; } = true;
 
     public bool SendNoCacheHeader { get; init; }
+
+    public string RequestProxyMode { get; init; } = ProxySystem;
+
+    public string RequestProxyAddress { get; init; } = string.Empty;
+
+    public bool RequestProxyBypassLocal { get; init; } = true;
 
     public bool EnableVerboseLogging { get; init; }
 
@@ -27,6 +37,9 @@ public sealed class AppShellSettingsDto
 
     /// <summary>背景遮罩强度（百分比）。</summary>
     public int BackgroundOverlayPercent { get; init; } = 75;
+
+    /// <summary>同时在首页、项目起始页和请求历史详情显示背景。</summary>
+    public bool BackgroundOnAdditionalPages { get; init; }
 
     /// <summary>反馈报告是否隐藏项目与文件名称（T142），默认开启脱敏</summary>
     public bool FeedbackMaskNames { get; init; } = true;
@@ -68,4 +81,7 @@ public sealed class AppShellSettingsDto
 
     /// <summary>上次失败可读原因（不含凭据与口令）</summary>
     public string SyncLastError { get; init; } = string.Empty;
+
+    // 避免记录类型默认展开同步密钥等字段。
+    public override string ToString() => nameof(AppShellSettingsDto);
 }

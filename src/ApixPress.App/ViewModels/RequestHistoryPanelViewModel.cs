@@ -15,17 +15,33 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
 
     private readonly IRequestHistoryService _requestHistoryService;
     private CancellationTokenSource? _loadHistoryCancellationTokenSource;
-    private CancellationTokenSource? _loadMoreHistoryCancellationTokenSource;
     private CancellationTokenSource? _loadHistoryDetailCancellationTokenSource;
     private CancellationTokenSource? _searchDebounceCancellationTokenSource;
-    private DateTime? _historyCursorTimestamp;
-    private string? _historyCursorId;
+    private readonly HistoryPageList _browse = new();
+    private readonly HistoryPageList _search = new();
+    private RequestHistoryItemViewModel? _selectionBeforeSearch;
     private string _currentProjectId = string.Empty;
     private bool _hasLoadedHistory;
     private ICommand? _resendRowCommand;
 
-    public BatchObservableCollection<RequestHistoryItemViewModel> HistoryItems { get; } = [];
-    public BatchObservableCollection<RequestHistoryItemViewModel> VisibleHistoryItems { get; } = [];
+    private HistoryPageList CurrentList => HasSearchText ? _search : _browse;
+    public BatchObservableCollection<RequestHistoryItemViewModel> HistoryItems => _browse.Items;
+    public BatchObservableCollection<RequestHistoryItemViewModel> VisibleHistoryItems => CurrentList.Items;
+
+    // 浏览和搜索各自保留游标，清空关键词时可直接恢复原来的分页位置。
+    private sealed class HistoryPageList
+    {
+        public BatchObservableCollection<RequestHistoryItemViewModel> Items { get; } = [];
+        public RequestHistoryItemDto? Cursor { get; set; }
+        public bool HasMore { get; set; }
+
+        public void Clear()
+        {
+            Items.Clear();
+            Cursor = null;
+            HasMore = false;
+        }
+    }
 
     /// <summary>扁平化显示集合：日期分组行与记录行交替（对齐原型 h-group-cap 分组）</summary>
     public BatchObservableCollection<object> HistoryDisplayItems { get; } = [];
@@ -33,24 +49,24 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
     public bool HasHistory => HistoryItems.Count > 0;
     public bool HasVisibleHistory => VisibleHistoryItems.Count > 0;
     public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
-    public bool ShowHistoryPaginationFooter => HasHistory || HasMoreHistory;
+    public bool ShowHistorySearchBox => HasHistory || _browse.HasMore || HasSearchText;
+    public bool HasMoreHistory => CurrentList.HasMore;
+    public bool ShowHistoryPaginationFooter => HasVisibleHistory || HasMoreHistory;
     public bool ShowHistorySearchScopeHint => HasSearchText && HasMoreHistory;
-    public string HistoryPaginationStatusText => HasMoreHistory
-        ? $"已加载最近 {HistoryItems.Count} 条"
-        : $"已加载全部 {HistoryItems.Count} 条历史";
-    public string HistorySearchScopeHint => $"搜索范围：最近已加载 {HistoryItems.Count} 条历史；仍可继续搜索更早记录。";
-    public bool CanLoadMoreHistory => HasMoreHistory && !IsLoadingMoreHistory;
-    public string LoadMoreHistoryButtonText => IsLoadingMoreHistory ? "正在加载…" : "加载更早历史";
-    public string HistorySearchEmptyDescription => HasMoreHistory
-        ? "当前已加载的历史中没有匹配请求；加载更早记录可继续搜索。"
-        : "已搜索全部保留的历史记录，换个方法、URL 或状态码试试。";
+    public string HistoryPaginationStatusText => HasSearchText
+        ? $"已显示 {VisibleHistoryItems.Count} 条匹配记录"
+        : HasMoreHistory ? $"已加载最近 {HistoryItems.Count} 条" : $"已加载全部 {HistoryItems.Count} 条历史";
+    public string HistorySearchScopeHint => "搜索范围为本项目全部保留的历史记录。";
+    public bool CanLoadMoreHistory => HasMoreHistory && !IsHistoryLoading && !IsLoadingMoreHistory;
+    public string LoadMoreHistoryButtonText => IsLoadingMoreHistory ? "正在加载…" : HasSearchText ? "加载更多匹配记录" : "加载更早历史";
+    public string HistorySearchEmptyDescription => "已搜索本项目全部保留的历史记录，换个方法、URL 或状态码试试。";
 
     /// <summary>空态文案的展示条件：没有可见记录且不是加载失败——失败态由错误块独占，不与“还没有发送记录”共存。</summary>
     public bool ShowHistoryEmptyText => !HasVisibleHistory && !HasHistoryLoadError;
 
-    public bool ShowHistoryEmptyState => _hasLoadedHistory && !HasHistory && !HasMoreHistory && !IsHistoryLoading && !HasHistoryLoadError;
-    public bool ShowHistorySearchEmptyState => _hasLoadedHistory && (HasHistory || HasMoreHistory) && HasSearchText
-        && !HasVisibleHistory && !IsHistoryLoading && !HasHistoryLoadError;
+    public bool ShowHistoryEmptyState => _hasLoadedHistory && !HasSearchText && !HasHistory && !HasMoreHistory && !IsHistoryLoading && !HasHistoryLoadError;
+    public bool ShowHistorySearchEmptyState => HasSearchText
+        && !HasVisibleHistory && !HasMoreHistory && !IsHistoryLoading && !HasHistoryLoadError;
     public string HistoryEmptyStateText => HasSearchText ? "没有匹配的请求历史" : "还没有发送记录";
     public bool HasSelectedHistory => SelectedHistoryItem is not null;
 
@@ -64,9 +80,6 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool isLoadingMoreHistory;
-
-    [ObservableProperty]
-    private bool hasMoreHistory;
 
     [ObservableProperty]
     private string historyLoadMoreErrorText = string.Empty;
@@ -95,7 +108,6 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
     protected override void DisposeManaged()
     {
         CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryCancellationTokenSource);
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadMoreHistoryCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryDetailCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _searchDebounceCancellationTokenSource);
         SelectedResponseSection.Dispose();
@@ -103,43 +115,28 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
 
     public void SetProjectContext(string projectId)
     {
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryCancellationTokenSource);
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadMoreHistoryCancellationTokenSource);
         CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryDetailCancellationTokenSource);
         _currentProjectId = projectId;
         _hasLoadedHistory = false;
-        _historyCursorTimestamp = null;
-        _historyCursorId = null;
-        HasMoreHistory = false;
-        HistoryLoadMoreErrorText = string.Empty;
-        HistoryLoadErrorText = string.Empty;
-        HasHistoryLoadError = false;
-        SearchText = string.Empty;
-        SelectedHistoryItem = null;
-        IsHistoryLoading = false;
-        IsLoadingMoreHistory = false;
-        HistoryItems.Clear();
-        RefreshVisibleHistoryItems();
+        ResetHistoryLists();
     }
 
-    public void ClearProjectContext()
+    public void ClearProjectContext() => SetProjectContext(string.Empty);
+
+    private void ResetHistoryLists()
     {
         CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryCancellationTokenSource);
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadMoreHistoryCancellationTokenSource);
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryDetailCancellationTokenSource);
-        _currentProjectId = string.Empty;
-        _hasLoadedHistory = false;
-        _historyCursorTimestamp = null;
-        _historyCursorId = null;
-        HasMoreHistory = false;
-        HistoryLoadMoreErrorText = string.Empty;
-        HistoryLoadErrorText = string.Empty;
-        HasHistoryLoadError = false;
+        CancellationTokenSourceHelper.CancelAndDispose(ref _searchDebounceCancellationTokenSource);
+        _browse.Clear();
+        _search.Clear();
+        _selectionBeforeSearch = null;
         SearchText = string.Empty;
         SelectedHistoryItem = null;
         IsHistoryLoading = false;
         IsLoadingMoreHistory = false;
-        HistoryItems.Clear();
+        HasHistoryLoadError = false;
+        HistoryLoadErrorText = string.Empty;
+        HistoryLoadMoreErrorText = string.Empty;
         RefreshVisibleHistoryItems();
     }
 
@@ -153,139 +150,81 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
         await LoadHistoryAsync();
     }
 
-    /// <summary>加载（含失败后的重试）请求历史列表；结果经 HasHistoryLoadError 与空态区分展示。</summary>
+    /// <summary>读取当前浏览或搜索条件的第一页，也用于失败后的重试。</summary>
     [RelayCommand]
-    public async Task LoadHistoryAsync()
-    {
-        if (IsDisposed)
-        {
-            return;
-        }
+    public Task LoadHistoryAsync() => ReadHistoryPageAsync(append: false);
 
+    /// <summary>使用当前条件和游标继续读取更早的匹配记录。</summary>
+    [RelayCommand]
+    public Task LoadMoreHistoryAsync() => CanLoadMoreHistory ? ReadHistoryPageAsync(append: true) : Task.CompletedTask;
+
+    private async Task ReadHistoryPageAsync(bool append)
+    {
+        if (IsDisposed || string.IsNullOrWhiteSpace(_currentProjectId)) return;
+
+        var list = CurrentList;
+        var cursor = append ? list.Cursor : null;
+        if (append && cursor is null) return;
+        CancellationTokenSourceHelper.CancelAndDispose(ref _searchDebounceCancellationTokenSource);
         var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _loadHistoryCancellationTokenSource).Token;
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadMoreHistoryCancellationTokenSource);
-        _hasLoadedHistory = false;
-        HasMoreHistory = false;
-        _historyCursorTimestamp = null;
-        _historyCursorId = null;
-        HistoryLoadMoreErrorText = string.Empty;
-        HistoryLoadErrorText = string.Empty;
+        IsHistoryLoading = !append;
+        IsLoadingMoreHistory = append;
         HasHistoryLoadError = false;
-        IsHistoryLoading = true;
+        HistoryLoadErrorText = string.Empty;
+        HistoryLoadMoreErrorText = string.Empty;
         try
         {
-            HistoryItems.Clear();
-            if (string.IsNullOrWhiteSpace(_currentProjectId))
-            {
-                RefreshVisibleHistoryItems();
-                return;
-            }
-
-            var page = await _requestHistoryService.GetHistoryPageAsync(_currentProjectId, null, null, cancellationToken);
+            var page = await _requestHistoryService.GetHistoryPageAsync(
+                _currentProjectId, cursor?.Timestamp, cursor?.Id, cancellationToken, SearchText?.Trim());
             cancellationToken.ThrowIfCancellationRequested();
-            HistoryItems.ReplaceWith(page.Items.Select(CreateHistoryItem));
-            HasMoreHistory = page.HasMore;
-            _historyCursorTimestamp = page.Items.LastOrDefault()?.Timestamp;
-            _historyCursorId = page.Items.LastOrDefault()?.Id;
-            _hasLoadedHistory = true;
-            HasHistoryLoadError = false;
-            HistoryLoadErrorText = string.Empty;
+            if (append)
+            {
+                var ids = list.Items.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var merged = list.Items.ToList();
+                merged.AddRange(page.Items.Where(item => ids.Add(item.Id)).Select(CreateHistoryItem));
+                list.Items.ReplaceWith(merged);
+            }
+            else
+            {
+                list.Items.ReplaceWith(page.Items.Select(CreateHistoryItem));
+            }
+            list.Cursor = page.Items.LastOrDefault();
+            list.HasMore = page.HasMore;
+            if (list == _browse) _hasLoadedHistory = true;
             RefreshVisibleHistoryItems();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            // 新的搜索或项目已经接管列表。
         }
         catch (Exception exception)
         {
-            // 加载失败不能伪装成“还没有发送记录”空态：保留错误说明供侧栏区分展示，_hasLoadedHistory 保持 false 让下次进入自动重试
-            HasHistoryLoadError = true;
-            HistoryLoadErrorText = $"请求历史加载失败：{exception.Message}";
-            RefreshVisibleHistoryItems();
+            if (cancellationToken.IsCancellationRequested) return;
+            if (append)
+                HistoryLoadMoreErrorText = $"加载更早历史失败：{exception.Message}";
+            else
+            {
+                HasHistoryLoadError = true;
+                HistoryLoadErrorText = $"请求历史加载失败：{exception.Message}";
+                list.Clear();
+                if (list == _browse) _hasLoadedHistory = false;
+                RefreshVisibleHistoryItems();
+            }
         }
         finally
         {
             if (!cancellationToken.IsCancellationRequested)
             {
                 IsHistoryLoading = false;
-            }
-        }
-    }
-
-    [RelayCommand]
-    public async Task LoadMoreHistoryAsync()
-    {
-        if (IsDisposed || !HasMoreHistory || IsLoadingMoreHistory || string.IsNullOrWhiteSpace(_currentProjectId))
-        {
-            return;
-        }
-
-        if (_historyCursorTimestamp is null || string.IsNullOrWhiteSpace(_historyCursorId))
-        {
-            HasMoreHistory = false;
-            NotifyHistoryVisibilityChanged();
-            return;
-        }
-
-        var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _loadMoreHistoryCancellationTokenSource).Token;
-        IsLoadingMoreHistory = true;
-        HistoryLoadMoreErrorText = string.Empty;
-        try
-        {
-            var page = await _requestHistoryService.GetHistoryPageAsync(
-                _currentProjectId,
-                _historyCursorTimestamp,
-                _historyCursorId,
-                cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var knownIds = HistoryItems.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            var appended = new List<RequestHistoryItemViewModel>();
-            foreach (var item in page.Items)
-            {
-                if (knownIds.Add(item.Id))
-                {
-                    appended.Add(CreateHistoryItem(item));
-                }
-            }
-
-            if (appended.Count > 0)
-            {
-                // 先物化合并列表再 ReplaceWith：单次 Reset 替代逐条 Add，
-                // 避免一页 50 条触发 50 次集合广播（HistoryItems 订阅者会发 ShellState 消息）；
-                // ReplaceWith 会先清空再枚举参数，不能直接传延迟求值的 Concat
-                var merged = HistoryItems.ToList();
-                merged.AddRange(appended);
-                HistoryItems.ReplaceWith(merged);
-            }
-
-            if (page.Items.Count > 0)
-            {
-                _historyCursorTimestamp = page.Items[^1].Timestamp;
-                _historyCursorId = page.Items[^1].Id;
-            }
-            HasMoreHistory = page.HasMore && page.Items.Count > 0;
-            RefreshVisibleHistoryItems();
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-        }
-        catch (Exception exception)
-        {
-            HistoryLoadMoreErrorText = $"更早历史加载失败：{exception.Message}";
-        }
-        finally
-        {
-            if (!cancellationToken.IsCancellationRequested)
-            {
                 IsLoadingMoreHistory = false;
                 NotifyHistoryVisibilityChanged();
             }
         }
     }
 
-    public async Task<RequestHistoryItemDto?> EnsureHistoryDetailLoadedAsync(RequestHistoryItemViewModel item)
+    public async Task<RequestHistoryItemDto?> EnsureHistoryDetailLoadedAsync(RequestHistoryItemViewModel item, bool refresh = false)
     {
-        if (item.HasLoadedDetail)
+        if (!refresh && item.HasLoadedDetail)
         {
             return new RequestHistoryItemDto
             {
@@ -304,6 +243,7 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
         try
         {
             var detail = await _requestHistoryService.GetDetailAsync(_currentProjectId, item.Id, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (detail is null)
             {
                 return null;
@@ -318,40 +258,37 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// 新请求写入历史：无搜索时走差量路径（头部插入），
-    /// 避免每条新记录都触发可见与展示两条集合的全量 Reset 重建。
-    /// </summary>
+    /// <summary>把新记录加入浏览列表，同时更新当前搜索中的匹配行。</summary>
     public void PrependHistoryItem(RequestHistoryItemDto item)
     {
         var viewModel = CreateHistoryItem(item);
-        var existing = HistoryItems.FirstOrDefault(historyItem => string.Equals(historyItem.Id, item.Id, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null)
-        {
-            HistoryItems.Remove(existing);
-        }
-
-        // 差量路径的收益监控点：发送请求后的历史列表 UI 同步耗时
         PerfLog.Measure("历史·前置插入", () =>
         {
+            RemoveById(HistoryItems, item.Id);
             HistoryItems.Insert(0, viewModel);
-
             if (HasSearchText)
             {
-                RefreshVisibleHistoryItems();
-                return;
+                RemoveById(_search.Items, item.Id);
+                if (MatchesSearch(viewModel, SearchText.Trim())) _search.Items.Insert(0, viewModel);
             }
-
-            if (existing is not null)
-            {
-                VisibleHistoryItems.Remove(existing);
-            }
-
-            VisibleHistoryItems.Insert(0, viewModel);
-
-            SyncHistoryDisplayItems();
-            NotifyHistoryVisibilityChanged();
+            RefreshVisibleHistoryItems();
+            RestartPendingPage();
         });
+    }
+
+    private void RestartPendingPage()
+    {
+        if (IsHistoryLoading || IsLoadingMoreHistory)
+        {
+            // 写入可能晚于进行中的读取快照，重新读取同一页以免旧结果覆盖写入。
+            _ = ReadHistoryPageAsync(append: IsLoadingMoreHistory);
+        }
+    }
+
+    private static void RemoveById(BatchObservableCollection<RequestHistoryItemViewModel> items, string id)
+    {
+        var existing = items.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null) items.Remove(existing);
     }
 
     [RelayCommand]
@@ -362,24 +299,12 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
             return;
         }
 
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryCancellationTokenSource);
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadMoreHistoryCancellationTokenSource);
+        var projectId = _currentProjectId;
+        var result = await _requestHistoryService.ClearAsync(projectId, CancellationToken.None);
+        if (!result.IsSuccess || projectId != _currentProjectId || IsDisposed) return;
         CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryDetailCancellationTokenSource);
-        IsHistoryLoading = false;
-        IsLoadingMoreHistory = false;
-        await _requestHistoryService.ClearAsync(_currentProjectId, CancellationToken.None);
         _hasLoadedHistory = true;
-        CancellationTokenSourceHelper.CancelAndDispose(ref _loadMoreHistoryCancellationTokenSource);
-        HasMoreHistory = false;
-        _historyCursorTimestamp = null;
-        _historyCursorId = null;
-        HistoryLoadMoreErrorText = string.Empty;
-        HistoryLoadErrorText = string.Empty;
-        HasHistoryLoadError = false;
-        SearchText = string.Empty;
-        SelectedHistoryItem = null;
-        HistoryItems.Clear();
-        RefreshVisibleHistoryItems();
+        ResetHistoryLists();
     }
 
     partial void OnSelectedHistoryItemChanged(RequestHistoryItemViewModel? value)
@@ -428,24 +353,33 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
             detail.RequestSnapshot);
     }
 
-    partial void OnSearchTextChanged(string value)
+    partial void OnSearchTextChanged(string? oldValue, string newValue)
     {
+        if (string.Equals(oldValue?.Trim(), newValue?.Trim(), StringComparison.Ordinal)) return;
+
+        if (string.IsNullOrWhiteSpace(oldValue)) _selectionBeforeSearch = SelectedHistoryItem;
         OnPropertyChanged(nameof(HasSearchText));
-        OnPropertyChanged(nameof(HistoryEmptyStateText));
-        OnPropertyChanged(nameof(ShowHistorySearchEmptyState));
-        OnPropertyChanged(nameof(ShowHistorySearchScopeHint));
-        OnPropertyChanged(nameof(HistorySearchEmptyDescription));
-        OnPropertyChanged(nameof(HistorySearchScopeHint));
-        _ = DebounceSearchAsync();
+        CancellationTokenSourceHelper.CancelAndDispose(ref _loadHistoryCancellationTokenSource);
+        CancellationTokenSourceHelper.CancelAndDispose(ref _searchDebounceCancellationTokenSource);
+        IsLoadingMoreHistory = false;
+        IsHistoryLoading = HasSearchText;
+        HasHistoryLoadError = false;
+        HistoryLoadErrorText = string.Empty;
+        HistoryLoadMoreErrorText = string.Empty;
+        _search.Clear();
+        SelectedHistoryItem = null;
+        RefreshVisibleHistoryItems();
+        if (HasSearchText)
+            _ = DebounceSearchAsync();
+        else
+        {
+            SelectedHistoryItem = _selectionBeforeSearch is { } saved ? HistoryItems.FirstOrDefault(item => item.Id == saved.Id) : null;
+            _selectionBeforeSearch = null;
+        }
     }
 
     [RelayCommand]
-    private void ClearSearch()
-    {
-        SearchText = string.Empty;
-        CancellationTokenSourceHelper.CancelAndDispose(ref _searchDebounceCancellationTokenSource);
-        RefreshVisibleHistoryItems();
-    }
+    private void ClearSearch() => SearchText = string.Empty;
 
     partial void OnIsHistoryLoadingChanged(bool value)
     {
@@ -474,22 +408,16 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
             return;
         }
 
-        if (IsDisposed)
+        if (IsDisposed || cancellationToken.IsCancellationRequested)
         {
             return;
         }
 
-        RefreshVisibleHistoryItems();
+        await ReadHistoryPageAsync(append: false);
     }
 
-    /// <summary>可见/展示集合的全量重算入口：加载、清空、搜索场景走这里（展示集合仍按差量应用）。</summary>
     private void RefreshVisibleHistoryItems()
     {
-        var keyword = SearchText.Trim();
-        VisibleHistoryItems.ReplaceWith(string.IsNullOrWhiteSpace(keyword)
-            ? HistoryItems
-            : HistoryItems.Where(item => MatchesSearch(item, keyword)));
-
         SyncHistoryDisplayItems();
         NotifyHistoryVisibilityChanged();
     }
@@ -643,8 +571,9 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
             return;
         }
 
-        var result = await _requestHistoryService.DeleteAsync(_currentProjectId, item.Id, CancellationToken.None);
-        if (!result.IsSuccess)
+        var projectId = _currentProjectId;
+        var result = await _requestHistoryService.DeleteAsync(projectId, item.Id, CancellationToken.None);
+        if (!result.IsSuccess || projectId != _currentProjectId || IsDisposed)
         {
             return;
         }
@@ -654,22 +583,20 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
             SelectedHistoryItem = null;
         }
 
-        HistoryItems.Remove(item);
-        if (HasSearchText)
-        {
-            RefreshVisibleHistoryItems();
-            return;
-        }
-
-        // 无搜索时单条删除走差量：展示集合只移除一行并更新所属分组头计数
-        VisibleHistoryItems.Remove(item);
-        SyncHistoryDisplayItems();
-        NotifyHistoryVisibilityChanged();
+        RemoveById(HistoryItems, item.Id);
+        RemoveById(_search.Items, item.Id);
+        RefreshVisibleHistoryItems();
+        RestartPendingPage();
     }
 
     private void NotifyHistoryVisibilityChanged()
     {
+        OnPropertyChanged(nameof(VisibleHistoryItems));
+        OnPropertyChanged(nameof(HasMoreHistory));
+        OnPropertyChanged(nameof(CanLoadMoreHistory));
+        OnPropertyChanged(nameof(LoadMoreHistoryButtonText));
         OnPropertyChanged(nameof(HasHistory));
+        OnPropertyChanged(nameof(ShowHistorySearchBox));
         OnPropertyChanged(nameof(HasVisibleHistory));
         OnPropertyChanged(nameof(ShowHistoryEmptyState));
         OnPropertyChanged(nameof(ShowHistorySearchEmptyState));
@@ -685,16 +612,6 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
     partial void OnHasHistoryLoadErrorChanged(bool value)
     {
         OnPropertyChanged(nameof(ShowHistoryEmptyText));
-        OnPropertyChanged(nameof(ShowHistoryEmptyState));
-        OnPropertyChanged(nameof(ShowHistorySearchEmptyState));
-    }
-
-    partial void OnHasMoreHistoryChanged(bool value)
-    {
-        OnPropertyChanged(nameof(ShowHistoryPaginationFooter));
-        OnPropertyChanged(nameof(ShowHistorySearchScopeHint));
-        OnPropertyChanged(nameof(HistoryPaginationStatusText));
-        OnPropertyChanged(nameof(CanLoadMoreHistory));
         OnPropertyChanged(nameof(ShowHistoryEmptyState));
         OnPropertyChanged(nameof(ShowHistorySearchEmptyState));
     }

@@ -5,8 +5,8 @@
   </Style>
 
   <Style Selector="Border.ImportOverwriteConfirmDialogCard">
-    <Setter Property="Width" Value="700" />
-    <Setter Property="MaxHeight" Value="620" />
+    <Setter Property="Width" Value="{StaticResource Size.Dialog.ImportConflicts.Width}" />
+    <Setter Property="MaxHeight" Value="{StaticResource Size.Dialog.ImportConflicts.MaxHeight}" />
   </Style>
 
   <!-- 项目信息编辑弹窗（对齐原型 06 editProjectModal 宽 460） -->
@@ -489,21 +489,45 @@
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Strong}" />
   </Style>
 
-  <!-- 覆盖确认：同名接口清单（对齐原型 overwrite modal） -->
+  <Style Selector="TextBlock.ImportConflictDialogTitle">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Title}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style Selector="TextBlock.ImportConflictDocumentName">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+  </Style>
+
+  <Style Selector="TextBlock.ImportDialogSectionLabel">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
   <Style Selector="Border.ImportConflictListCard">
     <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter Property="MaxHeight" Value="{StaticResource Size.Dialog.ImportConflicts.ListMaxHeight}" />
+  </Style>
+
+  <Style Selector="Border.ImportConflictListHeader">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.TableHeader}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="{StaticResource Pad.2}" />
   </Style>
 
   <Style Selector="ScrollViewer.ImportConflictListViewport">
-    <Setter Property="MaxHeight" Value="270" />
+    <Setter Property="AllowAutoHide" Value="False" />
     <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
   </Style>
 
   <Style Selector="Border.ImportConflictRow">
-    <Setter Property="Padding" Value="10,7" />
+    <Setter Property="Padding" Value="{StaticResource Pad.2}" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="0,0,0,1" />
   </Style>
@@ -512,21 +536,13 @@
     <Setter Property="FontFamily" Value="{StaticResource Font.Monospace}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Warning.Text}" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
   <Style Selector="TextBlock.ImportConflictPath">
     <Setter Property="FontFamily" Value="{StaticResource Font.Monospace}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
-  </Style>
-
-  <Style Selector="TextBlock.ImportConflictExisting">
-    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-  </Style>
-
-  <Style Selector="TextBlock.ImportConflictWarning">
-    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Warning.Text}" />
   </Style>
 
   <Style Selector="Border.DialogDangerNotice">
@@ -544,18 +560,35 @@
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
   </Style>
 
-  <Style Selector="ToggleButton.ImportResolutionChoice">
+  <Style Selector="RadioButton.ImportResolutionChoice">
     <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="VerticalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Left" />
     <Setter Property="Padding" Value="{StaticResource Pad.3}" />
   </Style>
 
-  <Style Selector="ToggleButton.ImportResolutionChoice:checked">
+  <Style Selector="RadioButton.ImportResolutionChoice:pointerover /template/ Border#RootBorder">
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Strong}" />
+  </Style>
+
+  <Style Selector="RadioButton.ImportResolutionChoice:checked /template/ Border#RootBorder">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
+  </Style>
+
+  <Style Selector="RadioButton.ImportResolutionChoice:checked">
     <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Text}" />
+  </Style>
+
+  <Style Selector="RadioButton.ImportResolutionChoice:focus-visible /template/ Border#RootBorder">
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+  </Style>
+
+  <Style Selector="Button.ImportOverwriteSubmit:pointerover">
+    <Setter Property="Background" Value="{StaticResource Brush.Danger.Button.Hover}" />
   </Style>
 </Styles>

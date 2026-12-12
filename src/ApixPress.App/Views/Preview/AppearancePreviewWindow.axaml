@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:preview="using:ApixPress.App.Views.Preview"
         xmlns:controls="using:ApixPress.App.Views.Controls"
+        xmlns:u="https://irihi.tech/ursa"
         x:Class="ApixPress.App.Views.Preview.AppearancePreviewWindow"
         x:DataType="preview:AppearancePreviewViewModel"
         Title="ApixPress · 换肤预览"
@@ -40,7 +41,15 @@
     <Style Selector="Border.PreviewWorkbench.PreviewBackground Grid.HttpRequestUrlRow, Grid.PreviewUrlRow">
       <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
     </Style>
+    <Style Selector="controls|WorkspaceLandingView.PreviewLanding Button">
+      <Setter Property="Focusable" Value="False" />
+    </Style>
     <Style Selector="Border.PreviewWorkbench Button.HttpSendButton">
+      <Setter Property="IsHitTestVisible" Value="False" />
+      <Setter Property="Focusable" Value="False" />
+      <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="Border.PreviewWorkbench Button.HttpSaveButton">
       <Setter Property="IsEnabled" Value="False" />
     </Style>
   </Window.Styles>
@@ -55,23 +64,61 @@
 
     <Grid Grid.Row="1" ColumnDefinitions="*,405" ColumnSpacing="{StaticResource Space.4}">
       <Border Classes="AppearancePreviewPanel">
-        <TabControl>
+        <TabControl x:Name="PreviewPageTabs"
+                    controls:WorkspaceBackgroundLayer.Settings="{Binding Appearance.BackgroundSettings}">
           <TabItem Header="实际工作台">
-            <Border Classes="PreviewWorkbench" Classes.PreviewBackground="{Binding Appearance.BackgroundSettings.HasImage}"
-                    controls:BackgroundTransparencyScope.IsEnabled="{Binding Appearance.BackgroundSettings.HasImage}" ClipToBounds="True">
-              <Grid>
-                <Image Source="avares://ApixPress/Assets/Backgrounds/deepseek-workbench.png" Stretch="UniformToFill"
-                       IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
-                <Border Background="{StaticResource Brush.Background.App}"
-                        IsVisible="{Binding Appearance.BackgroundSettings.HasImage}"
-                        Opacity="{Binding Appearance.BackgroundSettings.OverlayOpacity}" />
-                <controls:QuickRequestWorkbenchView DataContext="{Binding Project}" />
+            <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.2}">
+              <TabControl SelectedIndex="{Binding AuthWorkbenchIndex}" AutomationProperties.Name="工作台类型">
+                <TabItem Header="快捷请求" />
+                <TabItem Header="HTTP 接口" />
+              </TabControl>
+              <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <ComboBox Classes="SectionInput" HorizontalAlignment="Stretch" AutomationProperties.Name="Auth 演示状态"
+                          ItemsSource="{Binding AuthScenarios}" SelectedIndex="{Binding AuthScenarioIndex}" />
+                <Button Grid.Column="1" Classes="SecondaryButton" Content="演示 Auth" Command="{Binding ShowAuthScenarioCommand}" />
               </Grid>
-            </Border>
+              <Border Grid.Row="2" Classes="PreviewWorkbench" Classes.PreviewBackground="{Binding Appearance.BackgroundSettings.HasImage}"
+                      controls:BackgroundTransparencyScope.IsEnabled="{Binding Appearance.BackgroundSettings.HasImage}" ClipToBounds="True">
+                <Grid>
+                  <Image Source="{Binding Appearance.BackgroundSettings.Image}" Stretch="UniformToFill"
+                         IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
+                  <Border Background="{StaticResource Brush.Background.App}"
+                          IsVisible="{Binding Appearance.BackgroundSettings.HasImage}"
+                          Opacity="{Binding Appearance.BackgroundSettings.OverlayOpacity}" />
+                  <controls:QuickRequestWorkbenchView DataContext="{Binding AuthProject}" />
+                  <controls:HttpInterfaceWorkbenchView DataContext="{Binding AuthProject}" />
+                  <Grid RowDefinitions="Auto,*" IsVisible="{Binding AuthProject.IsInterfaceRootWorkspaceActive}">
+                    <Button Classes="SecondaryButton" Content="返回请求" Command="{Binding ReturnFromRootAuthCommand}" />
+                    <controls:ProjectInterfaceRootWorkspaceView Grid.Row="1" DataContext="{Binding AuthProject}" />
+                  </Grid>
+                </Grid>
+              </Border>
+            </Grid>
+          </TabItem>
+          <TabItem Header="环境管理">
+            <Grid x:DataType="preview:EnvironmentPreviewViewModel" DataContext="{Binding EnvironmentPreview}"
+                  RowDefinitions="Auto,*">
+              <Border Classes="EnvironmentCard">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                  <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Classes="CaptionText" Text="当前请求环境" />
+                      <TextBlock Text="{Binding Manager.Panel.EnvironmentChipText}" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="SecondaryButton" Content="模拟发送"
+                            Command="{Binding SimulateRequestCommand}" IsEnabled="{Binding !Manager.IsLoading}" />
+                    <Button Grid.Column="2" Classes="PrimaryButton" Content="管理环境"
+                            Click="OnEnvironmentManagerClick" IsEnabled="{Binding !Manager.IsLoading}" />
+                  </Grid>
+                  <TextBlock Classes="CaptionText" Text="{Binding RequestResult}" TextWrapping="Wrap"
+                             IsVisible="{Binding RequestResult, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                </StackPanel>
+              </Border>
+            </Grid>
           </TabItem>
           <TabItem Header="请求工作台">
             <Grid>
-              <Image Source="avares://ApixPress/Assets/Backgrounds/deepseek-workbench.png" Stretch="UniformToFill"
+              <Image Source="{Binding Appearance.BackgroundSettings.Image}" Stretch="UniformToFill"
                      IsVisible="{Binding Appearance.BackgroundSettings.HasImage}" />
               <Border Background="{StaticResource Brush.Background.App}"
                       IsVisible="{Binding Appearance.BackgroundSettings.HasImage}"
@@ -110,35 +157,41 @@
             </Grid>
             </Grid>
           </TabItem>
-          <TabItem Header="首页">
-            <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Classes="PageTitle" Text="项目" />
-                <CheckBox Grid.Column="1" Content="模拟空项目" IsChecked="{Binding ShowEmptyHome}" />
-              </Grid>
-              <Border Classes="AppearancePreviewPanel" IsVisible="{Binding !ShowEmptyHome}">
-                <StackPanel Spacing="{StaticResource Space.2}">
-                  <TextBlock Classes="SettingsGroupTitle" Text="{Binding ProjectName}" />
-                  <TextBlock Classes="CaptionText" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-              </Border>
-              <TextBlock Classes="CaptionText" Text="暂无项目" IsVisible="{Binding ShowEmptyHome}" />
-            </StackPanel>
+          <TabItem Header="首页" x:Name="PreviewHomeTab">
+            <Grid Classes.WorkspaceBackgroundEnabled="{Binding Appearance.BackgroundSettings.HasAdditionalPageBackground}"
+                  ClipToBounds="True">
+              <controls:WorkspaceBackgroundLayer />
+              <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.5}">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="PageTitle" Text="项目" />
+                  <CheckBox Grid.Column="1" Content="模拟空项目" IsChecked="{Binding ShowEmptyHome}" />
+                </Grid>
+                <Button Classes="HomeProjectTileButton" HorizontalAlignment="Left" Width="316"
+                        IsVisible="{Binding !ShowEmptyHome}" Click="OnPreviewProjectClick"
+                        AutomationProperties.Name="打开示例项目">
+                  <Grid>
+                    <Border Classes="HomeProjectTileFill" IsHitTestVisible="False" />
+                    <Border Classes="HomeProjectTileCard">
+                      <StackPanel Spacing="{StaticResource Space.2}">
+                        <TextBlock Classes="HomeProjectTileTitle" Text="{Binding ProjectName}" />
+                        <TextBlock Classes="CaptionText" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
+                      </StackPanel>
+                    </Border>
+                  </Grid>
+                </Button>
+                <TextBlock Classes="CaptionText" Text="暂无项目" IsVisible="{Binding ShowEmptyHome}" />
+              </StackPanel>
+            </Grid>
+          </TabItem>
+          <TabItem Header="项目起始页" x:Name="PreviewLandingTab">
+            <controls:WorkspaceLandingView Classes="PreviewLanding"
+                                           DataContext="{Binding Project}" IsHitTestVisible="False" />
           </TabItem>
           <TabItem Header="请求历史">
-            <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">
-              <TextBlock Classes="PageTitle" Text="请求历史" />
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                <TextBlock Text="GET" Foreground="{StaticResource Brush.Method.Get}" />
-                <TextBlock Grid.Column="1" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" Text="200 OK" Foreground="{StaticResource Brush.Status.Success.Text}" />
-              </Grid>
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                <TextBlock Text="GET" Foreground="{StaticResource Brush.Method.Get}" />
-                <TextBlock Grid.Column="1" Text="{Binding RequestUrl}" TextTrimming="CharacterEllipsis" />
-                <TextBlock Grid.Column="2" Text="500 错误" Foreground="{StaticResource Brush.Status.Error.Text}" />
-              </Grid>
-            </StackPanel>
+            <Grid ColumnDefinitions="240,*">
+              <controls:ProjectWorkspaceSidebarView DataContext="{Binding HistoryProject}" />
+              <controls:RequestHistoryDetailView Grid.Column="1" DataContext="{Binding HistoryProject}" />
+            </Grid>
           </TabItem>
           <TabItem Header="导入">
             <StackPanel Spacing="{StaticResource Space.4}" Margin="{StaticResource Pad.4}">
@@ -156,6 +209,7 @@
                   </Flyout>
                 </Button.Flyout>
               </Button>
+              <Button Content="预览同名接口确认" Click="OnPreviewImportConflictClick" />
             </StackPanel>
           </TabItem>
         </TabControl>
@@ -170,5 +224,6 @@
         </ScrollViewer>
       </Border>
     </Grid>
+    <u:OverlayDialogHost Grid.RowSpan="2" />
   </Grid>
 </Window>

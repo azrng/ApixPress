@@ -1,3 +1,4 @@
+#if DEBUG
 using ApixPress.App.Views.Preview;
 
 namespace ApixPress.App.Tests.ViewModels;
@@ -17,3 +18,4 @@ public sealed class BackgroundWorkspacePreviewTests
         Assert.True(workspace.ResponseSection.HasResponse);
     }
 }
+#endif

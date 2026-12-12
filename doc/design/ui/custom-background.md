@@ -3,7 +3,7 @@ doc_id: DES-T147
 doc_type: design
 module: ui
 status: approved
-last_updated: 2026-12-11
+last_updated: 2026-12-12
 requirement_doc: ../../requirements/ui/custom-background.md
 contract_doc: ../../contracts/ui/custom-background.md
 ---
@@ -16,15 +16,17 @@ contract_doc: ../../contracts/ui/custom-background.md
 
 ## 界面与原型
 
-设置页沿用 [AppAppearanceSettingsView](../../../src/ApixPress.App/Views/Controls/AppAppearanceSettingsView.axaml)，请求工作台在 [RequestEditorWorkspaceView](../../../src/ApixPress.App/Views/Controls/RequestEditorWorkspaceView.axaml) 内提供图片及遮罩。用户已认可 [外观预览窗口](../../../src/ApixPress.App/Views/Preview/AppearancePreviewWindow.axaml) 与真实应用截图中的工作台效果；重启恢复由无界面验证覆盖。唯一内置横图以用户提供的竖版图片为参考生成，人物靠右、左侧留白；原图分发授权待确认。多层背景仅在当前请求工作台内调整，不替换全局画刷。
+设置页沿用 [AppAppearanceSettingsView](../../../src/ApixPress.App/Views/Controls/AppAppearanceSettingsView.axaml)，请求工作台在 [RequestEditorWorkspaceView](../../../src/ApixPress.App/Views/Controls/RequestEditorWorkspaceView.axaml) 内提供图片及遮罩。用户已认可 [外观预览窗口](../../../src/ApixPress.App/Views/Preview/AppearancePreviewWindow.axaml) 与实际工作台效果。六张内置横图以用户提供的角色图为参考，人物靠右、左侧为编辑区留空。扩展页面沿用请求工作台的位图和遮罩设置。
 
 ```text
 设置 / 通用 / 外观
   应用皮肤   [五套现有皮肤]
   强调色     [现有选项]
-  工作台背景 [选择图片] [使用内置图] [恢复默认]
+  工作台背景 [选择图片] [恢复默认]
+  内置背景   [选择内置背景 ▾]
   推荐 1920 × 1080 像素的 16:9 横图
   未选择图片 / 图片名称 / 正在加载… / 无法读取，请重新选择
+  [ ] 同时在首页、项目起始页和请求历史显示
   遮罩强度   [━━━━━━●━━] 75%
   已自动保存 / 外观设置未保存 [重试]
 
@@ -36,6 +38,12 @@ contract_doc: ../../contracts/ui/custom-background.md
 
 未选择图片时显示皮肤默认背景，遮罩调节不可用。主窗口最小宽度和常用宽度、五套皮肤均需验证。
 
+## 扩展背景显示范围（T156）
+
+由 [背景层](../../../src/ApixPress.App/Views/Controls/WorkspaceBackgroundLayer.axaml) 在首页、项目起始页和历史详情使用已加载的位图，图片靠右填充，皮肤色遮罩与请求工作台共用强度。首页项目卡片只降低底色不透明度，并保持文字、描边与拖放反馈独立。起始页有图时隐藏默认插画。历史保留侧栏列表和响应正文底色，右侧详情区显示背景。
+
+范围偏好与图片及遮罩一并通过现有设置服务原子保存。旧配置的范围默认关闭；文件丢失时可用「恢复默认」清除失效选择，范围偏好仍可独立修改。原型和正式页面共用背景层、起始页及历史详情控件，开关位于工作台背景设置。Debug 预览启动参数为 `--appearance-preview classic-dark --background-surfaces`。
+
 ## 数据流与失败边界
 
 1. 文件选择使用现有平台服务，在后台检查文件类型、大小与解码结果。首版限制文件不超过 20 MiB、像素不超过 4000 万；验证图片内容而非仅凭扩展名。解码按显示需要缩小，资源替换时释放旧位图，避免 UI 线程长时间阻塞。具体解码能力需按项目锁定版本核实。
@@ -44,10 +52,14 @@ contract_doc: ../../contracts/ui/custom-background.md
 4. 启动在显示工作台时加载已保存图片，缺失或损坏则显示当前皮肤背景并提示，不主动覆盖已保存偏好。切换皮肤更新遮罩颜色并保留图片与强度。重试取当前选择。
 5. 用户图片副本及设置只属于本机，用户数据目录中的图片不进入现有数据库快照。全局色彩资源依然保持既有用途，工作台单独组合图片和遮罩；有图片时请求和响应编辑区使用半透明底色，文字与光标保持不透明；无图片时恢复实色底，对话框保持实色。
 
-默认背景标识为空，不加载图片；用户明确选择后才启用唯一内置横图。旧配置缺字段时继续显示原有纯色。用户已确认真实 HTTP 接口工作台截图中的透明效果。
+默认背景标识为空，不加载图片；用户选择后立即应用该图片。旧配置缺字段时继续显示原有纯色。用户已确认真实 HTTP 接口工作台截图中的透明效果。
 
 实际请求页面有多层背景：`HttpWorkbenchConfigCard`、`HttpResponseCard`、`RawEditorCard` 和 `HttpResponseBodyCard` 均需在工作台范围内协调；其中部分样式也被其他界面复用，不直接修改共享画刷。用户提供的雾白蓝、50% 遮罩截图中，响应语法高亮与深色图案重叠处对比偏弱；实际原型需用浅、深皮肤和明暗图案检查，必要时提高遮罩强度，不能据此截图声称对比度已达标。
 
 ## 验证
 
 设置、图片资源、透明状态及无界面重启恢复均有测试覆盖，完整测试 585 项通过；普通构建和 NativeAOT 发布成功。用户提供真实应用截图确认界面效果；未进行 NativeAOT 产物实际启动及内存对比。
+
+## 内置背景扩展原型
+
+在「通用 → 外观 → 工作台背景」的下拉菜单可以切换 DeepSeek · 深海、GPT · 月光观星台、Claude · 秋日书库、Gemini · 极光观星台、豆包 · 雪夜窗边和通义千问 · 烟雨长廊。实际设置和预览共用嵌入的资源，新增五张背景以 WebP 随应用交付。保留已保存的 `preset:deepseek`，各新预设使用独立的固定标识。启动时按设定标识恢复图片及遮罩。

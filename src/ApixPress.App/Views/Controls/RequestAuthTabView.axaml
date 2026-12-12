@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             x:Class="ApixPress.App.Views.Controls.RequestAuthTabView"
+             x:DataType="vm:ProjectTabViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                IsEnabled="{Binding !ResponseSection.IsLoading}">
+    <ContentControl Content="{Binding ConfigTab.AuthPanel}" HorizontalContentAlignment="Stretch">
+      <ContentControl.ContentTemplate>
+        <DataTemplate x:DataType="vm:RequestAuthPanelViewModel">
+          <StackPanel Margin="{StaticResource Pad.TabSheet}" Spacing="{StaticResource Space.2}">
+            <StackPanel Spacing="{StaticResource Space.1}">
+              <TextBlock Classes="CaptionText" Text="认证方式" />
+              <ComboBox Classes="SectionInput" HorizontalAlignment="Stretch"
+                        AutomationProperties.Name="认证方式"
+                        ItemsSource="{Binding Modes}" SelectedIndex="{Binding SelectedMode}" />
+              <TextBlock Classes="CaptionText" Foreground="{StaticResource Brush.Text.Danger}"
+                         IsVisible="{Binding HasModeError}" Text="{Binding ValidationMessage}" TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding IsInherited}">
+              <TextBlock Classes="CaptionText" Text="{Binding InheritedStatus}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="SecondaryButton" Content="查看根配置" Command="{Binding OpenRootCommand}" />
+            </Grid>
+
+            <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding IsBasic}">
+              <TextBlock Classes="CaptionText" Text="用户名" />
+              <TextBox Classes="SectionInput" AutomationProperties.Name="用户名"
+                       PlaceholderText="输入用户名或 {{username}}" Text="{Binding BasicUsername}" />
+            </StackPanel>
+
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding IsApiKey}">
+              <StackPanel Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="CaptionText" Text="键名" />
+                <TextBox Name="ApiKeyNameInput" Classes="SectionInput" AutomationProperties.Name="键名"
+                         PlaceholderText="例如 X-API-Key" Text="{Binding ApiKeyName}" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="{StaticResource Space.1}">
+                <TextBlock Classes="CaptionText" Text="位置" />
+                <ComboBox Classes="SectionInput" AutomationProperties.Name="API Key 位置"
+                          ItemsSource="{Binding Locations}" SelectedIndex="{Binding Location}" />
+              </StackPanel>
+            </Grid>
+
+            <TextBlock Classes="CaptionText" Foreground="{StaticResource Brush.Text.Danger}"
+                       IsVisible="{Binding HasApiKeyNameError}" Text="{Binding ValidationMessage}" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" PropertyChanged="OnValidationTextChanged" />
+
+            <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasCredential}">
+              <TextBlock Classes="CaptionText" Text="{Binding CredentialLabel}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                <TextBox Name="CredentialInput" Classes="SectionInput" PasswordChar="•"
+                         AutomationProperties.Name="{Binding CredentialLabel}" PlaceholderText="{Binding CredentialPlaceholder}"
+                         RevealPassword="{Binding ShowCredential}" Text="{Binding Credential}" />
+                <CheckBox Grid.Column="1" Content="显示" AutomationProperties.Name="显示凭据"
+                          VerticalAlignment="Center" IsChecked="{Binding ShowCredential}" />
+              </Grid>
+              <TextBlock Classes="CaptionText" Text="临时凭据仅在当前标签可用。" IsVisible="{Binding HasTemporaryCredential}" />
+              <TextBlock Classes="CaptionText" Foreground="{StaticResource Brush.Text.Danger}"
+                         IsVisible="{Binding HasCredentialError}" Text="{Binding ValidationMessage}" TextWrapping="Wrap"
+                         AutomationProperties.LiveSetting="Polite" PropertyChanged="OnValidationTextChanged" />
+            </StackPanel>
+          </StackPanel>
+        </DataTemplate>
+      </ContentControl.ContentTemplate>
+    </ContentControl>
+  </ScrollViewer>
+</UserControl>

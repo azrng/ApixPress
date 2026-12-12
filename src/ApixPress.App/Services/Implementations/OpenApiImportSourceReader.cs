@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Interfaces;
 
 namespace ApixPress.App.Services.Implementations;
 
@@ -7,13 +9,25 @@ internal sealed class OpenApiImportSourceReader
 {
     private const long MaxSwaggerFileSizeBytes = 20 * 1024 * 1024;
     private static readonly TimeSpan SwaggerUrlDownloadTimeout = TimeSpan.FromSeconds(20);
-    private static readonly HttpClient SharedHttpClient = CreateSwaggerImportHttpClient();
+    private static readonly HttpClient SharedHttpClient = CreateSwaggerImportHttpClient(RequestProxyOptions.System);
 
     private readonly Func<Uri, CancellationToken, Task<string>> _downloadOpenApiDocumentAsync;
     private readonly Func<string, CancellationToken, Task<string>> _readOpenApiFileAsync;
 
     public OpenApiImportSourceReader()
-        : this(DownloadOpenApiDocumentAsync, ReadOpenApiFileAsync)
+        : this((uri, token) => DownloadOpenApiDocumentAsync(SharedHttpClient, uri, token), ReadOpenApiFileAsync)
+    {
+    }
+
+    internal OpenApiImportSourceReader(IAppShellSettingsService settingsService)
+        : this(async (uri, token) =>
+        {
+            var settings = await settingsService.LoadAsync(token);
+            token.ThrowIfCancellationRequested();
+            var proxy = RequestProxyOptions.FromSettings(settings.Data ?? new AppShellSettingsDto());
+            using var dedicatedClient = proxy == RequestProxyOptions.System ? null : CreateSwaggerImportHttpClient(proxy);
+            return await DownloadOpenApiDocumentAsync(dedicatedClient ?? SharedHttpClient, uri, token);
+        }, ReadOpenApiFileAsync)
     {
     }
 
@@ -51,7 +65,8 @@ internal sealed class OpenApiImportSourceReader
         return File.ReadAllTextAsync(filePath, cancellationToken);
     }
 
-    private static async Task<string> DownloadOpenApiDocumentAsync(Uri targetUri, CancellationToken cancellationToken)
+    private static async Task<string> DownloadOpenApiDocumentAsync(
+        HttpClient client, Uri targetUri, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, targetUri);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -61,7 +76,7 @@ internal sealed class OpenApiImportSourceReader
         using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeoutCts.CancelAfter(SwaggerUrlDownloadTimeout);
 
-        using var response = await SharedHttpClient.SendAsync(
+        using var response = await client.SendAsync(
             request,
             HttpCompletionOption.ResponseHeadersRead,
             timeoutCts.Token);
@@ -102,12 +117,14 @@ internal sealed class OpenApiImportSourceReader
         return await boundedContent.ReadAsStringAsync(cancellationToken);
     }
 
-    private static HttpClient CreateSwaggerImportHttpClient()
+    private static HttpClient CreateSwaggerImportHttpClient(RequestProxyOptions proxy)
     {
-        var httpClient = new HttpClient(new SocketsHttpHandler
+        var handler = new SocketsHttpHandler
         {
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate | DecompressionMethods.Brotli
-        })
+        };
+        proxy.ApplyTo(handler);
+        var httpClient = new HttpClient(handler)
         {
             Timeout = Timeout.InfiniteTimeSpan
         };

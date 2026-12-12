@@ -125,7 +125,8 @@ public sealed class RequestHistoryRetentionTests
             DateTime? beforeTimestamp,
             string? beforeId,
             int limit,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? searchText = null)
             => Task.FromResult<IReadOnlyList<RequestHistoryEntity>>([]);
 
         public Task<RequestHistoryEntity?> GetByIdAsync(string projectId, string id, CancellationToken cancellationToken)

@@ -25,6 +25,11 @@
               <TextBlock Text="通用" />
             </ToggleButton>
             <ToggleButton Classes="SettingsNavButton"
+                          Command="{Binding ShellPanels.SettingsCenter.ShowProxySettingsCommand}"
+                          IsChecked="{Binding ShellPanels.SettingsCenter.ShowProxySettingsSection, Mode=OneWay}">
+              <TextBlock Text="网络代理" />
+            </ToggleButton>
+            <ToggleButton Classes="SettingsNavButton"
                           Command="{Binding ShellPanels.SettingsCenter.ShowStorageSettingsCommand}"
                           IsChecked="{Binding ShellPanels.SettingsCenter.ShowStorageSettingsSection, Mode=OneWay}">
               <TextBlock Text="存储" />
@@ -160,6 +165,10 @@
                              Text="{Binding ShellPanels.SettingsCenter.GeneralSettingsSaveStatus}" />
                 </StackPanel>
               </Grid>
+
+              <Border IsVisible="{Binding ShellPanels.SettingsCenter.ShowProxySettingsSection}">
+                <controls:RequestProxySettingsView DataContext="{Binding ShellPanels.SettingsCenter.RequestProxy}" />
+              </Border>
 
               <Grid IsVisible="{Binding ShellPanels.SettingsCenter.ShowStorageSettingsSection}">
                 <StackPanel Spacing="{StaticResource Space.4}">

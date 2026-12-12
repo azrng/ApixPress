@@ -886,7 +886,8 @@ public sealed class ProjectDataExportServiceTests
             string projectId,
             DateTime? beforeTimestamp,
             string? beforeId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? searchText = null)
             => Task.FromResult(new RequestHistoryPageDto([], false));
 
         public Task<RequestHistoryItemDto?> GetDetailAsync(string projectId, string id, CancellationToken cancellationToken)

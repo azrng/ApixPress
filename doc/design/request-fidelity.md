@@ -3,7 +3,7 @@ doc_id: DES-008
 doc_type: design
 module: request
 status: approved
-last_updated: 2026-11-08
+last_updated: 2026-12-12
 source: 原 doc/design/设计文档.md §8（迁移重组）
 related_docs:
   requirement: ../requirements/index.md
@@ -39,6 +39,10 @@ related_docs:
 4. 发送中禁用方法/URL/Params/Body/Headers/保存/发送，响应区保留取消；结束无论如何恢复编辑
 
 ## 测试与验收
+
+响应区从该次响应的 `ActualRequestSnapshotDto` 生成 cURL，沿用快照中的认证占位值。文本正文记录 `IsBodyTruncated`。旧快照缺少标记时，达到采集上限的正文按预览处理。文件、multipart 摘要和被截断的正文使用完整请求体文件占位。缺少实际请求快照时给出提示。
+
+历史列表先在当前项目中匹配方法、地址、状态或本地时间，再按时间和记录编号分页。清空搜索时恢复浏览页、选中记录和滚动位置。继续请求复用空白页或新建标签，直接重发先验证该条历史仍然存在，再向载入的目标标签发送。
 
 - `BuildUrl`：重复 query、`+` 编码、无值 query、表格参数追加顺序
 - 请求执行：停用 Header 不发送、同名多文件 multipart 顺序、缺失文件 fail fast

@@ -27,7 +27,8 @@ public partial class App : Application
             && previewIndex >= 0)
         {
             var initialSkin = args.ElementAtOrDefault(previewIndex + 1);
-            preview.MainWindow = new Views.Preview.AppearancePreviewWindow(this, initialSkin);
+            var showBackgroundSurfaces = args.Contains(Views.Preview.AppearancePreviewWindow.BackgroundSurfacesArgument);
+            preview.MainWindow = new Views.Preview.AppearancePreviewWindow(this, initialSkin, showBackgroundSurfaces);
             base.OnFrameworkInitializationCompleted();
             return;
         }

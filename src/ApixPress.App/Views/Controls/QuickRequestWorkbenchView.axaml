@@ -29,7 +29,15 @@
             Padding="0"
             MinHeight="170"
             MaxHeight="{Binding ConfigTab.ConfigPanelMaxHeight}">
-      <Grid RowDefinitions="Auto,*">
+      <Grid RowDefinitions="Auto,Auto,*" Classes.AuthSelected="{Binding ConfigTab.IsAuthTabSelected}">
+        <Grid.Styles>
+          <Style Selector="Grid > TabControl.HttpRequestTabs">
+            <Setter Property="Grid.RowSpan" Value="2" />
+          </Style>
+          <Style Selector="Grid.AuthSelected > TabControl.HttpRequestTabs">
+            <Setter Property="Grid.RowSpan" Value="1" />
+          </Style>
+        </Grid.Styles>
         <views:HttpRequestUrlRowView Grid.Row="0" />
         <TabControl x:Name="RequestTabs"
                     Grid.Row="1"
@@ -66,7 +74,9 @@
               </StackPanel>
             </TabItem.Header>
           </TabItem>
+          <TabItem Header="Auth" IsVisible="{Binding ConfigTab.HasAuthPanel}" IsEnabled="{Binding ConfigTab.HasAuthPanel}" />
         </TabControl>
+        <views:RequestAuthTabView Grid.Row="2" IsVisible="{Binding ConfigTab.IsAuthTabSelected}" />
       </Grid>
     </Border>
 
@@ -101,8 +111,9 @@
             </MenuItem.Icon>
           </MenuItem>
           <MenuItem Classes="WorkspaceTabContextMenuItem"
-                    Header="复制 cURL"
-                    Command="{Binding Editor.CopyCurrentRequestCurlCommand}">
+                    Header="复制本次请求为 cURL"
+                    Command="{Binding Editor.CopyResponseCurlCommand}"
+                    CommandParameter="{Binding ResponseSection}">
             <MenuItem.Icon>
               <TextBlock Classes="WorkspaceTabContextMenuIcon"
                          Text="&#xE756;" />
@@ -188,8 +199,9 @@
                                  Text="&#xE8FD;" />
                     </MenuItem.Icon>
                   </MenuItem>
-                  <MenuItem Header="复制 cURL"
-                            Command="{Binding Editor.CopyCurrentRequestCurlCommand}">
+                  <MenuItem Header="复制本次请求为 cURL"
+                            Command="{Binding Editor.CopyResponseCurlCommand}"
+                            CommandParameter="{Binding ResponseSection}">
                     <MenuItem.Icon>
                       <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                  Text="&#xE756;" />

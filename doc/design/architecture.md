@@ -27,6 +27,8 @@ Avalonia 桌面应用（Avalonia 11 + MVVM，CommunityToolkit.Mvvm），双项�
 
 应用外观的跨页面资源与启动装配方案见 [DES-T146 应用皮肤切换](ui/app-skins.md)。
 
+工作台认证、请求发送、历史与导出的边界见 [DES-T149 请求级认证](request/request-auth.md)。
+
 ## 设计档案索引
 
 | 档案 | 内容 | 原章节 |

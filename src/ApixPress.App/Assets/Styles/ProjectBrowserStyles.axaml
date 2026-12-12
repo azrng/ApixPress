@@ -162,6 +162,29 @@
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Brand.Primary}" />
   </Style>
 
+  <Style Selector="Border.HomeProjectTileFill">
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
+  </Style>
+  <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HomeProjectTileFill">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="Opacity" Value="{StaticResource Opacity.Background.ProjectTile}" />
+  </Style>
+  <Style Selector="Grid.WorkspaceBackgroundEnabled Button.HomeProjectTileButton:pointerover Border.HomeProjectTileFill,
+                   Grid.WorkspaceBackgroundEnabled Button.HomeProjectTileButton:focus-visible Border.HomeProjectTileFill">
+    <Setter Property="Opacity" Value="{StaticResource Opacity.Background.ProjectTileActive}" />
+  </Style>
+  <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HomeProjectTileCard">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+  </Style>
+  <Style Selector="Grid.WorkspaceBackgroundEnabled Button.HomeProjectTileButton:pointerover Border.HomeProjectTileCard,
+                   Grid.WorkspaceBackgroundEnabled Button.HomeProjectTileButton:focus-visible Border.HomeProjectTileCard">
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+  </Style>
+  <Style Selector="Grid.WorkspaceBackgroundEnabled Button.HomeProjectTileButton.HomeProjectTileDropTarget Border.HomeProjectTileCard">
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Brand.Primary}" />
+  </Style>
+
   <Style Selector="Border.HomeProjectDragHandle">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />

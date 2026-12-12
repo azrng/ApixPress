@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
-using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
@@ -104,40 +103,14 @@ public partial class ProjectInterfaceRootWorkspaceViewModel : ViewModelBase
             ProjectId = _projectId,
             AuthMode = IsBearerMode ? ProjectHttpAuthSettingsDto.ModeBearer : IsBasicMode ? ProjectHttpAuthSettingsDto.ModeBasic : ProjectHttpAuthSettingsDto.ModeNone,
             BearerToken = BearerToken.Trim(),
-            BasicUsername = BasicUsername.Trim(),
-            BasicPassword = BasicPassword.Trim(),
+            BasicUsername = BasicUsername,
+            BasicPassword = BasicPassword,
             UpdatedAt = DateTime.UtcNow
         };
     }
 
-    public RequestSnapshotDto ApplyGlobalAuth(RequestSnapshotDto snapshot)
-    {
-        var settings = BuildAuthSettings();
-        if ((!settings.IsBearerEnabled && !settings.IsBasicEnabled) || HasEnabledAuthorizationHeader(snapshot))
-        {
-            return snapshot;
-        }
-
-        var headers = snapshot.Headers
-            .Select(item => new RequestKeyValueDto
-            {
-                Name = item.Name,
-                Value = item.Value,
-                IsEnabled = item.IsEnabled
-            })
-            .ToList();
-        var authorizationValue = settings.IsBearerEnabled
-            ? $"Bearer {settings.BearerToken}"
-            : $"Basic {Convert.ToBase64String(Encoding.UTF8.GetBytes($"{settings.BasicUsername}:{settings.BasicPassword}"))}";
-        headers.Add(new RequestKeyValueDto
-        {
-            Name = "Authorization",
-            Value = authorizationValue,
-            IsEnabled = true
-        });
-
-        return CloneSnapshot(snapshot, headers);
-    }
+    internal Task<ProjectHttpAuthSettingsDto> ReadSavedAuthAsync(CancellationToken cancellationToken) =>
+        _settingsService.GetAuthSettingsAsync(_projectId, cancellationToken);
 
     protected override void DisposeManaged()
     {
@@ -283,28 +256,4 @@ public partial class ProjectInterfaceRootWorkspaceViewModel : ViewModelBase
         BasicPassword = settings.BasicPassword;
     }
 
-    private static bool HasEnabledAuthorizationHeader(RequestSnapshotDto snapshot)
-    {
-        return snapshot.Headers.Any(item =>
-            item.IsEnabled
-            && string.Equals(item.Name?.Trim(), "Authorization", StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static RequestSnapshotDto CloneSnapshot(RequestSnapshotDto snapshot, List<RequestKeyValueDto> headers)
-    {
-        return new RequestSnapshotDto
-        {
-            EndpointId = snapshot.EndpointId,
-            Name = snapshot.Name,
-            Method = snapshot.Method,
-            Url = snapshot.Url,
-            Description = snapshot.Description,
-            BodyMode = snapshot.BodyMode,
-            BodyContent = snapshot.BodyContent,
-            IgnoreSslErrors = snapshot.IgnoreSslErrors,
-            QueryParameters = snapshot.QueryParameters.ToList(),
-            PathParameters = snapshot.PathParameters.ToList(),
-            Headers = headers
-        };
-    }
 }

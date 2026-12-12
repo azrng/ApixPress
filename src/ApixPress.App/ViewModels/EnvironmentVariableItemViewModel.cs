@@ -22,4 +22,9 @@ public partial class EnvironmentVariableItemViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool isEnabled = true;
+
+    [ObservableProperty]
+    private string keyError = string.Empty;
+
+    partial void OnKeyChanged(string value) => KeyError = string.Empty;
 }

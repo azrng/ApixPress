@@ -37,6 +37,14 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     public RequestConfigTabViewModel ConfigTab { get; }
     public ResponseSectionViewModel ResponseSection { get; }
 
+    internal void AttachAuthPanel(RequestAuthPanelViewModel authPanel)
+    {
+        if (ConfigTab.AuthPanel is { } previous)
+            previous.SavedConfigurationChanged -= MarkDirtyFromUserEdit;
+        ConfigTab.AuthPanel = authPanel;
+        authPanel.SavedConfigurationChanged += MarkDirtyFromUserEdit;
+    }
+
     /// <summary>请求地址的就地校验提示，编辑地址后清除。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasUrlValidationError))]
@@ -135,6 +143,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         RunWithBulkStateMutation(() =>
         {
             EntryType = WorkspaceEntryTypes.Landing;
+            ConfigTab.AuthPanel?.ApplySnapshot(null, isHttpInterface: false);
             SelectedMethod = "GET";
             RequestUrl = string.Empty;
             InterfaceFolderPath = DefaultInterfaceFolderPath;
@@ -156,6 +165,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         RunWithBulkStateMutation(() =>
         {
             EntryType = WorkspaceEntryTypes.QuickRequest;
+            ConfigTab.AuthPanel?.ApplySnapshot(null, isHttpInterface: false);
             SelectedMethod = "GET";
             RequestUrl = string.Empty;
             InterfaceFolderPath = DefaultInterfaceFolderPath;
@@ -177,6 +187,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         RunWithBulkStateMutation(() =>
         {
             EntryType = WorkspaceEntryTypes.InterfaceRoot;
+            ConfigTab.AuthPanel?.ApplySnapshot(null, isHttpInterface: false);
             SelectedMethod = "GET";
             RequestUrl = string.Empty;
             InterfaceFolderPath = DefaultInterfaceFolderPath;
@@ -199,6 +210,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         RunWithBulkStateMutation(() =>
         {
             EntryType = WorkspaceEntryTypes.HttpInterface;
+            ConfigTab.AuthPanel?.ApplySnapshot(null, isHttpInterface: true);
             SelectedMethod = "GET";
             RequestUrl = string.Empty;
             InterfaceFolderPath = ProjectWorkspaceTreeBuilder.NormalizeFolderPath(folderPath ?? string.Empty);
@@ -265,7 +277,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
                     break;
             }
 
-            ApplySnapshotCore(source.RequestSnapshot);
+            ApplySnapshotCore(source.RequestSnapshot, keepTemporaryCredential: isSameRequest);
             if (source.EntryType == "http-case" && parentInterface is not null && string.IsNullOrWhiteSpace(ConfigTab.RequestName))
             {
                 ConfigTab.RequestName = parentInterface.Name;
@@ -402,6 +414,11 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
 
     protected override void DisposeManaged()
     {
+        if (ConfigTab.AuthPanel is { } auth)
+        {
+            auth.SavedConfigurationChanged -= MarkDirtyFromUserEdit;
+            auth.ApplySnapshot(null, isHttpInterface: false);
+        }
         ConfigTab.PropertyChanged -= OnConfigTabPropertyChanged;
         ConfigTab.PathParametersEdited -= OnPathParametersEdited;
         // 标签独占的子 VM 同步释放：ConfigTab/ResponseSection 各自的 CTS 与防抖资源不再悬挂
@@ -509,11 +526,12 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         };
     }
 
-    private void ApplySnapshotCore(RequestSnapshotDto snapshot)
+    private void ApplySnapshotCore(RequestSnapshotDto snapshot, bool keepTemporaryCredential = false)
     {
         SelectedMethod = string.IsNullOrWhiteSpace(snapshot.Method) ? "GET" : snapshot.Method;
         RequestUrl = snapshot.Url;
         ConfigTab.ApplySnapshot(snapshot);
+        ConfigTab.AuthPanel?.ApplySnapshot(snapshot.Auth, IsHttpInterfaceTab, keepTemporaryCredential);
         ConfigTab.SynchronizePathParametersFromUrl(snapshot.Url);
     }
 

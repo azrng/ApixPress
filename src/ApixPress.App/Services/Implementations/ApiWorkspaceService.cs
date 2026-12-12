@@ -22,6 +22,11 @@ public sealed class ApiWorkspaceService : IApiWorkspaceService, ITransientDepend
     {
     }
 
+    public ApiWorkspaceService(IApiDocumentRepository apiDocumentRepository, IAppShellSettingsService settingsService)
+        : this(apiDocumentRepository, new OpenApiImportSourceReader(settingsService), ImportDocumentParser.Parse)
+    {
+    }
+
     public ApiWorkspaceService(
         IApiDocumentRepository apiDocumentRepository,
         Func<Uri, CancellationToken, Task<string>> downloadOpenApiDocumentAsync)

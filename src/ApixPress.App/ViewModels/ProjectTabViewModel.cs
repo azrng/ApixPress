@@ -2,10 +2,12 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using ApixPress.App.Helpers;
 using ApixPress.App.Messages;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Interfaces;
 using ApixPress.App.ViewModels.Base;
+using ApixPress.App.Views.Controls;
 
 namespace ApixPress.App.ViewModels;
 
@@ -19,6 +21,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
     private readonly ProjectTabComposition _composition;
     private readonly ProjectTabLifecycleCoordinator _lifecycle;
     private readonly IMessenger _messenger;
+    private readonly IDialogService _dialogService;
     private WorkspaceStateChangeFlags _pendingWorkspaceChanges;
     private bool _isApplyingWorkspaceChanges;
 
@@ -52,6 +55,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
         _fallbackWorkspaceTab = new RequestWorkspaceTabViewModel(filePickerService);
         _fallbackWorkspaceTab.ConfigureAsLanding();
         _messenger = new WeakReferenceMessenger();
+        _dialogService = dialogService;
         _messenger.Register<StatusMessageRequest>(this);
         _messenger.Register<BusyStateChangedMessage>(this);
         _messenger.Register<NavigationRequestMessage>(this);
@@ -82,6 +86,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
             handleProjectDeletedAsync,
             hostContext);
         EnvironmentPanel = _composition.EnvironmentPanel;
+        EnvironmentManager = new EnvironmentManagerViewModel(EnvironmentPanel, clipboardService);
         UseCasesPanel = _composition.UseCasesPanel;
         HistoryPanel = _composition.HistoryPanel;
         Workspace = _composition.Workspace;
@@ -103,6 +108,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
 
     public ProjectWorkspaceItemViewModel Project { get; }
     public EnvironmentPanelViewModel EnvironmentPanel { get; }
+    internal EnvironmentManagerViewModel EnvironmentManager { get; }
     public UseCasesPanelViewModel UseCasesPanel { get; }
     public RequestHistoryPanelViewModel HistoryPanel { get; }
     public ProjectWorkspaceTabsViewModel Workspace { get; }
@@ -116,6 +122,23 @@ public partial class ProjectTabViewModel : ViewModelBase,
     public ProjectQuickRequestSaveViewModel QuickRequestSave { get; }
     public ProjectHttpCaseSaveViewModel HttpCaseSave { get; }
     public ProjectTabSummaryViewModel Summary { get; }
+
+    [RelayCommand]
+    private async Task OpenEnvironmentManagerAsync()
+    {
+        if (IsDisposed || IsWorkspaceLoading)
+            return;
+
+        try
+        {
+            EnvironmentManager.PrepareToOpen();
+            await _dialogService.ShowDialogAsync<EnvironmentManagerView>(EnvironmentManager, "环境管理");
+        }
+        catch (Exception)
+        {
+            _messenger.Send(new StatusMessageRequest("环境管理打开失败，请重试。"));
+        }
+    }
 
     public ObservableCollection<RequestWorkspaceTabViewModel> WorkspaceTabs => Workspace.WorkspaceTabs;
     public ReadOnlyObservableCollection<RequestWorkspaceTabViewModel> VisibleWorkspaceTabs => Workspace.VisibleWorkspaceTabs;
@@ -246,15 +269,50 @@ public partial class ProjectTabViewModel : ViewModelBase,
     [RelayCommand]
     private async Task ResendHistoryRequestAsync(RequestHistoryItemViewModel? item)
     {
-        // 对齐原型行内「重发」：载入历史请求为可编辑快捷请求后立即发送
-        if (item is null)
+        var targetTab = await _lifecycle.LoadHistoryRequestAsync(item, forResend: true);
+        if (targetTab is null)
         {
             return;
         }
 
-        await LoadHistoryRequestAsync(item);
-        await Workflow.SendRequestAsync();
+        await Workflow.SendRequestAsync(targetTab);
         NotifyShellState();
+    }
+
+    /// <summary>识别地址栏的 cURL 粘贴，只在解析成功后更新请求标签。</summary>
+    internal bool TryImportPastedCurl(string text, RequestWorkspaceTabViewModel source)
+    {
+        if (!CurlPasteParser.IsCurlCommand(text)) return false;
+        if (IsDisposed || !ReferenceEquals(source, ActiveWorkspaceTab)) return true;
+
+        RequestSnapshotDto snapshot;
+        bool followRedirects;
+        try
+        {
+            (snapshot, followRedirects) = CurlPasteParser.Parse(text);
+            if (!Editor.HttpMethods.Contains(snapshot.Method))
+                throw new FormatException($"工作台暂不支持请求方法 {snapshot.Method}。");
+        }
+        catch (FormatException exception)
+        {
+            _messenger.Send(new StatusMessageRequest($"无法导入 cURL。{exception.Message}"));
+            return true;
+        }
+
+        var reuse = source.IsQuickRequestTab && !source.ResponseSection.IsLoading && source.CanReuseForWorkspaceNavigation
+            && string.IsNullOrEmpty(source.EditingQuickRequestId) && string.IsNullOrWhiteSpace(source.RequestUrl)
+            && source.ConfigTab.AuthPanel?.HasTemporaryCredential != true && !source.ResponseSection.HasResponse;
+        var target = reuse ? source : Workspace.ReuseActiveLandingOrCreateWorkspace();
+        if (!reuse) target.ConfigureAsQuickRequest();
+        target.ApplySnapshot(snapshot);
+        target.MarkDirtyFromUserEdit();
+        Workspace.ActivateWorkspaceTab(target);
+        NotifyShellState();
+
+        var status = reuse ? "已导入 cURL，请检查后发送。" : "已在新快捷请求中导入 cURL，请检查后发送。";
+        if (followRedirects) status += "重定向沿用应用设置。";
+        _messenger.Send(new StatusMessageRequest(status));
+        return true;
     }
 
     public void Receive(StatusMessageRequest message)
