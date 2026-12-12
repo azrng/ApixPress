@@ -6,6 +6,7 @@
 
 | ID | 任务名称 | 任务目标 | 当前阶段 | 负责人 | 状态 | 优先级 | 最近更新时间 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| T161 | 工作台增强与通知入口精简 | 已修订折叠、长名称、最近三条、文件响应及 Binary 交互，文件响应已由 T164 接入，其他项目待确认；见 doc/design/request/workbench-tools.md | 阶段 1 | Codex | REVIEW | P1 | 2026-12-12 |
 | T149 | 请求级 Auth 标签页 | 已接入发送、保存、重发并验证继承，背景透明已走查；见 doc/design/request/request-auth.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |
 | T150 | 工作台内置背景扩展 | 正式设置支持六张内置背景和重启恢复，已走查切换；见 doc/design/ui/custom-background.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |
 | T151 | 请求网络代理 | 调试和 URL 导入接入代理，本机 HTTP/SOCKS5 回归通过；见 doc/design/request/request-proxy.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |

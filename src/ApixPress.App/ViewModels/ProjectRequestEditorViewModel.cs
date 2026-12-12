@@ -73,7 +73,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     public RequestConfigTabViewModel ConfigTab => ResolveWorkspaceTabOrFallback().ConfigTab;
     public ResponseSectionViewModel ResponseSection => ResolveWorkspaceTabOrFallback().ResponseSection;
 
-    public IReadOnlyList<string> HttpMethods { get; } = ["GET", "POST", "PUT", "DELETE", "PATCH"];
+    public IReadOnlyList<string> HttpMethods { get; internal set; } = ["GET", "POST", "PUT", "DELETE", "PATCH"];
 
     // 方法选择器按语义着色用的样式类名（GET 绿 / POST 橙 / PUT 蓝 / DELETE 红 / PATCH 青）
     public string MethodColorClass => SelectedMethod?.ToUpperInvariant() switch

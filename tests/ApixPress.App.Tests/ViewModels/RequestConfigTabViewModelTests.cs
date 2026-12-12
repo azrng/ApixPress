@@ -610,6 +610,52 @@ public sealed class RequestConfigTabViewModelTests
     }
 
     [Fact]
+    public void BodyOptions_ShouldKeepJsonAndBinaryDraftsSeparate()
+    {
+        const string json = "{\n  // 创建测试账号\n  \"name\": \"Lin\"\n}";
+        using var config = new RequestConfigTabViewModel { SelectedBodyMode = BodyModes.RawJson, RequestBody = json };
+        var binary = config.BodyModeOptions.Single(item => item.Mode == BodyModes.Binary);
+        var raw = config.BodyModeOptions.Single(item => item.Mode == BodyModes.RawJson);
+        config.SelectedBodyModeOption = binary;
+        Assert.True(config.ShowBinaryEmptyState);
+        Assert.Empty(config.BinaryFileName);
+        Assert.Empty(config.BuildRequestSnapshot("id", "POST", "/").BodyContent);
+
+        var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".pdf");
+        var changes = new List<string?>();
+        config.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+        config.RequestBody = missing;
+        Assert.Contains(nameof(config.HasBinaryFile), changes);
+        Assert.Contains(nameof(config.ShowBinaryEmptyState), changes);
+        Assert.True(config.BinaryFileMissing);
+        config.SelectedBodyModeOption = raw;
+        Assert.Equal(json, config.RequestBody);
+        config.SelectedBodyModeOption = binary;
+        Assert.Equal(missing, config.RequestBody);
+        config.ClearBinaryFileCommand.Execute(null);
+        Assert.True(config.ShowBinaryEmptyState);
+        Assert.False(config.BinaryFileMissing);
+        config.SelectedBodyModeOption = raw;
+        Assert.Equal(json, config.RequestBody);
+    }
+
+    [Fact]
+    public void BodyOptions_ShouldDiscardInactiveDraftWhenLoadingAnotherRequest()
+    {
+        using var config = new RequestConfigTabViewModel { SelectedBodyMode = BodyModes.RawText, RequestBody = "原请求" };
+        var binary = config.BodyModeOptions.Single(item => item.Mode == BodyModes.Binary);
+        var raw = config.BodyModeOptions.Single(item => item.Mode == BodyModes.RawText);
+        config.SelectedBodyModeOption = binary;
+        config.ApplySnapshot(new RequestSnapshotDto { BodyMode = BodyModes.Binary, BodyContent = "another.pdf" });
+        Assert.Equal("another.pdf", config.BinaryFileName);
+        config.SelectedBodyModeOption = raw;
+        Assert.Empty(config.RequestBody);
+        config.Reset();
+        config.SelectedBodyModeOption = binary;
+        Assert.True(config.ShowBinaryEmptyState);
+    }
+
+    [Fact]
     public async Task PickBinaryFile_ShouldFillRequestBodyAndFileState()
     {
         var tempFile = System.IO.Path.GetTempFileName();

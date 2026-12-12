@@ -28,7 +28,9 @@ public partial class App : Application
         {
             var initialSkin = args.ElementAtOrDefault(previewIndex + 1);
             var showBackgroundSurfaces = args.Contains(Views.Preview.AppearancePreviewWindow.BackgroundSurfacesArgument);
-            preview.MainWindow = new Views.Preview.AppearancePreviewWindow(this, initialSkin, showBackgroundSurfaces);
+            preview.MainWindow = args.Contains("--workbench-tools")
+                ? new Views.Preview.WorkbenchPreviewWindow(this, initialSkin)
+                : new Views.Preview.AppearancePreviewWindow(this, initialSkin, showBackgroundSurfaces);
             base.OnFrameworkInitializationCompleted();
             return;
         }

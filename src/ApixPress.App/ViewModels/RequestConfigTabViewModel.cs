@@ -14,6 +14,9 @@ namespace ApixPress.App.ViewModels;
 public partial class RequestConfigTabViewModel : ViewModelBase
 {
     internal const int AuthTabIndex = 4;
+    internal const int OptionsTabIndex = 5;
+    [ObservableProperty] private int redirectSelection;
+    [ObservableProperty] private int encodingSelection;
     private readonly IFilePickerService? _filePickerService;
     private readonly List<RequestParameterItemViewModel> _subscribedQueryParameterItems = [];
     private readonly List<RequestParameterItemViewModel> _subscribedPathParameterItems = [];
@@ -33,6 +36,8 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     private static readonly AppDocumentJsonSerializerContext FormattedJsonContext = new(FormattedJsonOptions);
     private string _jsonBodyFormatStatus = string.Empty;
     private string _bodyExampleTemplate = string.Empty;
+    private string _inactiveBodyDraft = string.Empty;
+    internal Func<string, long> GetBinaryFileLength { get; set; } = path => new FileInfo(path).Length;
 
     public BatchObservableCollection<RequestParameterItemViewModel> QueryParameters { get; } = [];
 
@@ -51,6 +56,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     private string requestDescription = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBinaryFile), nameof(ShowBinaryEmptyState))]
     private string requestBody = string.Empty;
 
     [ObservableProperty]
@@ -80,6 +86,9 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     /// <summary>Binary 模式已选文件大小展示文本；文件被外部移动/删除时提示"文件不存在"。</summary>
     [ObservableProperty]
     private string binaryFileSizeText = string.Empty;
+
+    [ObservableProperty]
+    private bool binaryFileMissing;
 
     [ObservableProperty]
     private string pathParameterValidationMessage = string.Empty;
@@ -261,7 +270,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
             BodyModes.RawJson => "以 application/json 发送原始 JSON 内容。",
             BodyModes.RawXml => "以 application/xml 发送原始 XML 内容。",
             BodyModes.RawText => "以 text/plain 发送纯文本内容。",
-            BodyModes.Binary => "将所选文件以 application/octet-stream 作为请求体发送。",
+            BodyModes.Binary => "application/octet-stream",
             _ => "不发送请求体。"
         };
 
@@ -274,8 +283,25 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     partial void OnSelectedBodyModeOptionChanged(BodyModeOptionViewModel? value)
     {
-        if (value is not null)
-            SelectedBodyMode = value.Mode;
+        // 加载快照时模式已经确定，只有用户切换选项才交换文件路径与文本草稿。
+        if (value is null || value.Mode == SelectedBodyMode) return;
+        if ((SelectedBodyMode == BodyModes.Binary) != (value.Mode == BodyModes.Binary))
+        {
+            var previous = RequestBody;
+            SetBody(value.Mode, _inactiveBodyDraft);
+            _inactiveBodyDraft = previous;
+            return;
+        }
+
+        SelectedBodyMode = value.Mode;
+    }
+
+    private void SetBody(string mode, string content)
+    {
+        // 进入 Binary 前先放入路径，退出后再恢复文本，避免用正文查询文件信息。
+        if (mode == BodyModes.Binary) RequestBody = content;
+        SelectedBodyMode = mode;
+        if (mode != BodyModes.Binary) RequestBody = content;
     }
 
     partial void OnRequestBodyChanged(string value)
@@ -314,17 +340,25 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     /// <summary>Binary 文件展示态统一从 RequestBody 路径推导，选择、清除与程序化赋值共用一条口径。</summary>
     private void RefreshBinaryFileState()
     {
-        if (SelectedBodyMode != BodyModes.Binary)
+        if (!HasBinaryFile)
         {
+            BinaryFileMissing = false;
             BinaryFileName = string.Empty;
             BinaryFileSizeText = string.Empty;
             return;
         }
 
         BinaryFileName = System.IO.Path.GetFileName(RequestBody);
-        BinaryFileSizeText = File.Exists(RequestBody)
-            ? FormFieldFileViewModel.FormatSize(new FileInfo(RequestBody).Length)
-            : "文件不存在";
+        try
+        {
+            BinaryFileSizeText = FormFieldFileViewModel.FormatSize(GetBinaryFileLength(RequestBody));
+            BinaryFileMissing = false;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            BinaryFileMissing = true;
+            BinaryFileSizeText = ex is FileNotFoundException or DirectoryNotFoundException ? "文件不存在" : "文件不可读";
+        }
     }
 
     private void OnFormFieldsCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
@@ -500,11 +534,11 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     public void PopulateFromEndpoint(ApiEndpointDto endpoint)
     {
+        _inactiveBodyDraft = string.Empty;
         RequestName = endpoint.Name;
         RequestDescription = endpoint.Description;
-        RequestBody = endpoint.RequestBodyTemplate;
+        SetBody(ResolveEndpointBodyMode(endpoint), endpoint.RequestBodyTemplate);
         _bodyExampleTemplate = endpoint.RequestBodyTemplate;
-        SelectedBodyMode = ResolveEndpointBodyMode(endpoint);
         ReplaceParameters(endpoint.Parameters);
         ReplaceFormFields(SelectedBodyMode, [], endpoint.RequestBodyTemplate);
         OnPropertyChanged(nameof(CanGenerateBodyExample));
@@ -513,11 +547,11 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     public void ApplySnapshot(RequestSnapshotDto snapshot)
     {
+        _inactiveBodyDraft = string.Empty;
         RequestName = snapshot.Name;
         RequestDescription = snapshot.Description;
-        RequestBody = snapshot.BodyContent;
+        SetBody(snapshot.BodyMode, snapshot.BodyContent);
         _bodyExampleTemplate = string.Empty;
-        SelectedBodyMode = snapshot.BodyMode;
         IgnoreSslErrors = snapshot.IgnoreSslErrors;
         ReplaceParameters(snapshot);
         ReplaceFormFields(SelectedBodyMode, snapshot.FormFields, snapshot.BodyContent);
@@ -585,6 +619,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     public void Reset()
     {
+        _inactiveBodyDraft = string.Empty;
         RequestName = string.Empty;
         RequestDescription = string.Empty;
         RequestBody = string.Empty;

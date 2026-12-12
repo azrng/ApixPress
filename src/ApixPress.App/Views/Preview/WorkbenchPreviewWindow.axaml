@@ -1,0 +1,105 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="using:ApixPress.App.Views.Controls"
+        xmlns:vm="using:ApixPress.App.ViewModels"
+        x:Class="ApixPress.App.Views.Preview.WorkbenchPreviewWindow"
+        x:DataType="vm:ProjectTabViewModel"
+        Title="ApixPress · 工作台交互预览" Width="1180" Height="830" MinWidth="960" MinHeight="700"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource Brush.Background.App}"
+        Foreground="{StaticResource Brush.Text.Primary}">
+  <Window.Styles>
+    <Style Selector="Button.ProjectSidebarAddButton, Button.HttpFileAddButton, Button.HttpCodeIconButton">
+      <Setter Property="IsEnabled" Value="False" />
+    </Style>
+    <!-- 预览窗底部还有场景切换栏，给响应预留可读空间。 -->
+    <Style Selector="Grid#ConfigTabContentHost">
+      <Setter Property="MaxHeight" Value="176" />
+    </Style>
+    <Style Selector="Border.Drawer">
+      <Setter Property="Width" Value="480" />
+      <Setter Property="HorizontalAlignment" Value="Right" />
+      <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    </Style>
+    <Style Selector="Grid.Shade">
+      <Setter Property="Background" Value="{StaticResource Brush.Background.App}" />
+      <Setter Property="Opacity" Value="0.72" />
+    </Style>
+  </Window.Styles>
+  <Grid Margin="{StaticResource Pad.3}">
+    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{StaticResource Space.3}" x:Name="MainArea">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="{StaticResource Space.3}">
+        <TextBlock Classes="SectionTitle" VerticalAlignment="Center" Text="ApixPress" />
+        <TabControl x:Name="WorkspaceTypes" Grid.Column="1" Classes="ConfigTabControl HttpRequestTabs">
+          <TabItem Header="HTTP 接口" />
+          <TabItem Header="快捷请求" />
+        </TabControl>
+        <TextBlock Grid.Column="2" VerticalAlignment="Center" Classes="CaptionText" Text="{Binding Tools.Response.EnvironmentLabel}" />
+        <Button Grid.Column="3" Classes="ShellIconButton" Click="Reload" ToolTip.Tip="刷新">
+          <Path Classes="ShellIconPath" Data="M12,5 A7,7 0 1 0 19,12 M19,5 L19,9 L15,9" />
+        </Button>
+        <Button Grid.Column="4" Classes="ShellIconButton" AutomationProperties.Name="打开设置" x:Name="SettingsButton" Click="ShowSettings">
+          <Grid>
+            <Path Classes="ShellIconPath" Data="M12,8.5 A3.5,3.5 0 1 0 12,15.5 A3.5,3.5 0 1 0 12,8.5 M12,3 L13.2,3.3 L13.8,5 L15.5,5.5 L17,4.7 L18.3,6 L17.5,7.5 L18,9.2 L19.7,9.8 L20,11 L18.3,12.2 L18,13.8 L19.5,15 L18.3,16.3 L16.8,15.5 L15.2,16 L14.5,17.7 L13.3,18 L12,16.7 L10.7,18 L9.5,17.7 L8.8,16 L7.2,15.5 L5.7,16.3 L4.5,15 L6,13.8 L5.7,12.2 L4,11 L4.3,9.8 L6,9.2 L6.5,7.5 L5.7,6 L7,4.7 L8.5,5.5 L10.2,5 L10.8,3.3 Z" />
+            <Border x:Name="UpdateDot" Width="8" Height="8" Classes="NotificationDot" HorizontalAlignment="Right" VerticalAlignment="Top" />
+          </Grid>
+        </Button>
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="270,*" ColumnSpacing="{StaticResource Space.3}">
+        <views:ProjectWorkspaceSidebarView DataContext="{Binding}" x:Name="Sidebar" />
+        <Grid Grid.Column="1" RowDefinitions="Auto,*" RowSpacing="{StaticResource Space.2}">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="{StaticResource Space.3}" IsVisible="{Binding Editor.IsHttpInterfaceEditor}">
+            <Border Classes="HttpEditorModeBar">
+              <ToggleButton Classes="HttpEditorModeButton" Content="调试" IsChecked="True" />
+            </Border>
+            <TextBlock Grid.Column="1" Text="{Binding Tools.Current.Name}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tools.Current.Name}" />
+            <TextBlock Grid.Column="2" Text="{Binding Tools.Status}" Classes="CaptionText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Tools.Status}" MaxWidth="180" />
+            <Button Grid.Column="3" Classes="SecondaryButton" Content="接口历史" Command="{Binding Tools.OpenHistoryCommand}"
+                    IsEnabled="{Binding Tools.Current, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </Grid>
+          <Grid Grid.Row="1">
+            <views:HttpInterfaceWorkbenchView />
+            <views:QuickRequestWorkbenchView />
+          </Grid>
+        </Grid>
+      </Grid>
+      <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+        <TextBlock Classes="CaptionText" Text="模拟数据" VerticalAlignment="Center" />
+        <ComboBox Grid.Column="1" x:Name="Scenario" SelectedIndex="0" MinWidth="120" AutomationProperties.Name="响应场景">
+          <ComboBoxItem Content="JSON 响应" />
+          <ComboBoxItem Content="HTML 响应" />
+          <ComboBoxItem Content="暂无记录" />
+          <ComboBoxItem Content="操作失败" />
+          <ComboBoxItem Content="正文截断" />
+          <ComboBoxItem Content="图片响应" />
+          <ComboBoxItem Content="PDF 文档" />
+          <ComboBoxItem Content="ZIP 附件" />
+        </ComboBox>
+        <ComboBox Grid.Column="2" x:Name="Update" SelectedIndex="0" AutomationProperties.Name="版本提醒">
+          <ComboBoxItem Content="无更新" />
+          <ComboBoxItem Content="更新已就绪" />
+          <ComboBoxItem Content="下载失败" />
+        </ComboBox>
+        <TextBlock Grid.Column="4" x:Name="Notice" Classes="CaptionText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+        <TextBlock Grid.Column="5" Classes="CaptionText" Text="仅预览 · 不发送请求" VerticalAlignment="Center" />
+      </Grid>
+    </Grid>
+    <Border Classes="Drawer" IsVisible="{Binding Tools.ShowHistory}">
+      <views:InterfaceHistoryView DataContext="{Binding Tools}" />
+    </Border>
+    <Border Classes="Drawer" IsVisible="{Binding Tools.ShowCases}">
+      <views:CaseDetailsView DataContext="{Binding Tools}" />
+    </Border>
+    <Grid IsVisible="{Binding Tools.EditingCase}">
+      <Grid Classes="Shade" />
+      <views:CaseMetadataView VerticalAlignment="Center" DataContext="{Binding Tools}" />
+    </Grid>
+    <Grid IsVisible="{Binding Tools.Response.EditingVariable}">
+      <Grid Classes="Shade" />
+      <views:ResponseVariableDialogView VerticalAlignment="Center" DataContext="{Binding Tools.Response}" />
+    </Grid>
+    <Grid IsVisible="{Binding Tools.HistoryResponse.EditingVariable}">
+      <Grid Classes="Shade" />
+      <views:ResponseVariableDialogView VerticalAlignment="Center" DataContext="{Binding Tools.HistoryResponse}" />
+    </Grid>
+  </Grid>
+</Window>

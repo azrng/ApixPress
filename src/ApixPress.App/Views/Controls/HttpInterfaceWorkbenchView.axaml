@@ -65,6 +65,7 @@
               </TabItem.Header>
             </TabItem>
             <TabItem Header="Auth" IsVisible="{Binding ConfigTab.HasAuthPanel}" IsEnabled="{Binding ConfigTab.HasAuthPanel}" />
+            <TabItem Header="设置" IsVisible="{Binding HasTools}" />
           </TabControl>
           <Grid x:Name="ConfigTabContentHost"
                 Grid.Row="2"
@@ -279,15 +280,18 @@
                   <Grid>
                     <ContentControl x:Name="ResponseBodyHost"
                                     IsVisible="{Binding ResponseSection.ShowTextBody}">
-                      <ContentControl.ContentTemplate>
-                        <DataTemplate x:DataType="vm:ProjectTabViewModel">
+                      <ContentControl.DataTemplates>
+                        <DataTemplate DataType="vm:ResponseToolsViewModel">
+                          <views:ResponseToolsView />
+                        </DataTemplate>
+                        <DataTemplate DataType="vm:ProjectTabViewModel" x:DataType="vm:ProjectTabViewModel">
                             <views:ResponseBodyEditor BodyViewState="{Binding ResponseSection.BodyViewState}"
                                                       IsVisible="{Binding !ResponseSection.IsReadingBody}"
                                                       SearchMatchOffsets="{Binding ResponseSection.BodySearchMatchOffsets}"
                                                       SearchMatchLength="{Binding ResponseSection.BodySearchText.Length}"
                                                       CurrentSearchMatchOffset="{Binding ResponseSection.CurrentBodySearchMatchOffset}" />
                         </DataTemplate>
-                      </ContentControl.ContentTemplate>
+                      </ContentControl.DataTemplates>
                     </ContentControl>
                     <Panel IsVisible="{Binding ResponseSection.ShowFileBody}">
                       <views:ResponseFileView DataContext="{Binding ResponseSection.Attachment}" />

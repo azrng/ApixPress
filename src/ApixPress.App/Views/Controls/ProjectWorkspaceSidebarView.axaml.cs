@@ -23,6 +23,13 @@ public partial class ProjectWorkspaceSidebarView : UserControl
         };
     }
 
+    private void OnInterfaceRowClick(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source == sender && DataContext is ProjectTabViewModel { Tools: { } tools }
+            && sender is Control { DataContext: ExplorerItemViewModel node })
+            tools.Select(node);
+    }
+
     private void ObserveHistory(RequestHistoryPanelViewModel? panel)
     {
         if (ReferenceEquals(_history, panel)) return;
@@ -54,6 +61,12 @@ public partial class ProjectWorkspaceSidebarView : UserControl
     // 用例计数芯片：打开该接口的用例抽屉（对齐原型 08 树节点计数开抽屉）
     private void OnOpenUseCasesClick(object? sender, RoutedEventArgs e)
     {
+        if (DataContext is ProjectTabViewModel { Tools: { } tools } && sender is Control { DataContext: ExplorerItemViewModel node })
+        {
+            e.Handled = true;
+            tools.Select(node, drawer: true);
+            return;
+        }
         if (this.FindAncestorOfType<MainWindow>() is { } mainWindow)
         {
             e.Handled = true;
