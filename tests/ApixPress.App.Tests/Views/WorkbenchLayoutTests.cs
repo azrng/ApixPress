@@ -1008,6 +1008,7 @@ public sealed class WorkbenchLayoutTests
 
         Assert.Contains("ConfigTab.PathParameters", markup);
         Assert.Contains("Text=\"{Binding Value, Mode=TwoWay}\"", markup);
+        Assert.Contains("Text=\"{Binding Description, Mode=TwoWay}\"", markup);
         Assert.Contains("IsRequiredPathValueMissing", markup);
         Assert.Contains("PathParameterValidationMessage", markup);
         Assert.Contains("ValidationFocusBehavior.HasError", markup);

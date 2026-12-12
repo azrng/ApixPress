@@ -17,6 +17,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     private readonly IFilePickerService? _filePickerService;
     private readonly List<RequestParameterItemViewModel> _subscribedQueryParameterItems = [];
     private readonly List<RequestParameterItemViewModel> _subscribedPathParameterItems = [];
+    private readonly List<RequestParameterItemViewModel> _subscribedHeaderItems = [];
     private bool _isUpdatingQueryParametersSelectionState;
     private bool? _queryParametersSelectionState;
     // 空状态时也要完整容纳“区域标题 + 表头 + 空提示”，过小会触发 Avalonia Grid 按比例压缩内容，导致副标题被裁剪。
@@ -191,7 +192,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
         PathParameters.ReplaceWith(names.Select(name => existing.TryGetValue(name, out var item)
             ? item
-            : new RequestParameterItemViewModel { Name = name }));
+            : new RequestParameterItemViewModel { Name = name, ParameterType = RequestParameterKind.Path }));
         PathParameterValidationMessage = string.Empty;
     }
 
@@ -217,6 +218,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     }
 
     public event EventHandler? PathParametersEdited;
+    public event Action? ParameterDescriptionEdited;
 
     private bool HasExpandableBodyConfig => HasRawBodyEditor || HasFormFields;
 
@@ -605,19 +607,9 @@ public partial class RequestConfigTabViewModel : ViewModelBase
         Headers.CollectionChanged -= OnHeadersCollectionChanged;
         FormFields.CollectionChanged -= OnFormFieldsCollectionChanged;
 
-        foreach (var item in _subscribedQueryParameterItems)
-        {
-            item.PropertyChanged -= OnQueryParameterItemPropertyChanged;
-        }
-
-        _subscribedQueryParameterItems.Clear();
-
-        foreach (var item in _subscribedPathParameterItems)
-        {
-            item.PropertyChanged -= OnPathParameterItemPropertyChanged;
-        }
-
-        _subscribedPathParameterItems.Clear();
+        SyncSubscriptions(_subscribedQueryParameterItems, [], OnQueryParameterItemPropertyChanged);
+        SyncSubscriptions(_subscribedPathParameterItems, [], OnPathParameterItemPropertyChanged);
+        SyncSubscriptions(_subscribedHeaderItems, [], OnParameterDescriptionChanged);
     }
 
     private void ReplaceParameters(IEnumerable<RequestParameterDto> parameters)
@@ -634,6 +626,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
                 Name = parameter.Name,
                 Value = parameter.DefaultValue,
                 Description = parameter.Description,
+                ImportedDescription = parameter.Description,
                 IsRequired = parameter.Required
             };
 
@@ -666,10 +659,18 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     }
 
     private static RequestKeyValueDto ToKeyValue(RequestParameterItemViewModel item) =>
-        new() { Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled };
+        new()
+        {
+            Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled,
+            Description = item.Description, ImportedDescription = item.ImportedDescription
+        };
 
     private static RequestParameterItemViewModel ToParameterItem(RequestKeyValueDto item, RequestParameterKind kind) =>
-        new() { ParameterType = kind, Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled };
+        new()
+        {
+            ParameterType = kind, Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled,
+            Description = item.Description ?? string.Empty, ImportedDescription = item.ImportedDescription
+        };
 
     private static string ResolveEndpointBodyMode(ApiEndpointDto endpoint)
     {
@@ -742,7 +743,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     private void OnQueryParametersCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
-        SyncQueryParameterSubscriptions();
+        SyncSubscriptions(_subscribedQueryParameterItems, QueryParameters, OnQueryParameterItemPropertyChanged);
         UpdateQueryParametersSelectionState();
         OnPropertyChanged(nameof(HasQueryParameters));
         OnPropertyChanged(nameof(QueryParameterCountText));
@@ -752,7 +753,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     private void OnPathParametersCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
-        SyncPathParameterSubscriptions();
+        SyncSubscriptions(_subscribedPathParameterItems, PathParameters, OnPathParameterItemPropertyChanged);
         OnPropertyChanged(nameof(HasPathParameters));
         OnPropertyChanged(nameof(PathParameterCountText));
         OnPropertyChanged(nameof(ShowPathParametersEmptyState));
@@ -761,14 +762,22 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     private void OnHeadersCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
+        SyncSubscriptions(_subscribedHeaderItems, Headers, OnParameterDescriptionChanged);
         OnPropertyChanged(nameof(HasHeaders));
         OnPropertyChanged(nameof(HeaderCountText));
         OnPropertyChanged(nameof(ShowHeadersEmptyState));
         OnPropertyChanged(nameof(ConfigPanelMaxHeight));
     }
 
+    private void OnParameterDescriptionChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RequestParameterItemViewModel.Description))
+            ParameterDescriptionEdited?.Invoke();
+    }
+
     private void OnQueryParameterItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        OnParameterDescriptionChanged(sender, e);
         if (e.PropertyName is nameof(RequestParameterItemViewModel.IsEnabled) or null or "")
         {
             UpdateQueryParametersSelectionState();
@@ -777,6 +786,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     private void OnPathParameterItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        OnParameterDescriptionChanged(sender, e);
         if (e.PropertyName is not (nameof(RequestParameterItemViewModel.Name)
             or nameof(RequestParameterItemViewModel.Value)
             or null or ""))
@@ -798,34 +808,15 @@ public partial class RequestConfigTabViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasPathParameterValidationMessage));
     }
 
-    private void SyncQueryParameterSubscriptions()
+    private static void SyncSubscriptions(List<RequestParameterItemViewModel> subscribed,
+        IEnumerable<RequestParameterItemViewModel> current, PropertyChangedEventHandler handler)
     {
-        foreach (var item in _subscribedQueryParameterItems)
+        foreach (var item in subscribed) item.PropertyChanged -= handler;
+        subscribed.Clear();
+        foreach (var item in current)
         {
-            item.PropertyChanged -= OnQueryParameterItemPropertyChanged;
-        }
-
-        _subscribedQueryParameterItems.Clear();
-
-        foreach (var item in QueryParameters)
-        {
-            item.PropertyChanged += OnQueryParameterItemPropertyChanged;
-            _subscribedQueryParameterItems.Add(item);
-        }
-    }
-
-    private void SyncPathParameterSubscriptions()
-    {
-        foreach (var item in _subscribedPathParameterItems)
-        {
-            item.PropertyChanged -= OnPathParameterItemPropertyChanged;
-        }
-
-        _subscribedPathParameterItems.Clear();
-        foreach (var item in PathParameters)
-        {
-            item.PropertyChanged += OnPathParameterItemPropertyChanged;
-            _subscribedPathParameterItems.Add(item);
+            item.PropertyChanged += handler;
+            subscribed.Add(item);
         }
     }
 

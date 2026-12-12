@@ -1717,7 +1717,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 ParameterType = item.Type.ToString(),
                 Name = item.Item.Name,
                 DefaultValue = item.Item.Value,
-                Description = string.Empty,
+                Description = item.Item.Description,
                 Required = false
             });
     }
@@ -1922,19 +1922,15 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             ParameterType = parameterType.ToString(),
             Name = item.Name,
             DefaultValue = item.Value,
-            Description = string.Empty,
+            Description = item.Description,
             Required = false
         });
     }
 
     private static List<RequestKeyValueDto> CloneKeyValues(IReadOnlyList<RequestKeyValueDto> items)
     {
-        return items.Select(item => new RequestKeyValueDto
-        {
-            Name = item.Name,
-            Value = item.Value,
-            IsEnabled = item.IsEnabled
-        }).ToList();
+        // 参数行是只读快照，复制列表即可保留说明及其导入来源。
+        return [.. items];
     }
 
     private static string NormalizeGroupName(ProjectDataExportEntryDto source)
