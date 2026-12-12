@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using ApixPress.App.Helpers;
 using ApixPress.App.Messages;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Interfaces;
@@ -276,6 +277,42 @@ public partial class ProjectTabViewModel : ViewModelBase,
 
         await Workflow.SendRequestAsync(targetTab);
         NotifyShellState();
+    }
+
+    /// <summary>识别地址栏的 cURL 粘贴，只在解析成功后更新请求标签。</summary>
+    internal bool TryImportPastedCurl(string text, RequestWorkspaceTabViewModel source)
+    {
+        if (!CurlPasteParser.IsCurlCommand(text)) return false;
+        if (IsDisposed || !ReferenceEquals(source, ActiveWorkspaceTab) || source.ResponseSection.IsLoading) return true;
+
+        RequestSnapshotDto snapshot;
+        bool followRedirects;
+        try
+        {
+            (snapshot, followRedirects) = CurlPasteParser.Parse(text);
+            if (!Editor.HttpMethods.Contains(snapshot.Method))
+                throw new FormatException($"工作台暂不支持请求方法 {snapshot.Method}。");
+        }
+        catch (FormatException exception)
+        {
+            _messenger.Send(new StatusMessageRequest($"无法导入 cURL。{exception.Message}"));
+            return true;
+        }
+
+        var reuse = source.IsQuickRequestTab && source.CanReuseForWorkspaceNavigation
+            && string.IsNullOrEmpty(source.EditingQuickRequestId) && string.IsNullOrWhiteSpace(source.RequestUrl)
+            && source.ConfigTab.AuthPanel?.HasTemporaryCredential != true && !source.ResponseSection.HasResponse;
+        var target = reuse ? source : Workspace.ReuseActiveLandingOrCreateWorkspace();
+        if (!reuse) target.ConfigureAsQuickRequest();
+        target.ApplySnapshot(snapshot);
+        target.MarkDirtyFromUserEdit();
+        Workspace.ActivateWorkspaceTab(target);
+        NotifyShellState();
+
+        var status = reuse ? "已导入 cURL，请检查后发送。" : "已在新快捷请求中导入 cURL，请检查后发送。";
+        if (followRedirects) status += "重定向沿用应用设置。";
+        _messenger.Send(new StatusMessageRequest(status));
+        return true;
     }
 
     public void Receive(StatusMessageRequest message)

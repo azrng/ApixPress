@@ -15,6 +15,7 @@ last_updated: 2026-10-14
 | REQ-003 | 请求保真与多文件上传（已实施） | approved | [request/request-fidelity.md](request/request-fidelity.md) |
 | REQ-T149 | 请求级认证（工作台、用例、历史与交付） | approved | [request/request-auth.md](request/request-auth.md) |
 | REQ-T151 | 调试请求与 OpenAPI URL 导入代理 | approved | [request/request-proxy.md](request/request-proxy.md) |
+| REQ-T155 | 地址栏粘贴 cURL | approved | [request/curl-paste.md](request/curl-paste.md) |
 | REQ-T089 | ui | draft | [整体 UI 视觉统一](ui/overall-ui-refresh.md) |
 | REQ-T088 | ui | draft | [整体 UI 视觉重设计](ui/overall-redesign.md) |
 | REQ-T146 | ui（应用外观、设置、请求工作台及全局弹层） | approved | [应用皮肤切换](ui/app-skins.md) |

@@ -12,6 +12,40 @@ namespace ApixPress.App.Tests.ViewModels;
 public sealed partial class ProjectTabViewModelTests
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task PastingCurl_ShouldFillDraftWithoutSendingOrOverwriting(bool existingDraft, bool httpInterface)
+    {
+        var execution = new FakeRequestExecutionService();
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestExecutionService: execution);
+        await project.InitializeAsync();
+        if (httpInterface) project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        else project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        var original = project.ActiveWorkspaceTab!;
+        if (existingDraft) original.RequestUrl = "https://example.test/original";
+
+        Assert.False(project.TryImportPastedCurl("https://example.test/plain-url", original));
+        Assert.True(project.TryImportPastedCurl("curl -X GET --next", original));
+        Assert.Same(original, project.ActiveWorkspaceTab);
+        Assert.True(project.TryImportPastedCurl(
+            """curl -X POST 'https://example.test/groups?a=1&a=2' -H 'X-Auth-Token: {{token}}' -H 'Content-Type: application/json' --data-raw '{"名称":"测试"}'""",
+            original));
+
+        var tab = project.ActiveWorkspaceTab!;
+        Assert.Equal(!existingDraft && !httpInterface, ReferenceEquals(original, tab));
+        Assert.True(tab.IsQuickRequestTab);
+        Assert.Equal("POST", tab.SelectedMethod);
+        Assert.Equal("https://example.test/groups?a=1&a=2", tab.RequestUrl);
+        Assert.Equal("{{token}}", tab.ConfigTab.Headers.First().Value);
+        Assert.Equal(BodyModes.RawJson, tab.ConfigTab.SelectedBodyMode);
+        Assert.Equal("""{"名称":"测试"}""", tab.ConfigTab.RequestBody);
+        Assert.True(tab.HasUnsavedChanges);
+        if (existingDraft) Assert.Equal("https://example.test/original", original.RequestUrl);
+        Assert.Equal(0, execution.SendCallCount);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task ResendMissingHistory_ShouldKeepDraftAndSendNothing(bool detailWasLoaded)
