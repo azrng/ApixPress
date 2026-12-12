@@ -136,7 +136,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
     private readonly IRequestHistoryService _requestHistoryService;
     private readonly ISystemDataService _systemDataService;
     private readonly IProjectWorkspaceService _projectWorkspaceService;
-    private readonly IApplicationUpdateService _applicationUpdateService;
     private readonly IApiWorkspaceService _apiWorkspaceService;
     private readonly IFilePickerService _filePickerService;
     private readonly IAppNotificationService _appNotificationService;
@@ -179,7 +178,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
         _systemDataService = systemDataService;
         _projectWorkspaceService = projectWorkspaceService;
         _environmentVariableService = environmentVariableService;
-        _applicationUpdateService = applicationUpdateService;
         _apiWorkspaceService = apiWorkspaceService;
         _filePickerService = filePickerService;
         _appNotificationService = appNotificationService;

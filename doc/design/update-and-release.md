@@ -22,17 +22,17 @@ related_docs:
 
 ## 客户端链路
 
-1. 关于页点击「检查更新」→ `MainWindowViewModel` 调 `IApplicationUpdateService` 拉取 `versions.json` 解析
-2. 已是最新：关于页展示结果，不启动更新
-3. 发现新版本：主窗口保持打开，设置中心进入「更新中」——`PrepareUpdatePackageAsync` 主进程内流式下载 zip（百分比进度）、校验 SHA256、解压 `%TEMP%`，展示进度条/阶段文本，允许取消；取消或失败清理工作区并提示
-4. 更新工作区使用 %TEMP%/ApixPress-Updates 下按可执行文件路径派生的独立目录。同一副本按目标版本复用工作区，其他副本的下载、解压和待安装登记各自独立。启动时先读取当前目录的登记，再兼容读取旧共享目录中归属当前程序的登记。
-5. 准备完成 `ApplyStagedUpdateAsync` 生成替换脚本并隐藏启动：等主进程退出后 robocopy 覆盖安装目录，再重启主程序；主窗口展示「即将自动重启」后关闭
+1. 开启「新版本提醒」后的启动检查和「关于」页的手动检查共用 `MainWindowSettingsViewModel` 的更新流程。检查和下载期间禁用重复检查，显示进度并允许取消下载。右侧「更新渠道」中的 [GitHub Releases](https://github.com/azrng/ApixPress/releases) 打开全部发布版本，其他渠道名称仅作展示。
+2. 优先读取当前程序的有效待安装登记，兼容旧共享目录中属于当前程序的登记。已有就绪包时显示「重启安装」，无需重新下载。没有有效登记时，调用 `IApplicationUpdateService` 获取并解析 `versions.json`，已是最新版本时只展示结果。
+3. 发现新版本后，服务在 `%TEMP%/ApixPress-Updates` 下按可执行文件路径隔离副本，按版本划分工作区。准备期间独占当前副本的锁文件，其他进程不能同时准备或清理本次下载。取消或失败后可重新检查。
+4. 更新包沿用清单中的 `PacketName`，缺少 `.zip` 时补齐。流式下载先写入 `.part` 文件，SHA256 校验通过后改名并解压。后台下载完成后登记待安装包，用户可以选择「重启安装」或等下次启动自动安装。
+5. 手动发起的新下载准备完成后立即调用 `ApplyStagedUpdateAsync`。安装脚本等待主进程退出，使用 robocopy 覆盖安装目录并重启主程序。
 
 ## 发布与版本清单
 
 - GitHub Actions 发布 win-x64 NativeAOT 单文件 ApixPress.exe，同时提供仅含该 EXE 的 ZIP 更新包及 FW 备用包
 - 每次发布生成 `versions.json`：`PacketName` / `Hash(SHA256)` / `Version` / `Url` / `PubTime`
-- 清单默认地址 `https://github.com/azrng/ApixPress/releases/latest/download/versions.json`；更新包默认地址同 Releases 下 `ApixPress-win-x64-portable.zip`
+- 清单默认地址为 `https://github.com/azrng/ApixPress/releases/latest/download/versions.json`，默认更新包为同一发布版本下的 `ApixPress-aot-win-x64.zip`。
 - 版本号默认构建/发布按 UTC 时间生成（`yyyy.M.d.HH`）；根目录 `VERSION` 显式版本号优先；`auto`/空/缺失回退 UTC 日期小时版本
 - 本地运行 `package-aot.bat` 后，可打开 `dist/apixpress-aot-single/ApixPress.exe`；同级 ZIP 用于更新分发。
 - 原生库随 EXE 内嵌，启动时按内容哈希校验并解包至 `%LOCALAPPDATA%/ApixPress/native`，再按绝对路径加载。不同库版本使用独立目录，运行和更新仍使用原主程序路径。

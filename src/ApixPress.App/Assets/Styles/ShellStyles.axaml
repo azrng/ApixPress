@@ -652,12 +652,6 @@
     <Setter Property="Padding" Value="{StaticResource Pad.4}" />
   </Style>
 
-  <Style Selector="Border.VersionTag">
-    <Setter Property="Background" Value="{StaticResource Brush.Status.Info.Background}" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
-    <Setter Property="Padding" Value="10,6" />
-  </Style>
-
   <Style Selector="Border.AboutVersionPanel">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />

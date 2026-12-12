@@ -379,6 +379,102 @@ public sealed partial class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task CheckForUpdates_ShouldShareStartupCheckDownloadAndPendingPackage()
+    {
+        var service = new FakeApplicationUpdateService
+        {
+            CheckResult = new() { HasUpdate = true, LatestVersion = "2026.12.44" },
+            CheckGate = new(TaskCreationOptions.RunContinuationsAsynchronously),
+            DownloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        using var window = CreateViewModel(
+            shellSettingsService: new FakeAppShellSettingsService { CurrentSettings = new() { EnableUpdateReminder = true } },
+            applicationUpdateService: service);
+        var settings = window.SettingsCenter;
+        var downloading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        settings.PropertyChanged += (_, _) =>
+        {
+            if (settings.UpdateProgressPercent == 50)
+                downloading.TrySetResult();
+            if (settings.ShowInstallPendingUpdateButton)
+                ready.TrySetResult();
+        };
+
+        await window.InitializeAsync();
+        Assert.True(settings.IsCheckingForUpdates);
+        Assert.False(settings.CheckForUpdatesCommand.CanExecute(null));
+        await settings.CheckForUpdatesCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(1, service.CheckCalls);
+
+        service.CheckGate.SetResult();
+        await downloading.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.True(settings.IsUpdating);
+        Assert.False(settings.CheckForUpdatesCommand.CanExecute(null));
+        await settings.CheckForUpdatesCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.Equal(1, service.CheckCalls);
+        Assert.Equal(1, service.PrepareCalls);
+
+        service.DownloadGate.SetResult();
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        await settings.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.Equal(1, service.CheckCalls);
+        Assert.Equal(1, service.PrepareCalls);
+        Assert.Equal(1, service.WritePendingCalls);
+        Assert.Equal(0, service.ApplyCalls);
+        Assert.True(settings.ShowInstallPendingUpdateButton);
+        Assert.Contains("重启安装", settings.AboutUpdateStatus);
+    }
+
+    [Fact]
+    public async Task CancelUpdate_ShouldStopStartupDownloadWithoutRegisteringOrInstalling()
+    {
+        var service = new FakeApplicationUpdateService
+        {
+            CheckResult = new() { HasUpdate = true, LatestVersion = "2026.12.44" },
+            DownloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        using var window = CreateViewModel(
+            shellSettingsService: new FakeAppShellSettingsService { CurrentSettings = new() { EnableUpdateReminder = true } },
+            applicationUpdateService: service);
+        var settings = window.SettingsCenter;
+        await window.InitializeAsync();
+        Assert.True(settings.CancelUpdateCommand.CanExecute(null));
+        var idle = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        settings.CheckForUpdatesCommand.CanExecuteChanged += (_, _) =>
+        {
+            if (settings.CheckForUpdatesCommand.CanExecute(null))
+                idle.TrySetResult();
+        };
+        settings.CancelUpdateCommand.Execute(null);
+        await idle.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        Assert.False(settings.IsUpdating);
+        Assert.Equal("已取消更新。", settings.AboutUpdateStatus);
+        Assert.Equal(0, service.WritePendingCalls);
+        Assert.Equal(0, service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task CheckForUpdates_ShouldAllowRetryAfterStartupDownloadFailure()
+    {
+        var service = new FakeApplicationUpdateService
+        {
+            CheckResult = new() { HasUpdate = true, LatestVersion = "2026.12.44" },
+            PrepareResult = ResultModel<AppUpdateStagedPackageDto>.Failure("下载中断")
+        };
+        using var window = CreateViewModel(
+            shellSettingsService: new FakeAppShellSettingsService { CurrentSettings = new() { EnableUpdateReminder = true } },
+            applicationUpdateService: service);
+        await window.InitializeAsync();
+        Assert.Contains("下载中断", window.SettingsCenter.AboutUpdateStatus);
+        Assert.True(window.SettingsCenter.CheckForUpdatesCommand.CanExecute(null));
+        service.PrepareResult = null;
+        await window.SettingsCenter.CheckForUpdatesCommand.ExecuteAsync(null);
+        Assert.Equal(2, service.PrepareCalls);
+        Assert.Equal(1, service.ApplyCalls);
+    }
+
+    [Fact]
     public async Task InitializeAsync_ShouldNotifyWhenUpdateReminderEnabledAndNewVersionDetected()
     {
         var shellSettingsService = new FakeAppShellSettingsService

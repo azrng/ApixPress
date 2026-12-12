@@ -110,6 +110,9 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     public string UpdateChannelName { get; }
 
+    /// <summary>自定义更新渠道只展示名称，避免将用户引向无关发布页。</summary>
+    public bool IsGitHubReleaseChannel => string.Equals(UpdateChannelName, "GitHub Releases", StringComparison.OrdinalIgnoreCase);
+
     public bool ShowGeneralSettingsSection => CurrentSettingsSection == GeneralSection;
 
     public bool ShowProxySettingsSection => CurrentSettingsSection == ProxySection;
@@ -140,9 +143,9 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         _ => "设置会自动保存到用户数据目录，并在后续请求中生效。"
     };
 
-    public string CheckForUpdatesButtonText => IsCheckingForUpdates
-        ? "检查中..."
-        : IsUpdating ? "更新中..." : "检查更新";
+    public string CheckForUpdatesButtonText => IsUpdating
+        ? "更新中..."
+        : IsCheckingForUpdates ? "检查中..." : "检查更新";
 
     public string ClearSystemDataButtonText => IsClearingSystemData ? "清空中..." : "一键清空系统数据";
 
@@ -383,6 +386,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     partial void OnIsCheckingForUpdatesChanged(bool value)
     {
+        CheckForUpdatesCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CheckForUpdatesButtonText));
         OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
         InstallPendingUpdateCommand.NotifyCanExecuteChanged();
@@ -390,6 +394,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     partial void OnIsUpdatingChanged(bool value)
     {
+        CheckForUpdatesCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CheckForUpdatesButtonText));
         OnPropertyChanged(nameof(ShowInstallPendingUpdateButton));
         OnPropertyChanged(nameof(InstallPendingUpdateButtonText));
@@ -420,7 +425,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     /// 刷新「已下载待安装」状态：启动后台下载完成、初始化发现有效登记或安装失败回退时调用。
     /// 只更新展示属性，不清除登记（登记失效由服务层校验负责）。
     /// </summary>
-    public void NotifyUpdatePackageStaged(AppUpdateStagedPackageDto stagedPackage)
+    private void NotifyUpdatePackageStaged(AppUpdateStagedPackageDto stagedPackage)
     {
         if (IsDisposed)
         {
@@ -436,7 +441,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(CanInstallPendingUpdate))]
     private async Task InstallPendingUpdateAsync()
     {
-        if (IsUpdating || IsRestartingApplication || !HasPendingUpdate || IsDisposed)
+        if (!CanInstallPendingUpdate())
         {
             return;
         }
@@ -482,7 +487,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
     }
 
-    private bool CanInstallPendingUpdate() => HasPendingUpdate && !IsUpdating && !IsRestartingApplication && !IsDisposed;
+    private bool CanInstallPendingUpdate() => ShowInstallPendingUpdateButton && !IsDisposed;
 
     partial void OnIsClearingSystemDataChanged(bool value)
     {
@@ -793,54 +798,82 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
-    private async Task CheckForUpdatesAsync()
+    /// <summary>启动时沿用设置中心的检查和下载状态，下载完成后仅登记，等待用户重启。</summary>
+    internal async Task CheckStartupUpdateAsync(Action<string, string> notify)
     {
-        if (IsCheckingForUpdates || IsUpdating || IsDisposed)
-        {
-            return;
-        }
-
         if (!_applicationUpdateService.IsConfigured)
-        {
-            const string message = "尚未配置更新源，请先补充 appsettings.json 中的 Update 节点。";
-            PublishStatus(message);
-            AboutUpdateStatus = message;
             return;
-        }
-
-        IsCheckingForUpdates = true;
-        var checkingMessage = $"正在检查 {UpdateChannelName} 更新...";
-        PublishStatus(checkingMessage);
-        AboutUpdateStatus = checkingMessage;
 
         try
         {
+            await CheckAndPrepareUpdateAsync(notify);
+        }
+        catch (Exception)
+        {
+            // 启动检查不能打断主窗口初始化，失败后仍允许手动重试。
+            if (!IsDisposed)
+                AboutUpdateStatus = "后台更新未完成，请重新检查更新。";
+        }
+    }
+
+    private bool CanCheckForUpdates() => !IsCheckingForUpdates && !IsUpdating && !IsDisposed;
+
+    /// <summary>手动检查更新，已有就绪包时保留「重启安装」入口。</summary>
+    [RelayCommand(CanExecute = nameof(CanCheckForUpdates))]
+    private Task CheckForUpdatesAsync() => CheckAndPrepareUpdateAsync(startupNotification: null);
+
+    private async Task CheckAndPrepareUpdateAsync(Action<string, string>? startupNotification)
+    {
+        // 两个入口都在界面线程进入，首次等待前占用检查状态，直到下载、登记或安装结束。
+        if (!CanCheckForUpdates())
+            return;
+
+        void ShowStatus(string message)
+        {
+            AboutUpdateStatus = message;
+            if (startupNotification is null)
+                PublishStatus(message);
+        }
+
+        IsCheckingForUpdates = true;
+        try
+        {
+            if (_applicationUpdateService.TryReadPendingUpdate(CurrentAppVersion) is { } pending)
+            {
+                NotifyUpdatePackageStaged(pending);
+                return;
+            }
+
+            PendingUpdateVersion = string.Empty;
+            if (!_applicationUpdateService.IsConfigured)
+            {
+                ShowStatus("尚未配置更新源，请先补充 appsettings.json 中的 Update 节点。");
+                return;
+            }
+
+            ShowStatus($"正在检查 {UpdateChannelName} 更新...");
             var checkResult = await _applicationUpdateService.CheckForUpdatesAsync(CurrentAppVersion, CancellationToken.None);
+            if (IsDisposed)
+                return;
+
             LastUpdateCheckText = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
-
-            if (!checkResult.IsSuccess || checkResult.Data is null)
+            if (!checkResult.IsSuccess || checkResult.Data is not { } updateInfo)
             {
-                var failedMessage = $"检查更新失败：{checkResult.Message}";
-                PublishStatus(failedMessage);
-                AboutUpdateStatus = failedMessage;
+                ShowStatus($"检查更新失败：{checkResult.Message}");
                 return;
             }
 
-            LatestAvailableVersion = checkResult.Data.LatestVersion;
-            if (!checkResult.Data.HasUpdate)
+            LatestAvailableVersion = updateInfo.LatestVersion;
+            if (!updateInfo.HasUpdate)
             {
-                var latestMessage = $"当前已是最新版本 {checkResult.Data.CurrentVersion}。";
-                PublishStatus(latestMessage);
-                AboutUpdateStatus = latestMessage;
+                ShowStatus($"当前已是最新版本 {updateInfo.CurrentVersion}。");
                 return;
             }
 
-            var startingMessage = $"发现新版本 {checkResult.Data.LatestVersion}，开始下载更新包...";
-            PublishStatus(startingMessage);
-            AboutUpdateStatus = startingMessage;
-
-            await RunUpdateFlowAsync(checkResult.Data);
+            ShowStatus($"发现新版本 {updateInfo.LatestVersion}，开始下载更新包...");
+            startupNotification?.Invoke("发现新版本",
+                $"正在后台下载 ApixPress {updateInfo.LatestVersion} 更新包，完成后将在下次启动时自动安装。");
+            await RunUpdateFlowAsync(updateInfo, startupNotification);
         }
         finally
         {
@@ -848,23 +881,50 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
         }
     }
 
-    /// <summary>
-    /// 主进程内执行完整更新：下载→校验→解压→生成替换脚本→退出并自动重启。
-    /// 成功后关闭主窗口，由隐藏脚本等待进程退出后覆盖安装目录并重启新版本。
-    /// </summary>
-    private async Task RunUpdateFlowAsync(AppUpdateCheckResultDto updateInfo)
+    private async Task RunUpdateFlowAsync(AppUpdateCheckResultDto updateInfo, Action<string, string>? startupNotification)
     {
         IsUpdating = true;
+        UpdateStageText = "正在下载更新包...";
         UpdateProgressPercent = 0;
         IsUpdateProgressIndeterminate = false;
         CancellationTokenSourceHelper.CancelAndDispose(ref _updateCancellationTokenSource);
-        _updateCancellationTokenSource = new CancellationTokenSource();
-        var cancellationToken = _updateCancellationTokenSource.Token;
-        var progress = new Progress<AppUpdateProgressDto>(ApplyUpdateProgress);
+        var source = new CancellationTokenSource();
+        _updateCancellationTokenSource = source;
+        var cancellationToken = source.Token;
+        var progress = new Progress<AppUpdateProgressDto>(value =>
+        {
+            // 已排队的进度回调不能覆盖后续任务的状态。
+            if (_updateCancellationTokenSource == source && !IsDisposed && IsUpdating)
+                ApplyUpdateProgress(value);
+        });
 
         try
         {
             var prepared = await _applicationUpdateService.PrepareUpdatePackageAsync(updateInfo, progress, cancellationToken);
+            if (IsDisposed)
+                return;
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                ReportUpdateAborted("已取消更新。");
+                return;
+            }
+
+            if (startupNotification is not null)
+            {
+                if (!prepared.IsSuccess || prepared.Data is null)
+                {
+                    AboutUpdateStatus = $"自动下载未成功（{prepared.Message}），请重新检查更新。";
+                    startupNotification("更新下载失败", AboutUpdateStatus);
+                    return;
+                }
+
+                _applicationUpdateService.WritePendingUpdate(prepared.Data);
+                NotifyUpdatePackageStaged(prepared.Data);
+                startupNotification("更新包已就绪", AboutUpdateStatus);
+                return;
+            }
+
             if (!prepared.IsSuccess || prepared.Data is null)
             {
                 ReportUpdateAborted(prepared.Message);

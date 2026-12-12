@@ -298,16 +298,10 @@
                                    Text="{Binding AppDisplayName}" />
                         <TextBlock Classes="CaptionText"
                                    Text="轻量 API 协作与调试工作台" />
-                        <StackPanel Orientation="Horizontal"
-                                    Spacing="{StaticResource Space.2}">
-                          <Button Classes="PrimaryButton"
-                                  Content="{Binding ShellPanels.SettingsCenter.CheckForUpdatesButtonText}"
-                                  Command="{Binding ShellPanels.SettingsCenter.CheckForUpdatesCommand}" />
-                          <Border Classes="VersionTag">
-                            <TextBlock Classes="CaptionText"
-                                       Text="{Binding ShellPanels.SettingsCenter.UpdateChannelName}" />
-                          </Border>
-                        </StackPanel>
+                        <Button Classes="PrimaryButton"
+                                HorizontalAlignment="Left"
+                                Content="{Binding ShellPanels.SettingsCenter.CheckForUpdatesButtonText}"
+                                Command="{Binding ShellPanels.SettingsCenter.CheckForUpdatesCommand}" />
                       </StackPanel>
                       <Border Grid.Column="1"
                               Classes="AboutVersionPanel">
@@ -331,10 +325,23 @@
                           <Grid Grid.Row="2"
                                 ColumnDefinitions="*,Auto">
                             <TextBlock Classes="AboutMetaLabel"
+                                       VerticalAlignment="Center"
                                        Text="更新渠道" />
                             <TextBlock Grid.Column="1"
                                        Classes="AboutMetaValue"
+                                       IsVisible="{Binding !ShellPanels.SettingsCenter.IsGitHubReleaseChannel}"
                                        Text="{Binding ShellPanels.SettingsCenter.UpdateChannelName}" />
+                            <HyperlinkButton Grid.Column="1"
+                                             IsVisible="{Binding ShellPanels.SettingsCenter.IsGitHubReleaseChannel}"
+                                             NavigateUri="https://github.com/azrng/ApixPress/releases"
+                                             AutomationProperties.Name="打开 ApixPress 的 GitHub Releases 发布列表"
+                                             ToolTip.Tip="查看所有发布版本"
+                                             MinHeight="24" Padding="0" Cursor="Hand">
+                              <TextBlock Text="{Binding ShellPanels.SettingsCenter.UpdateChannelName}"
+                                         VerticalAlignment="Center"
+                                         FontSize="{StaticResource Font.Size.Caption}" FontWeight="SemiBold"
+                                         Foreground="{DynamicResource Brush.Text.Link}" TextDecorations="Underline" />
+                            </HyperlinkButton>
                           </Grid>
                         </Grid>
                       </Border>
