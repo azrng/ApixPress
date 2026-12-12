@@ -3,7 +3,7 @@ doc_id: CON-T077
 doc_type: contract
 module: project-data
 status: implemented
-last_updated: 2026-09-24
+last_updated: 2026-12-12
 design_doc: ../../design/project-data/request-case-delivery.md
 requirement_doc: ../../requirements/project-data/request-case-delivery.md
 ---
@@ -37,6 +37,8 @@ requirement_doc: ../../requirements/project-data/request-case-delivery.md
 - 导入阶段生成新的目标数据库 ID；包内来源 ID不直接写入目标数据库的主键或外键。
 
 ## 3. 请求快照边界
+
+接口与用例在导出、首次导入和再次更新时均保留 `FormFields` 的行顺序、启用状态、文本值和文件引用。文件内容不随包传输，接收端发送前需确认路径可用。旧快照缺失该字段时沿用 `BodyContent` 的兼容解析。
 
 请求用例必须携带当前可加载和发送所需的请求快照：方法、URL、查询参数、路径参数、请求头、Body 模式、Body 内容、描述、忽略 SSL 等已有请求配置。Body 不新增环境变量插值能力；URL、Params、Headers 的环境变量引用保持现有语义。
 

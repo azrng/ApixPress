@@ -242,6 +242,7 @@ internal sealed class ProjectTabComposition : DisposableObject
                 _projectDataExportService,
                 () => _project,
                 catalog.SyncImportedInterfacesAsync,
+                catalog.ReloadSavedRequestsAsync,
                 environmentPanel.ApplyImportedBaseUrlAsync,
                 Messenger,
                 _hostContext.DialogService);

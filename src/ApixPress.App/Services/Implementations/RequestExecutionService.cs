@@ -167,7 +167,12 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             stopwatch.Stop();
 
             var mediaType = response.Content.Headers.ContentType?.MediaType;
-            var shouldCaptureBodyPreview = IsPreviewableTextContentType(mediaType);
+            var disposition = response.Content.Headers.ContentDisposition;
+            var noBody = message.Method == HttpMethod.Head || (int)response.StatusCode is 204 or 205 or 304;
+            var isFile = !noBody && (!IsPreviewableTextContentType(mediaType)
+                || mediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) == true
+                || string.Equals(disposition?.DispositionType, "attachment", StringComparison.OrdinalIgnoreCase)
+                || disposition?.FileNameStar != null || disposition?.FileName != null);
             var headers = response.Headers.Concat(response.Content.Headers)
                 .SelectMany(header => header.Value.Select(value => new ResponseHeaderDto
                 {
@@ -192,7 +197,33 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             }
 
             var contentReadStopwatch = Stopwatch.StartNew();
-            var contentPreview = await ReadResponseContentPreviewAsync(response.Content, shouldCaptureBodyPreview, cancellationToken);
+            if (isFile)
+            {
+                var name = ResponseFileStore.SuggestName(response.Content.Headers, response.RequestMessage?.RequestUri ?? message.RequestUri);
+                // ResponseHeadersRead 后 HttpClient.Timeout 已结束，下载时继续遵守超时与手动取消。
+                using var download = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                if (httpClient.Timeout != Timeout.InfiniteTimeSpan) download.CancelAfter(httpClient.Timeout);
+                var (file, size, tooLarge) = await ResponseFileStore.CaptureAsync(response.Content, download.Token);
+                PerfLog.Log("请求·读取文件", contentReadStopwatch.ElapsedMilliseconds, $"{size}B");
+                return ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
+                {
+                    StatusCode = responseHead.StatusCode,
+                    DurationMs = responseHead.DurationMs,
+                    SizeBytes = size,
+                    CapturedSizeBytes = file?.Length ?? 0,
+                    IsBodyPreviewAvailable = file == null && !tooLarge,
+                    FileName = file != null || tooLarge ? name : null,
+                    IsFileTooLarge = tooLarge,
+                    FileContent = file,
+                    Headers = headers,
+                    RequestSummary = requestSummary,
+                    ActualRequest = actualRequest
+                });
+            }
+
+            var contentPreview = noBody
+                ? new ResponseContentPreviewResult("", response.Content.Headers.ContentLength ?? 0, 0, false)
+                : await ReadResponseContentPreviewAsync(response.Content, true, cancellationToken);
             PerfLog.Log("请求·读取正文", contentReadStopwatch.ElapsedMilliseconds,
                 $"{contentPreview.SizeBytes}B{(contentPreview.IsTruncated ? " 截断" : string.Empty)}");
 
@@ -203,7 +234,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 SizeBytes = contentPreview.SizeBytes,
                 CapturedSizeBytes = contentPreview.CapturedSizeBytes,
                 IsContentTruncated = contentPreview.IsTruncated,
-                IsBodyPreviewAvailable = shouldCaptureBodyPreview,
+                IsBodyPreviewAvailable = true,
                 Content = contentPreview.Content,
                 Headers = headers,
                 RequestSummary = requestSummary,

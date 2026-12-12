@@ -1,7 +1,19 @@
 namespace ApixPress.App.Models.DTOs;
 
-public sealed class ResponseSnapshotDto
+public sealed class ResponseSnapshotDto : IDisposable
 {
+    public string? FileName { get; init; }
+    public bool IsFileTooLarge { get; init; }
+
+    // 临时文件只允许被当前响应区取走一次。历史快照不持有文件句柄或本机路径。
+    private Stream? _fileContent;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Stream? FileContent { init => _fileContent = value; }
+
+    public Stream? TakeFileContent() => Interlocked.Exchange(ref _fileContent, null);
+    public void Dispose() => TakeFileContent()?.Dispose();
+
     public int? StatusCode { get; init; }
     public long DurationMs { get; init; }
     public long SizeBytes { get; init; }

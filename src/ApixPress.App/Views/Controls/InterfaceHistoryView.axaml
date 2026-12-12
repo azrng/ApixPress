@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:svc="using:ApixPress.App.Services.Interfaces"
+             xmlns:views="using:ApixPress.App.Views.Controls"
+             x:Class="ApixPress.App.Views.Controls.InterfaceHistoryView"
+             x:DataType="vm:WorkbenchToolsViewModel">
+  <Border Classes="PanelCard" Padding="{StaticResource Pad.4}">
+    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="{StaticResource Space.3}">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="{StaticResource Space.1}">
+          <TextBlock Classes="SectionTitle" Text="接口历史 · 最近 3 条" />
+          <TextBlock Classes="CaptionText" Text="{Binding Current.Name}" TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="{Binding Current.Name}" />
+        </StackPanel>
+        <Button Grid.Column="1" Classes="SecondaryButton" Command="{Binding CloseDrawerCommand}" Content="返回" />
+      </Grid>
+      <TextBlock Grid.Row="1" Classes="CaptionText" Text="{Binding HistoryMessage}" IsVisible="{Binding HistoryMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <ListBox Grid.Row="2" MaxHeight="220" ItemsSource="{Binding Runs}" SelectedItem="{Binding SelectedRun}">
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="svc:RunSummary">
+            <Grid ColumnDefinitions="2*,*,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+              <TextBlock Text="{Binding Time}" />
+              <TextBlock Grid.Column="1" Text="{Binding Environment}" />
+              <TextBlock Grid.Column="2" Text="{Binding Status}" FontWeight="SemiBold" />
+              <TextBlock Grid.Column="3" Text="{Binding Duration}" Classes="CaptionText" />
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <Grid Grid.Row="3" IsVisible="{Binding SelectedRun, Converter={x:Static ObjectConverters.IsNotNull}}">
+        <views:ResponseToolsView DataContext="{Binding HistoryResponse}" />
+      </Grid>
+      <Button Grid.Row="4" HorizontalAlignment="Right" Classes="PrimaryButton" Content="继续请求"
+              Command="{Binding ContinueRequestCommand}" IsEnabled="{Binding SelectedRun, Converter={x:Static ObjectConverters.IsNotNull}}" />
+    </Grid>
+  </Border>
+</UserControl>

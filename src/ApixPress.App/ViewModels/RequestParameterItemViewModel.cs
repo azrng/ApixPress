@@ -15,6 +15,8 @@ public partial class RequestParameterItemViewModel : ViewModelBase
     [ObservableProperty]
     private string description = string.Empty;
 
+    internal string? ImportedDescription { get; init; }
+
     [ObservableProperty]
     private bool isRequired;
 

@@ -316,8 +316,15 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
         ApiDocumentEntity document,
         IReadOnlyList<ApiEndpointEntity> endpoints,
         IReadOnlyList<RequestParameterEntity> parameters,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        IReadOnlyList<RequestCaseEntity>? requestCases = null,
+        bool requireNewEndpoints = false)
     {
+        if (requestCases?.Any(item => item.ProjectId != document.ProjectId) == true)
+        {
+            throw new ArgumentException("备份中的接口和用例必须属于目标项目。", nameof(requestCases));
+        }
+
         const string deleteEmptyDocumentsSql = """
                                                delete from api_documents
                                                where project_id = @ProjectId
@@ -359,6 +366,12 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
             using var transaction = connection.BeginTransaction();
 
             var conflictingEndpointIds = await LoadConflictingEndpointIdsAsync(connection, transaction, document.ProjectId, endpoints, cancellationToken);
+            // 跳过模式已在入库前过滤冲突。若此时其他操作又写入了同一路径，不能退回覆盖模式。
+            if (requireNewEndpoints && conflictingEndpointIds.Count > 0)
+            {
+                throw new InvalidOperationException("目标项目的接口已变化，请重新预览后再导入。");
+            }
+
             if (conflictingEndpointIds.Count > 0)
             {
                 foreach (var batch in conflictingEndpointIds.Chunk(250))
@@ -441,6 +454,12 @@ public sealed class ApiDocumentRepository : IApiDocumentRepository, ITransientDe
                 transaction,
                 cancellationToken: cancellationToken);
 
+            if (requestCases is { Count: > 0 })
+            {
+                await RequestCaseRepository.UpsertRangeAsync(connection, transaction, requestCases, cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
             transaction.Commit();
         });
     }

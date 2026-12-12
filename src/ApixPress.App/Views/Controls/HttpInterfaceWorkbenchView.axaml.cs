@@ -132,7 +132,7 @@ public partial class HttpInterfaceWorkbenchView : UserControl
         // 首次点击接口只创建请求配置与响应空态，重量级内容等到真正被查看时才实例化。
         if (_responseSection.SelectedResponseTab == 0)
         {
-            ResponseBodyHost.Content = _viewModel;
+            ResponseBodyHost.Content = (object?)_viewModel.Tools?.Response ?? _viewModel;
         }
         else if (_responseSection.SelectedResponseTab == 2)
         {
@@ -187,6 +187,7 @@ public partial class HttpInterfaceWorkbenchView : UserControl
             1 => EnsureQueryTabView(),
             2 => EnsureBodyTabView(),
             3 => EnsureHeadersTabView(),
+            RequestConfigTabViewModel.OptionsTabIndex => new RequestOptionsView(),
             RequestConfigTabViewModel.AuthTabIndex => _authTabView ??= new RequestAuthTabView { DataContext = _viewModel },
             _ => EnsureParamsTabView()
         };

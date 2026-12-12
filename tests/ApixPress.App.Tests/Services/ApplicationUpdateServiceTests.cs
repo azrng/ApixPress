@@ -207,8 +207,11 @@ public sealed class ApplicationUpdateServiceTests
         Assert.Contains("MissingApixPress.exe", result.Message);
     }
 
-    [Fact]
-    public async Task PrepareUpdatePackageAsync_ShouldDownloadVerifyAndExtractStagedPackage()
+    [Theory]
+    [InlineData("ApixPress-selfcontained-win-x64", "ApixPress-selfcontained-win-x64.zip")]
+    [InlineData("ApixPress-aot-win-x64.zip", "ApixPress-aot-win-x64.zip")]
+    [InlineData("ApixPress.ZIP", "ApixPress.ZIP")]
+    public async Task PrepareUpdatePackageAsync_ShouldDownloadVerifyAndExtractStagedPackage(string name, string fileName)
     {
         var configuration = CreateConfiguration();
         var tempRoot = Path.Combine(Path.GetTempPath(), $"ApixPress-update-tests-{Guid.NewGuid():N}");
@@ -232,7 +235,7 @@ public sealed class ApplicationUpdateServiceTests
 
         var result = await service.PrepareUpdatePackageAsync(new AppUpdateCheckResultDto
         {
-            PackageName = "ApixPress-selfcontained-win-x64",
+            PackageName = name,
             PackageHash = Convert.ToHexString(SHA256.HashData(zipBytes)).ToLowerInvariant(),
             CurrentVersion = "1.0.0.0",
             LatestVersion = "1.1.0.0",
@@ -250,6 +253,7 @@ public sealed class ApplicationUpdateServiceTests
             Assert.True(File.Exists(extractedExecutable));
             Assert.Equal("new stub content", await File.ReadAllTextAsync(extractedExecutable, Encoding.UTF8));
             Assert.True(File.Exists(result.Data.PackageFilePath));
+            Assert.Equal(fileName, Path.GetFileName(result.Data.PackageFilePath));
             Assert.Equal(executablePath, result.Data.RestartExecutablePath);
             Assert.Equal(baseDirectory, result.Data.TargetDirectory);
             Assert.StartsWith(tempRoot, result.Data.WorkspaceDirectory);
@@ -264,6 +268,54 @@ public sealed class ApplicationUpdateServiceTests
         finally
         {
             Directory.Delete(tempRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentPreparation_ShouldLeaveActiveDownloadAlone()
+    {
+        using var httpClient = new HttpClient(new FakeHttpMessageHandler("[]"));
+        var root = Directory.CreateTempSubdirectory("ApixPress-update-tests-");
+        try
+        {
+            var exe = Path.Combine(root.FullName, "ApixPress.exe");
+            await File.WriteAllTextAsync(exe, "stub");
+            var zip = CreateZipBytes("ApixPress.exe", "new");
+            var downloads = 0;
+            ApplicationUpdateService CreateService() => new(
+                CreateConfiguration(), httpClient, _ => Process.GetCurrentProcess(), () => exe,
+                () => 9527, () => root.FullName, () => root.FullName, () =>
+                {
+                    downloads++;
+                    return new HttpClient(new FakeHttpMessageHandler(zip, "application/zip"));
+                });
+            var info = new AppUpdateCheckResultDto
+            {
+                LatestVersion = "2026.12.44", PackageName = "ApixPress-aot-win-x64.zip",
+                DownloadUrl = "https://example.com/update.zip", PackageHash = Convert.ToHexString(SHA256.HashData(zip))
+            };
+
+            // 在下载流仍独占文件时触发第二次准备，稳定复现两个入口争用同一文件的时序。
+            Task<string>? other = null;
+            async Task<string> TryAgainAsync()
+            {
+                var result = await CreateService().PrepareUpdatePackageAsync(info, null, CancellationToken.None);
+                return result.Message;
+            }
+            var progress = new SynchronousProgressCollector
+            {
+                OnDownload = () => other ??= TryAgainAsync()
+            };
+            var first = await CreateService().PrepareUpdatePackageAsync(info, progress, CancellationToken.None);
+            Assert.NotNull(other);
+            Assert.Contains("正在准备", await other);
+            Assert.Equal(1, downloads);
+            Assert.True(first.IsSuccess);
+            Assert.True(File.Exists(first.Data!.PackageFilePath));
+        }
+        finally
+        {
+            root.Delete(recursive: true);
         }
     }
 
@@ -788,11 +840,15 @@ public sealed class ApplicationUpdateServiceTests
 
     private sealed class SynchronousProgressCollector : IProgress<AppUpdateProgressDto>
     {
+        public Action? OnDownload { get; init; }
+
         public List<AppUpdateProgressDto> Reports { get; } = [];
 
         public void Report(AppUpdateProgressDto value)
         {
             Reports.Add(value);
+            if (value.Stage == AppUpdateProgressStage.Downloading)
+                OnDownload?.Invoke();
         }
     }
 

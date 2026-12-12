@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:views="using:ApixPress.App.Views.Controls"
+             x:Class="ApixPress.App.Views.Controls.RequestOptionsView"
+             x:DataType="vm:ProjectTabViewModel">
+  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Margin="{StaticResource Pad.3}"
+        ColumnSpacing="{StaticResource Space.4}" RowSpacing="{StaticResource Space.3}">
+    <TextBlock Text="自动跟随重定向" VerticalAlignment="Center" />
+    <ComboBox Grid.Column="1" MinWidth="204" SelectedIndex="{Binding ConfigTab.RedirectSelection}" AutomationProperties.Name="自动跟随重定向">
+      <ComboBoxItem Content="跟随应用设置" />
+      <ComboBoxItem Content="开启" />
+      <ComboBoxItem Content="关闭" />
+    </ComboBox>
+    <TextBlock Grid.Row="1" Text="URL 参数编码" VerticalAlignment="Center" />
+    <ComboBox Grid.Row="1" Grid.Column="1" MinWidth="204" SelectedIndex="{Binding ConfigTab.EncodingSelection}" AutomationProperties.Name="URL 参数编码">
+      <ComboBoxItem Content="自动编码" />
+      <ComboBoxItem Content="保留已编码的内容" />
+    </ComboBox>
+  </Grid>
+</UserControl>

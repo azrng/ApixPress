@@ -1,0 +1,38 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:views="using:ApixPress.App.Views.Controls"
+             x:Class="ApixPress.App.Views.Controls.ResponseToolsView"
+             x:DataType="vm:ResponseToolsViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space.2}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}" IsVisible="{Binding !HasAttachment}">
+      <TabControl Classes="ConfigTabControl HttpRequestTabs" SelectedIndex="{Binding Mode}">
+        <TabItem Header="格式化" />
+        <TabItem Header="原始文本" />
+        <TabItem Header="HTML 预览" IsVisible="{Binding CanPreview}" />
+      </TabControl>
+      <TextBlock Grid.Column="1" Classes="CaptionText" VerticalAlignment="Center" Text="{Binding Feedback}" />
+    </Grid>
+    <views:ResponseBodyEditor Grid.Row="1" x:Name="Body" Text="{Binding Text}" IsVisible="{Binding IsText}"
+                              AutomationProperties.Name="响应正文">
+      <views:ResponseBodyEditor.ContextMenu>
+        <ContextMenu>
+          <MenuItem Header="复制字段路径" Command="{Binding CopyCommand}" CommandParameter="path" IsEnabled="{Binding HasField}" />
+          <MenuItem Header="复制字段值" Command="{Binding CopyCommand}" CommandParameter="value" IsEnabled="{Binding HasField}" />
+          <MenuItem Header="保存为环境变量…" Command="{Binding EditVariableCommand}" IsEnabled="{Binding CanSaveField}" />
+          <Separator />
+          <MenuItem Header="复制正文" Command="{Binding CopyCommand}" CommandParameter="body" />
+        </ContextMenu>
+      </views:ResponseBodyEditor.ContextMenu>
+    </views:ResponseBodyEditor>
+    <Panel Grid.RowSpan="2" IsVisible="{Binding HasAttachment}">
+      <views:ResponseFileView DataContext="{Binding Attachment}" />
+    </Panel>
+    <ScrollViewer Grid.Row="1" IsVisible="{Binding IsHtml}">
+      <StackPanel Spacing="{StaticResource Space.3}" Margin="{StaticResource Pad.3}">
+        <TextBlock Classes="PageTitle" Text="{Binding HtmlTitle}" />
+        <TextBlock Text="{Binding HtmlText}" TextWrapping="Wrap" />
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

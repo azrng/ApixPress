@@ -93,6 +93,41 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Fact]
+    public async Task RequestCaseDelivery_ShouldAllowImportWhileDialogOpenAndReloadSavedCases()
+    {
+        var cases = new FakeRequestCaseService();
+        var dialog = new ViewModelSharedTestDoubles.FakeDialogService
+        {
+            OnShow = request =>
+            {
+                var delivery = Assert.IsType<RequestCaseDeliveryViewModel>(request.DataContext);
+                Assert.True(delivery.CanEditDialog);
+                Assert.True(delivery.CanImport);
+            }
+        };
+        var api = new FakeApiWorkspaceService();
+        var viewModel = CreateViewModel(api, cases, dialogService: dialog,
+            filePickerService: new FakeFilePickerService { PickRequestCaseDeliveryFileResult = "订单.apixdelivery.json" },
+            projectDataExportService: new FakeProjectDataExportService
+            {
+                DeliveryPreviewItems = [new() { Kind = "interface", SourceId = "order", Name = "订单", DefaultAction = "import" }]
+            });
+        await viewModel.InitializeAsync();
+        await viewModel.Import.Delivery.OpenImportCommand.ExecuteAsync(null);
+        Assert.Single(dialog.Requests);
+        api.SeedDocument("project-1", "订单", "REQUEST_CASE_DELIVERY", "订单.apixdelivery.json", "", 1);
+        cases.Cases.Add(new RequestCaseDto
+        {
+            Id = "delivered", ProjectId = "project-1", EntryType = "http-interface", Name = "订单",
+            RequestSnapshot = new RequestSnapshotDto { EndpointId = "delivery-import:source:order" }
+        });
+        await viewModel.Import.Delivery.ImportCommand.ExecuteAsync(null);
+        Assert.Equal("delivered", Assert.Single(viewModel.Catalog.SavedRequests).SourceCase.Id);
+        await viewModel.Import.LoadImportedDocumentsAsync();
+        Assert.Single(cases.Cases);
+    }
+
+    [Fact]
     public async Task ShowImportDataCommand_ShouldShowImportedEndpointsInInterfaceCatalog()
     {
         var apiWorkspaceService = new FakeApiWorkspaceService();
@@ -587,15 +622,30 @@ public sealed partial class ProjectTabViewModelTests
             })
         };
         var notificationService = new FakeAppNotificationService();
-        var viewModel = CreateViewModel(
-            new FakeApiWorkspaceService(),
+        var cases = new FakeRequestCaseService();
+        var api = new FakeApiWorkspaceService();
+        var viewModel = CreateViewModel(api, cases,
             appNotificationService: notificationService,
             filePickerService: filePickerService,
             projectDataExportService: exportService);
 
         await viewModel.InitializeAsync();
+        api.SeedDocument("project-1", "订单", "APIXPKG", "订单.apixpkg.json", "", [("", "订单", "GET", "/orders")]);
+        cases.Cases.Add(new RequestCaseDto
+        {
+            Id = "restored", ProjectId = "project-1", EntryType = "http-interface", Name = "订单",
+            RequestSnapshot = new RequestSnapshotDto
+            {
+                EndpointId = "swagger-import:GET /orders", FormFields = [new() { Name = "off", IsEnabled = false }]
+            }
+        });
+        cases.Cases.Add(new RequestCaseDto
+        {
+            Id = "child", ParentId = "restored", ProjectId = "project-1", EntryType = "http-case", Name = "订单用例"
+        });
         await viewModel.Import.ImportProjectDataPackageFileCommand.ExecuteAsync(null);
 
+        Assert.Contains(viewModel.Catalog.SavedRequests, item => item.SourceCase.Id == "child");
         Assert.Equal("project-1", exportService.LastImportProjectId);
         Assert.Equal(@"C:\temp\orders.apixpkg.json", exportService.LastImportFilePath);
         Assert.Equal("项目数据包导入成功：订单项目", viewModel.StatusMessage);
@@ -603,6 +653,8 @@ public sealed partial class ProjectTabViewModelTests
         var notification = Assert.Single(notificationService.Notifications);
         Assert.Equal("项目数据包导入成功", notification.Title);
         Assert.Equal(NotificationType.Success, notification.Type);
+        await viewModel.Import.LoadImportedDocumentsAsync();
+        Assert.Single(Assert.Single(cases.Cases, item => item.Id == "restored").RequestSnapshot.FormFields);
     }
 
     [Fact]

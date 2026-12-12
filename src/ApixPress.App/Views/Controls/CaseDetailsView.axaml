@@ -1,0 +1,41 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:svc="using:ApixPress.App.Services.Interfaces"
+             xmlns:views="using:ApixPress.App.Views.Controls"
+             x:Class="ApixPress.App.Views.Controls.CaseDetailsView"
+             x:DataType="vm:WorkbenchToolsViewModel">
+  <Border Classes="PanelCard" Padding="{StaticResource Pad.4}">
+    <Grid RowDefinitions="Auto,Auto,*" RowSpacing="{StaticResource Space.3}">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
+        <TextBlock Classes="SectionTitle" Text="请求用例" VerticalAlignment="Center" />
+        <Button Grid.Column="1" Classes="PrimaryButton" Content="保存当前请求" Command="{Binding EditCaseCommand}" />
+        <Button Grid.Column="2" Classes="SecondaryButton" Content="返回" Command="{Binding CloseDrawerCommand}" />
+      </Grid>
+      <TextBlock Grid.Row="1" Text="{Binding Current.Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Current.Name}" />
+      <ScrollViewer Grid.Row="2">
+        <ItemsControl ItemsSource="{Binding Current.Cases}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="svc:CaseSummary">
+              <Border Classes="CaseCard" Margin="{StaticResource Pad.Top2}">
+                <StackPanel Spacing="{StaticResource Space.2}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="CaseCardName" Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                    <TextBlock Grid.Column="1" Text="{Binding Category}" />
+                  </Grid>
+                  <TextBlock Text="{Binding Note}" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                    <TextBlock Classes="CaptionText" Text="{Binding LastRun}" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="CaseCardOp" Content="编辑"
+                            Command="{Binding $parent[views:CaseDetailsView].((vm:WorkbenchToolsViewModel)DataContext).EditCaseCommand}"
+                            CommandParameter="{Binding}" />
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </Border>
+</UserControl>

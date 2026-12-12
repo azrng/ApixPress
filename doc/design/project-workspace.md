@@ -3,7 +3,7 @@ doc_id: DES-005
 doc_type: design
 module: project
 status: approved
-last_updated: 2026-12-10
+last_updated: 2026-12-12
 source: 原 doc/design/设计文档.md §5（阶段 0 草案 → 已实施，状态修正）
 related_docs:
   requirement: ../requirements/index.md
@@ -22,6 +22,12 @@ related_docs:
 | EnvironmentScope | 项目下环境列表、激活环境、BaseUrl 和变量 | 环境面板从「单环境变量列表」升级为「环境列表 + 环境详情」 |
 | WorkspaceIsolation | 文档、用例、历史按项目隔离 | 减少跨项目串用 |
 | Persistence | SQLite 迁移脚本扩展 | projects / project_environments 等表 |
+
+## 项目内标签列表
+
+2026-12-12 已确认 [所有标签弹层](../../src/ApixPress.App/Views/Controls/ProjectInnerTabBarView.axaml) 的实际预览。标题旁显示打开的标签数，每行高 36，当前标签整行高亮并在右侧显示勾选。圆点表示未保存，长标题可悬停查看全文。选择标签后弹层关闭，底部保留「恢复关闭的标签」和 `Ctrl+Shift+T` 提示。
+
+同日确认标签栏预览。新建、更多操作和所有标签按钮高 28，关闭按钮点击区域为 24 × 24。标签栏和弹层共用黄色未保存标记。长标题省略时为关闭按钮保留空间。
 
 ## 数据模型
 

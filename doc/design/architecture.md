@@ -29,6 +29,8 @@ Avalonia 桌面应用（Avalonia 11 + MVVM，CommunityToolkit.Mvvm），双项�
 
 工作台认证、请求发送、历史与导出的边界见 [DES-T149 请求级认证](request/request-auth.md)。
 
+[工作台增强方案 DES-T161](request/workbench-tools.md)涉及响应编辑器、项目环境与接口树。拟在发送时记录本地接口和用例归属，供接口历史和最近运行结果共用，交付包继续采用独立的来源标识。
+
 ## 设计档案索引
 
 | 档案 | 内容 | 原章节 |

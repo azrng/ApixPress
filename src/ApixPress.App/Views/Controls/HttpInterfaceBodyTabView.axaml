@@ -28,9 +28,7 @@
         </u:SelectionList.ItemsPanel>
         <u:SelectionList.ItemTemplate>
           <DataTemplate x:DataType="vm:BodyModeOptionViewModel">
-            <Border Classes="HttpBodyModeOption">
-              <TextBlock Text="{Binding DisplayName}" />
-            </Border>
+            <TextBlock Classes="HttpBodyModeOption" Text="{Binding DisplayName}" />
           </DataTemplate>
         </u:SelectionList.ItemTemplate>
       </u:SelectionList>
@@ -39,6 +37,7 @@
                  VerticalAlignment="Center"
                  MinWidth="0"
                  TextTrimming="CharacterEllipsis"
+                 ToolTip.Tip="{Binding ConfigTab.BodyModeHint}"
                  Text="{Binding ConfigTab.BodyModeHint}" />
       <StackPanel Grid.Column="2"
                   Orientation="Horizontal"
@@ -173,38 +172,30 @@
         </Border>
       </Grid>
 
-      <!-- Binary 模式：已选文件 chip + 换文件/移除 -->
-      <WrapPanel IsVisible="{Binding ConfigTab.HasBinaryFile}"
-                  Orientation="Horizontal"
-                  ItemSpacing="{StaticResource Space.2}"
-                  LineSpacing="{StaticResource Space.2}"
-                  VerticalAlignment="Top"
-                  HorizontalAlignment="Left">
-        <Border Classes="HttpFileChip">
-          <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
-            <TextBlock Classes="HttpFileChipName" Text="{Binding ConfigTab.BinaryFileName}" ToolTip.Tip="{Binding ConfigTab.RequestBody}" />
-            <TextBlock Classes="HttpFileChipSize" Text="{Binding ConfigTab.BinaryFileSizeText}" />
-            <Button Classes="HttpFileChipRemove"
-                    Content="✕"
-                    Command="{Binding ConfigTab.ClearBinaryFileCommand}" />
+      <!-- Binary 模式保留文件状态与操作空间，仅文件名允许省略。 -->
+      <Border IsVisible="{Binding ConfigTab.HasBinaryFile}" Classes="HttpConfigTableSurface"
+              VerticalAlignment="Top" MinHeight="64" Padding="{StaticResource Pad.3}">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.3}">
+          <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.1}">
+            <TextBlock Text="{Binding ConfigTab.BinaryFileName}" ToolTip.Tip="{Binding ConfigTab.RequestBody}"
+                       FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+            <TextBlock Classes="CaptionText" Classes.MissingFile="{Binding ConfigTab.BinaryFileMissing}"
+                       Text="{Binding ConfigTab.BinaryFileSizeText}" />
           </StackPanel>
-        </Border>
-        <Button Classes="HttpFileAddButton"
-                Content="更换文件"
-                Command="{Binding ConfigTab.PickBinaryFileCommand}" />
-      </WrapPanel>
+          <Button Grid.Column="1" Classes="HttpBinaryButton BinaryFilePicker" Content="更换文件"
+                  VerticalAlignment="Center" Command="{Binding ConfigTab.PickBinaryFileCommand}" />
+          <Button Grid.Column="2" Classes="HttpBinaryButton" Content="移除"
+                  VerticalAlignment="Center" Command="{Binding ConfigTab.ClearBinaryFileCommand}" />
+        </Grid>
+      </Border>
 
-      <!-- Binary 模式空态：选择文件入口 -->
-      <Border IsVisible="{Binding ConfigTab.ShowBinaryEmptyState}"
-              Classes="HttpConfigEmptyState HttpBodyEmptyState">
-        <StackPanel Spacing="{StaticResource Space.2}">
-          <TextBlock Classes="HttpConfigSectionLabel" Text="未选择文件" />
-          <Button Classes="HttpFileAddButton"
-                  Content="选择文件"
-                  HorizontalAlignment="Center"
+      <Border IsVisible="{Binding ConfigTab.ShowBinaryEmptyState}" Classes="HttpConfigTableSurface"
+              VerticalAlignment="Top" MinHeight="64" Padding="{StaticResource Pad.3}">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.3}">
+          <TextBlock Classes="CaptionText" Text="未选择文件" VerticalAlignment="Center" />
+          <Button Grid.Column="1" Classes="HttpBinaryButton BinaryFilePicker" Content="选择文件"
                   Command="{Binding ConfigTab.PickBinaryFileCommand}" />
-          <TextBlock Classes="CaptionText" HorizontalAlignment="Center" Text="文件将以 application/octet-stream 作为请求体发送。" />
-        </StackPanel>
+        </Grid>
       </Border>
 
       <Border IsVisible="{Binding ConfigTab.HasRawBodyEditor}"

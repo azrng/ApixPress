@@ -18,9 +18,12 @@ public interface IApiDocumentRepository
 
     Task DeleteEndpointsByIdsAsync(IEnumerable<string> endpointIds, CancellationToken cancellationToken);
 
+    /// <summary>替换冲突接口并保存文档，备份恢复的接口快照和用例随文档一起提交。</summary>
     Task SaveDocumentGraphAsync(
         ApiDocumentEntity document,
         IReadOnlyList<ApiEndpointEntity> endpoints,
         IReadOnlyList<RequestParameterEntity> parameters,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        IReadOnlyList<RequestCaseEntity>? requestCases = null,
+        bool requireNewEndpoints = false);
 }

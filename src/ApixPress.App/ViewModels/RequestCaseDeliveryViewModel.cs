@@ -20,6 +20,7 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
     private readonly IFilePickerService _filePickerService;
     private readonly IProjectDataExportService _projectDataExportService;
     private readonly Func<ProjectWorkspaceItemViewModel> _getProject;
+    private readonly Func<Task> _reloadAfterImportAsync;
     private readonly IMessenger _messenger;
     private readonly IDialogService _dialogService;
 
@@ -28,6 +29,7 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
         IFilePickerService filePickerService,
         IProjectDataExportService projectDataExportService,
         Func<ProjectWorkspaceItemViewModel> getProject,
+        Func<Task> reloadAfterImportAsync,
         IMessenger messenger,
         IDialogService dialogService)
     {
@@ -35,6 +37,7 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
         _filePickerService = filePickerService;
         _projectDataExportService = projectDataExportService;
         _getProject = getProject;
+        _reloadAfterImportAsync = reloadAfterImportAsync;
         _messenger = messenger;
         _dialogService = dialogService;
     }
@@ -137,12 +140,13 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
             }
 
             StatusText = $"来源项目：{result.Data.SourceProjectName}；接口 {result.Data.InterfaceCount} 个、请求用例 {result.Data.RequestCaseCount} 个、环境 {result.Data.EnvironmentCount} 个。";
-            await _dialogService.ShowDialogAsync<Views.Controls.RequestCaseDeliveryDialogView>(this, DialogTitle);
         }
         finally
         {
             IsBusy = false;
         }
+
+        await _dialogService.ShowDialogAsync<Views.Controls.RequestCaseDeliveryDialogView>(this, DialogTitle);
     }
 
     [RelayCommand]
@@ -216,6 +220,7 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
                 return;
             }
 
+            await _reloadAfterImportAsync();
             StatusText = $"已导入 {result.Data.InterfaceCount} 个接口、{result.Data.RequestCaseCount} 个请求用例和 {result.Data.EnvironmentCount} 个环境。";
             _messenger.Send(new StatusMessageRequest(StatusText));
             RequestClose?.Invoke(this, DialogResult.OK);

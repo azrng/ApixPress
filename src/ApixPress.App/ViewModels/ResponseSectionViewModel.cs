@@ -2,6 +2,7 @@
 using System.Text.Encodings.Web;
 using System.Diagnostics;
 using ApixPress.App.Helpers;
+using ApixPress.App.Services.Interfaces;
 using CommunityToolkit.Mvvm.Input;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.ViewModels.Base;
@@ -36,7 +37,19 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     private static readonly AppDocumentJsonSerializerContext PrettyJsonContext = new(PrettyJsonOptions);
 
+    private readonly IFilePickerService? _filePicker;
     private CancellationTokenSource? _formatBodyCancellationTokenSource;
+
+    public ResponseSectionViewModel(IFilePickerService? filePicker = null) => _filePicker = filePicker;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasAttachment), nameof(ShowTextBody), nameof(ShowFileBody))]
+    private ResponseFileViewModel? attachment;
+    public bool HasAttachment => Attachment != null;
+    public bool ShowTextBody => !IsReadingBody && !HasAttachment;
+    public bool ShowFileBody => !IsReadingBody && HasAttachment;
+
+    partial void OnAttachmentChanged(ResponseFileViewModel? oldValue, ResponseFileViewModel? newValue) =>
+        oldValue?.Dispose();
     private CancellationTokenSource? _bodySearchDebounceCancellationTokenSource;
     private int _formatBodyGeneration;
     private PreviousResponseHeaders? _headersBeforeReading;
@@ -62,6 +75,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ResponseProgressText), nameof(ShowCompletedResponseNotice), nameof(ResponseTitle))]
+    [NotifyPropertyChangedFor(nameof(ShowTextBody), nameof(ShowFileBody))]
     private bool isReadingBody;
 
     [ObservableProperty]
@@ -244,6 +258,11 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     public void ApplyResult(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request)
     {
+        if (IsDisposed)
+        {
+            result.Data?.Dispose();
+            return;
+        }
         // 大响应时 BodyText 写入与 JSON 格式化是响应区卡顿的主要来源，整段计时
         PerfLog.Measure("响应·结果渲染", () => ApplyResultCore(result, request));
     }
@@ -251,6 +270,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private void ApplyResultCore(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request)
     {
         CancelPendingBodyFormat();
+        Attachment = null;
         _completedActualRequest = result.Data?.ActualRequest;
         _completedBodyMode = request.BodyMode;
         _headersBeforeReading = null;
@@ -289,7 +309,13 @@ public partial class ResponseSectionViewModel : ViewModelBase
         ApplyStatusNotice(r.StatusCode);
         IsBodyPreviewTruncated = r.IsContentTruncated;
 
-        if (r.Content is { Length: > MaxSynchronousFormatThreshold })
+        if (!string.IsNullOrWhiteSpace(r.FileName))
+        {
+            Attachment = new ResponseFileViewModel(r, _filePicker);
+            SetResponseBodyText(string.Empty);
+            if (r.IsFileTooLarge) SizeText = Attachment.Attachment.Size;
+        }
+        else if (r.Content is { Length: > MaxSynchronousFormatThreshold })
         {
             SetResponseBodyText(FormattingBodyPlaceholder);
             _ = FormatBodyInBackgroundAsync(r, ++_formatBodyGeneration);
@@ -410,6 +436,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     public void Reset()
     {
+        Attachment = null;
         CancelPendingBodyFormat();
         _completedActualRequest = null;
         _headersBeforeReading = null;
@@ -497,6 +524,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     protected override void DisposeManaged()
     {
+        Attachment = null;
         CancelPendingBodyFormat();
         CancellationTokenSourceHelper.CancelAndDispose(ref _bodySearchDebounceCancellationTokenSource);
     }

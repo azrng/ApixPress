@@ -38,6 +38,7 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
     private readonly IProjectDataExportService _projectDataExportService;
     private readonly Func<ProjectWorkspaceItemViewModel> _getProject;
     private readonly Func<IReadOnlyList<ApiEndpointDto>, IReadOnlySet<string>, Task> _syncImportedInterfacesAsync;
+    private readonly Func<Task> _reloadSavedRequestsAsync;
     private readonly Func<string, Task<bool>> _applyImportedBaseUrlAsync;
     private readonly IMessenger _messenger;
     private readonly IDialogService _dialogService;
@@ -70,6 +71,7 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
         IProjectDataExportService projectDataExportService,
         Func<ProjectWorkspaceItemViewModel> getProject,
         Func<IReadOnlyList<ApiEndpointDto>, IReadOnlySet<string>, Task> syncImportedInterfacesAsync,
+        Func<Task> reloadSavedRequestsAsync,
         Func<string, Task<bool>> applyImportedBaseUrlAsync,
         IMessenger messenger,
         IDialogService dialogService)
@@ -81,6 +83,7 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
         _projectDataExportService = projectDataExportService;
         _getProject = getProject;
         _syncImportedInterfacesAsync = syncImportedInterfacesAsync;
+        _reloadSavedRequestsAsync = reloadSavedRequestsAsync;
         _applyImportedBaseUrlAsync = applyImportedBaseUrlAsync;
         _messenger = messenger;
         _dialogService = dialogService;
@@ -90,6 +93,7 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
             filePickerService,
             projectDataExportService,
             getProject,
+            () => LoadImportedDocumentsAsync(manageBusyState: false, reloadSavedRequests: true),
             messenger,
             dialogService);
 
@@ -425,7 +429,8 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
 
         await ImportSwaggerAsync(
             cancellationToken => _apiWorkspaceService.PreviewImportFromFileAsync(_projectId, SelectedImportFilePath.Trim(), cancellationToken),
-            cancellationToken => _apiWorkspaceService.ImportFromFileAsync(_projectId, SelectedImportFilePath.Trim(), cancellationToken),
+            cancellationToken => _apiWorkspaceService.ImportFromFileAsync(
+                _projectId, SelectedImportFilePath.Trim(), cancellationToken, SkipSameNameInterfaces),
             document => ImportTexts.FormatFileImportSuccess(document.Name),
             ImportTexts.PreviewLocalBusyText,
             ImportTexts.ImportLocalBusyText,
@@ -452,7 +457,8 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
 
         await ImportSwaggerAsync(
             cancellationToken => _apiWorkspaceService.PreviewImportFromUrlAsync(_projectId, importTargetUrl, cancellationToken),
-            cancellationToken => _apiWorkspaceService.ImportFromUrlAsync(_projectId, importTargetUrl, cancellationToken),
+            cancellationToken => _apiWorkspaceService.ImportFromUrlAsync(
+                _projectId, importTargetUrl, cancellationToken, SkipSameNameInterfaces),
             document => ImportTexts.FormatUrlImportSuccess(document.Name),
             ImportTexts.PreviewUrlBusyText,
             ImportTexts.ImportUrlBusyText,
@@ -477,7 +483,8 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
 
         await ImportSwaggerAsync(
             cancellationToken => _projectDataExportService.PreviewImportPackageAsync(_projectId, filePath, cancellationToken),
-            cancellationToken => _projectDataExportService.ImportPackageAsync(_projectId, filePath, cancellationToken),
+            cancellationToken => _projectDataExportService.ImportPackageAsync(
+                _projectId, filePath, cancellationToken, SkipSameNameInterfaces),
             document => ImportTexts.FormatPackageImportSuccess(document.Name),
             ImportTexts.PreviewPackageBusyText,
             ImportTexts.ImportPackageBusyText,
@@ -555,7 +562,7 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
         }
     }
 
-    public async Task LoadImportedDocumentsAsync(bool manageBusyState = true)
+    public async Task LoadImportedDocumentsAsync(bool manageBusyState = true, bool reloadSavedRequests = false)
     {
         if (IsDisposed)
         {
@@ -580,18 +587,35 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
                 .GroupBy(item => item.DocumentId, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
 
-            var endpointsToSync = endpoints;
-            if (_skipPendingConflictKeys.Count > 0)
+            if (reloadSavedRequests)
             {
-                endpointsToSync = endpoints
-                    .Where(endpoint => !_skipPendingConflictKeys.Contains(BuildImportConflictKey(endpoint.Method, endpoint.Path)))
-                    .ToList();
+                // 两种包已在事务中写入完整快照和子用例，导入后只重读列表。
+                await _reloadSavedRequestsAsync();
+            }
+            else
+            {
+                // 文档表只有请求体模板，按它重建快照会丢掉禁用字段和文件引用。
+                var packageDocumentIds = documents
+                    .Where(item => item.SourceType is "APIXPKG" or "REQUEST_CASE_DELIVERY")
+                    .Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var preservedEndpointIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var endpointsToSync = new List<ApiEndpointDto>();
+                foreach (var endpoint in endpoints)
+                {
+                    var key = BuildImportConflictKey(endpoint.Method, endpoint.Path);
+                    if (packageDocumentIds.Contains(endpoint.DocumentId) || _skipPendingConflictKeys.Contains(key))
+                    {
+                        preservedEndpointIds.Add($"swagger-import:{key}");
+                    }
+                    else
+                    {
+                        endpointsToSync.Add(endpoint);
+                    }
+                }
+
+                await _syncImportedInterfacesAsync(endpointsToSync, preservedEndpointIds);
             }
 
-            var preservedEndpointIds = _skipPendingConflictKeys
-                .Select(key => $"swagger-import:{key}")
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            await _syncImportedInterfacesAsync(endpointsToSync, preservedEndpointIds);
             ImportedApiDocuments.ReplaceWith(documents.Select(document => new ProjectImportedDocumentItemViewModel
             {
                 Id = document.Id,
@@ -964,8 +988,16 @@ public partial class ProjectImportViewModel : ViewModelBase, IDialogContext
             return;
         }
 
+        if (result.Data.ImportSkipped)
+        {
+            ClearPendingImportConfirmation();
+            SetImportDataStatus(ImportTexts.AllInterfacesSkipped, ImportStatusStates.Info);
+            _messenger.Send(new StatusMessageRequest(ImportTexts.AllInterfacesSkipped));
+            return;
+        }
+
         ImportDataBusyText = ImportTexts.BusyRefreshResult;
-        await LoadImportedDocumentsAsync(manageBusyState: false);
+        await LoadImportedDocumentsAsync(manageBusyState: false, reloadSavedRequests: result.Data.SourceType == "APIXPKG");
         var successMessage = buildSuccessMessage(result.Data);
         if (await TryApplyImportedBaseUrlAsync(result.Data))
         {

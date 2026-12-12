@@ -20,6 +20,7 @@ requirement_doc: ../../requirements/sync/webdav-sync.md
 | 字段 | 类型 | 默认 | 含义 |
 | --- | --- | --- | --- |
 | `SyncEnabled` | bool | `false` | 自动备份开关 |
+| `SyncServerChanged` | bool | `false` | 更换服务器时置为 true，同时关闭自动备份，暂停自动加载快照。用户手动开启自动备份后重置。 |
 | `SyncUrl` | string | `""` | WebDAV 基地址，规范化后以 `/` 结尾；输入框占位符提示坚果云地址 |
 | `SyncUser` | string | `""` | WebDAV 账号 |
 | `SyncToken` | string | `""` | 应用密码（明文，口径见 REQ-T145 业务规则 9） |

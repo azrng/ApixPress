@@ -751,7 +751,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         }
     }
 
-    public async Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath, CancellationToken cancellationToken)
+    public async Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath,
+        CancellationToken cancellationToken, bool skipExisting = false)
     {
         try
         {
@@ -778,77 +779,34 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             var endpointMaps = package.Interfaces
                 .Select(item => BuildEndpointMap(documentId, item))
                 .ToList();
+            var existing = await _requestCaseService.GetCasesAsync(projectId, cancellationToken);
+            if (skipExisting)
+            {
+                var existingKeys = OpenApiImportPreviewBuilder.BuildExistingEndpointKeys(
+                    await _apiDocumentRepository.GetEndpointsByProjectIdAsync(projectId, cancellationToken));
+                var interfaces = existing.Where(IsHttpInterface).ToList();
+                existingKeys.UnionWith(interfaces.Select(item => item.RequestSnapshot.EndpointId));
+                // 原项目的备份还可按主键匹配，路径发生变化时也不能借此覆盖已保存的接口。
+                var originalIds = string.Equals(projectId, package.Project.Id, StringComparison.OrdinalIgnoreCase)
+                    ? interfaces.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)
+                    : null;
+                endpointMaps.RemoveAll(map => originalIds?.Contains(map.Source.Id) == true
+                    || existingKeys.Contains(OpenApiImportPreviewBuilder.BuildImportedEndpointKey(map.Endpoint)));
+                if (endpointMaps.Count == 0)
+                {
+                    return ResultModel<ApiDocumentDto>.Success(new ApiDocumentDto { ProjectId = projectId, ImportSkipped = true });
+                }
+            }
 
+            var requests = await Task.Run(
+                () => BuildPackageRequests(document, package, endpointMaps, existing, skipExisting), cancellationToken);
             await _apiDocumentRepository.SaveDocumentGraphAsync(
                 document,
                 endpointMaps.Select(item => item.Endpoint).ToList(),
                 endpointMaps.SelectMany(item => item.Parameters).ToList(),
-                cancellationToken);
-
-            var allProjectEndpoints = await LoadProjectEndpointsAsync(projectId, cancellationToken);
-            var syncResult = await _requestCaseService.SyncImportedHttpInterfacesAsync(projectId, allProjectEndpoints, cancellationToken);
-            var interfaceIdByEndpointKey = syncResult.UpsertedCases
-                .Where(item => string.Equals(item.EntryType, "http-interface", StringComparison.OrdinalIgnoreCase))
-                .ToDictionary(
-                    item => item.RequestSnapshot.EndpointId,
-                    item => item.Id,
-                    StringComparer.OrdinalIgnoreCase);
-            var packageInterfaceKeyById = endpointMaps.ToDictionary(
-                item => item.Source.Id,
-                item => BuildImportedEndpointKey(item.Endpoint.Method, item.Endpoint.Path),
-                StringComparer.OrdinalIgnoreCase);
-
-            var testCaseDtos = new List<RequestCaseDto>();
-            foreach (var testCase in package.TestCases)
-            {
-                if (!packageInterfaceKeyById.TryGetValue(testCase.ParentId, out var parentEndpointKey)
-                    || !interfaceIdByEndpointKey.TryGetValue(parentEndpointKey, out var parentInterfaceId))
-                {
-                    return ResultModel<ApiDocumentDto>.Failure(
-                        $"项目数据包导入失败：用例“{testCase.Name}”未找到对应接口。",
-                        "project_data_package_case_parent_missing");
-                }
-
-                testCaseDtos.Add(new RequestCaseDto
-                {
-                    Id = testCase.Id,
-                    ProjectId = projectId,
-                    EntryType = "http-case",
-                    Name = testCase.Name,
-                    GroupName = string.IsNullOrWhiteSpace(testCase.GroupName) ? "用例" : testCase.GroupName,
-                    FolderPath = testCase.FolderPath,
-                    ParentId = parentInterfaceId,
-                    Tags = testCase.Tags.ToList(),
-                    Description = testCase.Description,
-                    RequestSnapshot = new RequestSnapshotDto
-                    {
-                        EndpointId = parentEndpointKey,
-                        Name = testCase.RequestSnapshot.Name,
-                        Method = testCase.RequestSnapshot.Method,
-                        Url = testCase.RequestSnapshot.Url,
-                        Description = testCase.RequestSnapshot.Description,
-                        BodyMode = testCase.RequestSnapshot.BodyMode,
-                        BodyContent = testCase.RequestSnapshot.BodyContent,
-                        IgnoreSslErrors = testCase.RequestSnapshot.IgnoreSslErrors,
-                        QueryParameters = CloneKeyValues(testCase.RequestSnapshot.QueryParameters),
-                        PathParameters = CloneKeyValues(testCase.RequestSnapshot.PathParameters),
-                        Headers = CloneKeyValues(testCase.RequestSnapshot.Headers),
-                        Auth = testCase.RequestSnapshot.Auth
-                    },
-                    UpdatedAt = testCase.UpdatedAt == default ? importTime : testCase.UpdatedAt
-                });
-            }
-
-            if (testCaseDtos.Count > 0)
-            {
-                var batchResult = await _requestCaseService.SaveRangeAsync(testCaseDtos, cancellationToken);
-                if (!batchResult.IsSuccess)
-                {
-                    return ResultModel<ApiDocumentDto>.Failure(
-                        batchResult.Message ?? "项目数据包导入失败：用例批量保存出错。",
-                        "project_data_package_case_save_failed");
-                }
-            }
+                cancellationToken,
+                requests,
+                requireNewEndpoints: skipExisting);
 
             return ResultModel<ApiDocumentDto>.Success(new ApiDocumentDto
             {
@@ -984,14 +942,15 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         };
     }
 
-    private static RequestSnapshotDto CloneSnapshot(RequestSnapshotDto snapshot)
+    private static RequestSnapshotDto CloneSnapshot(RequestSnapshotDto snapshot, string? endpointId = null,
+        string? interfaceName = null)
     {
         return new RequestSnapshotDto
         {
-            EndpointId = snapshot.EndpointId,
-            Name = snapshot.Name,
-            Method = snapshot.Method,
-            Url = snapshot.Url,
+            EndpointId = endpointId ?? snapshot.EndpointId,
+            Name = interfaceName ?? snapshot.Name,
+            Method = interfaceName is null ? snapshot.Method : NormalizeMethod(snapshot.Method),
+            Url = interfaceName is null ? snapshot.Url : NormalizePath(snapshot.Url),
             Description = snapshot.Description,
             BodyMode = snapshot.BodyMode,
             BodyContent = snapshot.BodyContent,
@@ -999,6 +958,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             QueryParameters = CloneKeyValues(snapshot.QueryParameters),
             PathParameters = CloneKeyValues(snapshot.PathParameters),
             Headers = CloneKeyValues(snapshot.Headers),
+            FormFields = [.. snapshot.FormFields],
             Auth = snapshot.Auth
         };
     }
@@ -1450,21 +1410,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 ParentId = endpointKey,
                 TagsJson = "[]",
                 Description = sourceInterface.Description,
-                RequestSnapshotJson = JsonSerializer.Serialize(new RequestSnapshotDto
-                {
-                    EndpointId = endpointKey,
-                    Name = interfaceName,
-                    Method = NormalizeMethod(sourceInterface.RequestSnapshot.Method),
-                    Url = NormalizePath(sourceInterface.RequestSnapshot.Url),
-                    Description = sourceInterface.RequestSnapshot.Description,
-                    BodyMode = sourceInterface.RequestSnapshot.BodyMode,
-                    BodyContent = sourceInterface.RequestSnapshot.BodyContent,
-                    IgnoreSslErrors = sourceInterface.RequestSnapshot.IgnoreSslErrors,
-                    QueryParameters = CloneKeyValues(sourceInterface.RequestSnapshot.QueryParameters),
-                    PathParameters = CloneKeyValues(sourceInterface.RequestSnapshot.PathParameters),
-                    Headers = CloneKeyValues(sourceInterface.RequestSnapshot.Headers),
-                    Auth = sourceInterface.RequestSnapshot.Auth
-                }, ExportContext.RequestSnapshotDto),
+                RequestSnapshotJson = JsonSerializer.Serialize(
+                    CloneSnapshot(sourceInterface.RequestSnapshot, endpointKey, interfaceName), ExportContext.RequestSnapshotDto),
                 SourceProjectId = isDuplicate ? string.Empty : package.Source.ProjectId,
                 SourceId = isDuplicate ? string.Empty : sourceInterface.SourceId,
                 UpdatedAt = DateTime.UtcNow
@@ -1523,22 +1470,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 ? existingBySource ?? existingByBusiness
                 : null;
             var parentEndpointKey = interfaceEndpointKeys[sourceCase.ParentInterfaceSourceId];
-            var snapshot = CloneSnapshot(sourceCase.RequestSnapshot);
-            snapshot = new RequestSnapshotDto
-            {
-                EndpointId = parentEndpointKey,
-                Name = snapshot.Name,
-                Method = snapshot.Method,
-                Url = snapshot.Url,
-                Description = snapshot.Description,
-                BodyMode = snapshot.BodyMode,
-                BodyContent = snapshot.BodyContent,
-                IgnoreSslErrors = snapshot.IgnoreSslErrors,
-                QueryParameters = snapshot.QueryParameters,
-                PathParameters = snapshot.PathParameters,
-                Headers = snapshot.Headers,
-                Auth = snapshot.Auth
-            };
+            var snapshot = CloneSnapshot(sourceCase.RequestSnapshot, parentEndpointKey);
             var caseGroupName = string.IsNullOrWhiteSpace(sourceCase.GroupName) ? "用例" : sourceCase.GroupName;
             if (targetCase is not null)
             {
@@ -1717,7 +1649,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 ParameterType = item.Type.ToString(),
                 Name = item.Item.Name,
                 DefaultValue = item.Item.Value,
-                Description = string.Empty,
+                Description = item.Item.Description,
                 Required = false
             });
     }
@@ -1799,40 +1731,97 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         }
     }
 
-    private async Task<IReadOnlyList<ApiEndpointDto>> LoadProjectEndpointsAsync(string projectId, CancellationToken cancellationToken)
+    private static List<RequestCaseEntity> BuildPackageRequests(
+        ApiDocumentEntity document, ProjectDataExportPackageDto package,
+        IReadOnlyList<EndpointMap> endpoints, IReadOnlyList<RequestCaseDto> existing, bool skipExisting)
     {
-        var endpoints = await _apiDocumentRepository.GetEndpointDetailsByProjectIdAsync(projectId, cancellationToken);
-        var parameters = await _apiDocumentRepository.GetParametersByEndpointIdsAsync(endpoints.Select(item => item.Id), cancellationToken);
-        var parameterLookup = parameters
-            .GroupBy(item => item.EndpointId, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.ToList(), StringComparer.OrdinalIgnoreCase);
+        // 只复用目标项目查到的主键。包内 ID 用于解析父子关系和识别同一来源的重复导入。
+        var sameProject = string.Equals(package.Project.Id, document.ProjectId, StringComparison.OrdinalIgnoreCase);
+        var byId = existing.ToDictionary(item => item.Id, StringComparer.OrdinalIgnoreCase);
+        var byEndpoint = existing.Where(IsHttpInterface)
+            .Where(item => item.RequestSnapshot.EndpointId.StartsWith("swagger-import:", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(item => item.RequestSnapshot.EndpointId, StringComparer.OrdinalIgnoreCase);
+        // 交付包有独立的更新与跳过决策，不与备份共用来源标识。
+        var backupSource = $"backup:{package.Project.Id}";
+        var bySource = existing.Where(IsHttpCase)
+            .Where(item => string.Equals(item.SourceProjectId, backupSource, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(item => item.SourceId, StringComparer.OrdinalIgnoreCase);
+        var parents = new Dictionary<string, (string Id, string EndpointKey)>(StringComparer.OrdinalIgnoreCase);
+        var requests = new List<RequestCaseEntity>();
 
-        return endpoints.Select(endpoint => new ApiEndpointDto
+        // 沿用文档导入的匹配规则：同方法、路径的接口取最后一条，所有对应的用例都指向该接口。
+        foreach (var group in endpoints.GroupBy(item => OpenApiImportPreviewBuilder.BuildImportedEndpointKey(item.Endpoint),
+                     StringComparer.OrdinalIgnoreCase))
         {
-            Id = endpoint.Id,
-            DocumentId = endpoint.DocumentId,
-            GroupName = endpoint.GroupName,
-            Name = endpoint.Name,
-            Method = endpoint.Method,
-            Path = endpoint.Path,
-            Description = endpoint.Description,
-            RequestBodyMode = endpoint.RequestBodyMode,
-            RequestBodyTemplate = endpoint.RequestBodyTemplate,
-            Parameters = parameterLookup.TryGetValue(endpoint.Id, out var endpointParameters)
-                ? endpointParameters.Select(parameter => new RequestParameterDto
-                {
-                    Id = parameter.Id,
-                    EndpointId = parameter.EndpointId,
-                    ParameterType = Enum.TryParse<RequestParameterKind>(parameter.ParameterType, out var parameterType)
-                        ? parameterType
-                        : RequestParameterKind.Query,
-                    Name = parameter.Name,
-                    DefaultValue = parameter.DefaultValue,
-                    Description = parameter.Description,
-                    Required = parameter.Required
-                }).ToList()
-                : []
-        }).ToList();
+            var (source, endpoint, _) = group.Last();
+            var target = byEndpoint.GetValueOrDefault(group.Key);
+            if (target is null && sameProject && byId.TryGetValue(source.Id, out var original) && IsHttpInterface(original))
+            {
+                target = original;
+            }
+
+            var parent = new RequestCaseEntity
+            {
+                Id = target?.Id ?? Guid.NewGuid().ToString("N"),
+                ProjectId = document.ProjectId,
+                EntryType = "http-interface",
+                Name = endpoint.Name,
+                GroupName = "接口",
+                FolderPath = endpoint.GroupName,
+                ParentId = group.Key,
+                TagsJson = JsonSerializer.Serialize(source.Tags, ExportContext.ListString),
+                Description = endpoint.Description,
+                RequestSnapshotJson = JsonSerializer.Serialize(
+                    CloneSnapshot(source.RequestSnapshot, group.Key, endpoint.Name), ExportContext.RequestSnapshotDto),
+                UpdatedAt = document.ImportedAt
+            };
+            requests.Add(parent);
+            foreach (var map in group)
+            {
+                parents.Add(map.Source.Id, (parent.Id, group.Key));
+            }
+        }
+
+        foreach (var source in package.TestCases)
+        {
+            // 加载时已经校验父子关系，缺少映射表示整个父接口被跳过。
+            if (!parents.TryGetValue(source.ParentId, out var parent))
+            {
+                continue;
+            }
+
+            var target = bySource.GetValueOrDefault(source.Id);
+            if (sameProject && byId.TryGetValue(source.Id, out var original) && IsHttpCase(original))
+            {
+                target = original;
+            }
+
+            // 来源用例可能在导出前被挪到新接口下，跳过模式不能改变目标项目中已有用例的归属。
+            if (skipExisting && target is not null)
+            {
+                continue;
+            }
+
+            requests.Add(new RequestCaseEntity
+            {
+                Id = target?.Id ?? Guid.NewGuid().ToString("N"),
+                ProjectId = document.ProjectId,
+                EntryType = "http-case",
+                Name = source.Name,
+                GroupName = string.IsNullOrWhiteSpace(source.GroupName) ? "用例" : source.GroupName,
+                FolderPath = source.FolderPath,
+                ParentId = parent.Id,
+                TagsJson = JsonSerializer.Serialize(source.Tags, ExportContext.ListString),
+                Description = source.Description,
+                RequestSnapshotJson = JsonSerializer.Serialize(
+                    CloneSnapshot(source.RequestSnapshot, parent.EndpointKey), ExportContext.RequestSnapshotDto),
+                SourceProjectId = target?.SourceProjectId ?? backupSource,
+                SourceId = target?.SourceId ?? source.Id,
+                UpdatedAt = source.UpdatedAt == default ? document.ImportedAt : source.UpdatedAt
+            });
+        }
+
+        return requests;
     }
 
     private static ApiImportPreviewDto BuildPreview(
@@ -1850,13 +1839,13 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             })
             .ToList();
         var existingEndpointByKey = existingEndpoints
-            .GroupBy(endpoint => BuildConflictKey(endpoint.Method, endpoint.Path), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(endpoint => OpenApiImportPreviewBuilder.BuildImportedEndpointKey(endpoint.Method, endpoint.Path), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         var conflicts = importedEndpoints
             .Select(item => new
             {
                 Imported = item,
-                Existing = existingEndpointByKey.GetValueOrDefault(BuildConflictKey(item.Method, item.Path))
+                Existing = existingEndpointByKey.GetValueOrDefault(OpenApiImportPreviewBuilder.BuildImportedEndpointKey(item.Method, item.Path))
             })
             .Where(item => item.Existing is not null)
             .Select(item => new ApiImportConflictDto
@@ -1881,11 +1870,6 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             ConflictCount = conflicts.Count,
             ConflictItems = conflicts
         };
-    }
-
-    private static string BuildConflictKey(string method, string path)
-    {
-        return $"{method}\u0000{path}";
     }
 
     private static EndpointMap BuildEndpointMap(string documentId, ProjectDataExportEntryDto source)
@@ -1922,19 +1906,15 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             ParameterType = parameterType.ToString(),
             Name = item.Name,
             DefaultValue = item.Value,
-            Description = string.Empty,
+            Description = item.Description,
             Required = false
         });
     }
 
     private static List<RequestKeyValueDto> CloneKeyValues(IReadOnlyList<RequestKeyValueDto> items)
     {
-        return items.Select(item => new RequestKeyValueDto
-        {
-            Name = item.Name,
-            Value = item.Value,
-            IsEnabled = item.IsEnabled
-        }).ToList();
+        // 参数行是只读快照，复制列表即可保留说明及其导入来源。
+        return [.. items];
     }
 
     private static string NormalizeGroupName(ProjectDataExportEntryDto source)
@@ -1961,11 +1941,6 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
     private static string NormalizePath(string path)
     {
         return string.IsNullOrWhiteSpace(path) ? "/" : path.Trim();
-    }
-
-    private static string BuildImportedEndpointKey(string method, string path)
-    {
-        return $"swagger-import:{NormalizeMethod(method)} {NormalizePath(path)}";
     }
 
     private static string ResolveDocumentName(ProjectDataExportPackageDto package, string filePath)
@@ -1995,15 +1970,54 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         }
 
         var rawJson = await File.ReadAllTextAsync(filePath, cancellationToken);
-        var package = await Task.Run(() => JsonSerializer.Deserialize(rawJson, ImportContext.ProjectDataExportPackageDto), cancellationToken);
-        if (package is null)
+        ProjectDataExportPackageDto? package;
+        try
         {
-            return PackageLoadResult.Failure("项目数据包解析失败：文件内容为空或结构无效。", "project_data_package_invalid");
+            package = await Task.Run(() => JsonSerializer.Deserialize(rawJson, ImportContext.ProjectDataExportPackageDto), cancellationToken);
+        }
+        catch (JsonException)
+        {
+            return PackageLoadResult.Failure("项目数据包解析失败，请检查文件格式、版本及请求快照。", "project_data_package_invalid");
+        }
+
+        if (package is null || string.IsNullOrWhiteSpace(package.Project?.Id)
+            || package.Interfaces is null || package.TestCases is null)
+        {
+            return PackageLoadResult.Failure("项目数据包缺少项目信息或接口、用例列表无效。", "project_data_package_invalid");
         }
 
         if (!string.Equals(package.SchemaVersion, ProjectDataExportPackageDto.CurrentSchemaVersion, StringComparison.OrdinalIgnoreCase))
         {
             return PackageLoadResult.Failure($"项目数据包版本不受支持：{package.SchemaVersion}", "project_data_package_schema_not_supported");
+        }
+
+        if (package.Interfaces.Count == 0)
+        {
+            return PackageLoadResult.Failure("项目数据包中没有可恢复的接口。当前仅支持恢复接口和请求用例。", "project_data_package_no_interfaces");
+        }
+
+        static bool InvalidRows<T>(List<T>? rows) => rows is null || rows.Any(row => row is null);
+
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in package.Interfaces.Concat(package.TestCases))
+        {
+            if (entry is null || string.IsNullOrWhiteSpace(entry.Id) || !ids.Add(entry.Id)
+                || string.IsNullOrWhiteSpace(entry.Name) || entry.Tags is null || entry.RequestSnapshot is not { } snapshot
+                || InvalidRows(snapshot.QueryParameters) || InvalidRows(snapshot.PathParameters) || InvalidRows(snapshot.Headers)
+                || InvalidRows(snapshot.FormFields) || snapshot.FormFields.Any(field => InvalidRows(field.Files)))
+            {
+                return PackageLoadResult.Failure("项目数据包中的接口或用例信息不完整，或存在重复标识。", "project_data_package_invalid");
+            }
+        }
+
+        var interfaceIds = package.Interfaces.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var testCase in package.TestCases)
+        {
+            if (!interfaceIds.Contains(testCase.ParentId))
+            {
+                return PackageLoadResult.Failure($"项目数据包导入失败：用例“{testCase.Name}”未找到对应接口。",
+                    "project_data_package_case_parent_missing");
+            }
         }
 
         return PackageLoadResult.Success(rawJson, package);

@@ -955,6 +955,101 @@ public sealed class RequestExecutionServiceTests
         Assert.Contains("field", handler.LastBodyText);
     }
 
+    [Theory]
+    [InlineData("application/pdf", null, "report.pdf")]
+    [InlineData("image/png", null, "report.png")]
+    [InlineData("image/svg+xml", null, "report.svg")]
+    [InlineData("text/csv", "导出数据.csv", "导出数据.csv")]
+    [InlineData("application/octet-stream", "../../temp/下载.zip", "下载.zip")]
+    public async Task SendAsync_ShouldTransferFileOnce_AndKeepOnlyMetadataInHistory(
+        string type, string? fileName, string expectedName)
+    {
+        var bytes = new byte[RequestExecutionService.ResponsePreviewByteLimit + 1];
+        bytes[^1] = 42;
+        using var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue(type);
+        if (fileName != null)
+            content.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment")
+                { FileName = "fallback", FileNameStar = fileName };
+        var count = 0;
+        using var client = new HttpClient(new CapturingHttpMessageHandler
+        {
+            CreateResponse = () =>
+            {
+                count++;
+                return new HttpResponseMessage { Content = content };
+            }
+        });
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), null!, (_, _, _) => client);
+        var request = new RequestSnapshotDto { Url = "https://example.test/report?secret=private", Method = "POST" };
+        var result = await service.SendAsync(request, new ProjectEnvironmentDto(), CancellationToken.None);
+        Assert.True(result.IsSuccess, result.Message);
+        using var response = Assert.IsType<ResponseSnapshotDto>(result.Data);
+        Assert.Equal(expectedName, response.FileName);
+        Assert.False(response.IsBodyPreviewAvailable);
+        Assert.Empty(response.Content);
+        Assert.Equal(bytes.Length, response.CapturedSizeBytes);
+        var context = AppPersistedJsonSerializerContext.Default.ResponseSnapshotDto;
+        var json = System.Text.Json.JsonSerializer.Serialize(response, context);
+        Assert.DoesNotContain("fileContent", json, StringComparison.OrdinalIgnoreCase);
+        Assert.True(json.Length < 4096);
+        using var restored = System.Text.Json.JsonSerializer.Deserialize(json, context)!;
+        Assert.Equal(expectedName, restored.FileName);
+        Assert.Null(restored.TakeFileContent());
+
+        var picker = new ViewModelSharedTestDoubles.FakeFilePickerService();
+        using var section = new ResponseSectionViewModel(picker);
+        section.ApplyResult(result, request);
+        Assert.Null(response.TakeFileContent());
+        var file = Assert.IsType<ResponseFileViewModel>(section.Attachment);
+        await file.PreviewTask;
+        Assert.Null(file.ImagePreview);
+        Assert.True(file.CanSaveAttachment);
+        Assert.Empty(section.CopyableBodyText);
+        await file.SaveAttachmentCommand.ExecuteAsync(null);
+        Assert.NotEqual("已保存", file.Feedback);
+        var path = Path.GetTempFileName();
+        try
+        {
+            picker.ResponseSavePath = path;
+            await file.SaveAttachmentCommand.ExecuteAsync(null);
+            Assert.Equal("已保存", file.Feedback);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(path));
+            Assert.Equal(1, count);
+        }
+        finally { File.Delete(path); }
+
+        section.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(restored), request);
+        Assert.False(section.Attachment!.CanSaveAttachment);
+        Assert.Contains("历史", section.Attachment.Feedback);
+    }
+
+    [Theory]
+    [InlineData("HEAD", 200)]
+    [InlineData("GET", 204)]
+    [InlineData("GET", 304)]
+    public async Task SendAsync_ShouldNotReadFileForResponsesWithoutBody(string method, int status)
+    {
+        using var content = new StreamContent(new DelayedResponseStream(Task.CompletedTask, true));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+        content.Headers.ContentLength = 947;
+        using var client = new HttpClient(new CapturingHttpMessageHandler
+        {
+            CreateResponse = () => new HttpResponseMessage((System.Net.HttpStatusCode)status) { Content = content }
+        });
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), null!, (_, _, _) => client);
+        var result = await service.SendAsync(new RequestSnapshotDto { Url = "https://example.test/", Method = method },
+            new ProjectEnvironmentDto(), CancellationToken.None);
+        Assert.True(result.IsSuccess, result.Message);
+        using var response = Assert.IsType<ResponseSnapshotDto>(result.Data);
+        Assert.Null(response.FileName);
+        Assert.Null(response.TakeFileContent());
+        Assert.Equal(947, response.SizeBytes);
+        Assert.Equal(0, response.CapturedSizeBytes);
+    }
+
     private sealed class FakeAppShellSettingsService : IAppShellSettingsService
     {
         public AppShellSettingsDto Settings { get; init; } = new();

@@ -98,8 +98,13 @@ public sealed class AutoSyncService : IAutoSyncService, ISingletonDependency
                 : $"自动备份失败：{result.Message}";
 
             // 失败也记 LastAt：距上次尝试（含失败）满间隔才再试，天然退避
-            await _appShellSettingsService.UpdateAsync(
-                current => WithSyncResult(current, result.IsSuccess, message, completedAt), CancellationToken.None);
+            // 备份期间可能切换了网盘，旧任务不可回写新账号的状态或触发成功提示。
+            var saved = await _appShellSettingsService.UpdateAsync(
+                current => SameAccount(current, settings)
+                    ? WithSyncResult(current, result.IsSuccess, message, completedAt)
+                    : current, CancellationToken.None);
+            if (saved.Data is not { } latest || !SameAccount(latest, settings))
+                return;
             UploadCompleted?.Invoke(result.IsSuccess, message);
             if (!result.IsSuccess)
             {
@@ -117,10 +122,13 @@ public sealed class AutoSyncService : IAutoSyncService, ISingletonDependency
         }
     }
 
+    private static bool SameAccount(AppShellSettingsDto current, AppShellSettingsDto previous) =>
+        current.SyncUrl == previous.SyncUrl && current.SyncUser == previous.SyncUser && current.SyncToken == previous.SyncToken;
+
     /// <summary>到点判定：开关开 + 凭据与备份口令齐 + 距上次尝试（含失败）≥ 当前间隔；从未备份过视为立即到点。</summary>
     internal static bool IsDue(AppShellSettingsDto settings, DateTime now)
     {
-        if (!settings.SyncEnabled
+        if (!settings.SyncEnabled || settings.SyncServerChanged
             || string.IsNullOrWhiteSpace(settings.SyncUrl)
             || string.IsNullOrWhiteSpace(settings.SyncUser)
             || string.IsNullOrEmpty(settings.SyncToken)
