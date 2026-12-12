@@ -10,6 +10,7 @@ namespace ApixPress.App.ViewModels;
 public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 {
     private const string GeneralSection = "general";
+    private const string ProxySection = "proxy";
     private const string StorageSection = "storage";
     private const string FeedbackSection = "feedback";
     private const string AboutSection = "about";
@@ -106,6 +107,8 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     public bool ShowGeneralSettingsSection => CurrentSettingsSection == GeneralSection;
 
+    public bool ShowProxySettingsSection => CurrentSettingsSection == ProxySection;
+
     public bool ShowStorageSettingsSection => CurrentSettingsSection == StorageSection;
 
     public bool ShowFeedbackSettingsSection => CurrentSettingsSection == FeedbackSection;
@@ -114,6 +117,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     public string CurrentSettingsTitle => CurrentSettingsSection switch
     {
+        ProxySection => "网络代理",
         StorageSection => "存储",
         FeedbackSection => "反馈",
         AboutSection => "关于",
@@ -123,6 +127,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
     public string CurrentSettingsSubtitle => CurrentSettingsSection switch
     {
+        ProxySection => "适用于调试请求和通过 URL 导入 OpenAPI 文档。",
         StorageSection => "设置数据库保存目录，并管理本地系统数据。",
         FeedbackSection => "生成诊断报告文本，粘贴到 GitHub Issue 反馈问题。",
         AboutSection => "查看版本信息和更新状态。",
@@ -324,6 +329,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     partial void OnCurrentSettingsSectionChanged(string value)
     {
         OnPropertyChanged(nameof(ShowGeneralSettingsSection));
+        OnPropertyChanged(nameof(ShowProxySettingsSection));
         OnPropertyChanged(nameof(ShowStorageSettingsSection));
         OnPropertyChanged(nameof(ShowFeedbackSettingsSection));
         OnPropertyChanged(nameof(ShowAboutSettingsSection));
@@ -491,6 +497,15 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private void ShowGeneralSettings()
     {
         SelectGeneralSection();
+    }
+
+    [RelayCommand]
+    private void ShowProxySettings()
+    {
+        if (!IsDisposed)
+        {
+            CurrentSettingsSection = ProxySection;
+        }
     }
 
     /// <summary>外观小节的强调色色块点击（T123）：切预设并触发自动保存。</summary>

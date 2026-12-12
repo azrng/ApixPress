@@ -25,6 +25,11 @@
               <TextBlock Text="通用" />
             </ToggleButton>
             <ToggleButton Classes="SettingsNavButton"
+                          Command="{Binding ShellPanels.SettingsCenter.ShowProxySettingsCommand}"
+                          IsChecked="{Binding ShellPanels.SettingsCenter.ShowProxySettingsSection, Mode=OneWay}">
+              <TextBlock Text="网络代理" />
+            </ToggleButton>
+            <ToggleButton Classes="SettingsNavButton"
                           Command="{Binding ShellPanels.SettingsCenter.ShowStorageSettingsCommand}"
                           IsChecked="{Binding ShellPanels.SettingsCenter.ShowStorageSettingsSection, Mode=OneWay}">
               <TextBlock Text="存储" />
@@ -125,44 +130,6 @@
                                     IsChecked="{Binding ShellPanels.SettingsCenter.SendNoCacheHeader}" />
                     </Grid>
                   </Border>
-                  <Border Classes="SettingsPageSection">
-                    <StackPanel x:DataType="vm:RequestProxySettingsViewModel"
-                                DataContext="{Binding ShellPanels.SettingsCenter.RequestProxy}"
-                                Spacing="{StaticResource Space.3}">
-                      <TextBlock Classes="SettingsGroupTitle" Text="网络代理" />
-                      <TextBlock Classes="CaptionText" Text="用于调试请求和 OpenAPI URL 导入。"
-                                 TextWrapping="Wrap" />
-                      <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding !IsBusy}">
-                        <ComboBox Classes="SectionInput" HorizontalAlignment="Stretch"
-                                  AutomationProperties.Name="代理方式"
-                                  ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}">
-                          <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="vm:RequestProxyModeOption">
-                              <TextBlock Text="{Binding DisplayName}" />
-                            </DataTemplate>
-                          </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <StackPanel IsVisible="{Binding IsManual}" Spacing="{StaticResource Space.2}">
-                          <TextBlock Text="代理地址" />
-                          <TextBox Classes="SectionInput" AutomationProperties.Name="代理地址"
-                                   PlaceholderText="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080"
-                                   Text="{Binding Address}" />
-                          <CheckBox Content="绕过本地地址" IsChecked="{Binding BypassLocal}" />
-                        </StackPanel>
-                        <Button Classes="PrimaryButton" Content="保存代理设置" Command="{Binding SaveCommand}" />
-                        <TextBlock Classes="CaptionText" Text="{Binding SaveStatus}" TextWrapping="Wrap"
-                                   IsVisible="{Binding SaveStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                        <TextBlock Text="测试地址" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                          <TextBox Classes="SectionInput" AutomationProperties.Name="测试地址"
-                                   PlaceholderText="https://example.com" Text="{Binding TestUrl}" />
-                          <Button Grid.Column="1" Content="测试连接" Command="{Binding TestConnectionCommand}" />
-                        </Grid>
-                      </StackPanel>
-                      <TextBlock Classes="CaptionText" Text="{Binding ConnectionStatus}" TextWrapping="Wrap"
-                                 IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    </StackPanel>
-                  </Border>
                   <TextBlock Classes="SettingsSubsectionTitle"
                              Text="外观" />
                   <controls:AppAppearanceSettingsView DataContext="{Binding ShellPanels.SettingsCenter.Appearance}" />
@@ -198,6 +165,10 @@
                              Text="{Binding ShellPanels.SettingsCenter.GeneralSettingsSaveStatus}" />
                 </StackPanel>
               </Grid>
+
+              <Border IsVisible="{Binding ShellPanels.SettingsCenter.ShowProxySettingsSection}">
+                <controls:RequestProxySettingsView DataContext="{Binding ShellPanels.SettingsCenter.RequestProxy}" />
+              </Border>
 
               <Grid IsVisible="{Binding ShellPanels.SettingsCenter.ShowStorageSettingsSection}">
                 <StackPanel Spacing="{StaticResource Space.4}">

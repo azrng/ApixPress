@@ -553,6 +553,25 @@ public sealed partial class MainWindowViewModelTests
     }
 
     [Fact]
+    public void ProxySettingsMenu_SelectsItsOwnSectionAndPreservesDraft()
+    {
+        using var viewModel = CreateViewModel();
+        var settings = viewModel.SettingsCenter;
+        var proxy = settings.RequestProxy;
+
+        settings.ShowProxySettingsCommand.Execute(null);
+        Assert.True(settings.ShowProxySettingsSection);
+        Assert.False(settings.ShowGeneralSettingsSection);
+        Assert.Equal("网络代理", settings.CurrentSettingsTitle);
+        proxy.TestUrl = "https://example.test/health";
+
+        settings.ShowGeneralSettingsCommand.Execute(null);
+        Assert.False(settings.ShowProxySettingsSection);
+        settings.ShowProxySettingsCommand.Execute(null);
+        Assert.Equal("https://example.test/health", settings.RequestProxy.TestUrl);
+    }
+
+    [Fact]
     public async Task OpenSettingsDialogCommand_ShouldCloseNotificationCenterAndResetToGeneralSection()
     {
         var viewModel = CreateViewModel();

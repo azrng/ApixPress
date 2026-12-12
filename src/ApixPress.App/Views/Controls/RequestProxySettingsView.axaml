@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             x:Class="ApixPress.App.Views.Controls.RequestProxySettingsView"
+             x:DataType="vm:RequestProxySettingsViewModel">
+  <StackPanel Spacing="{StaticResource Space.4}" IsEnabled="{Binding !IsBusy}">
+    <Border Classes="SettingsPageSection">
+      <StackPanel Spacing="{StaticResource Space.3}">
+        <TextBlock Classes="SettingsGroupTitle" Text="代理配置" />
+        <Grid ColumnDefinitions="112,*" ColumnSpacing="{StaticResource Space.3}">
+          <TextBlock Text="代理模式" VerticalAlignment="Center" />
+          <ComboBox Grid.Column="1" Classes="SectionInput" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="代理模式"
+                    ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:RequestProxyModeOption">
+                <TextBlock Text="{Binding DisplayName}" />
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+        <Grid ColumnDefinitions="112,*" ColumnSpacing="{StaticResource Space.3}" IsVisible="{Binding IsManual}">
+          <TextBlock Text="代理地址" VerticalAlignment="Center" />
+          <TextBox Grid.Column="1" Classes="SectionInput" AutomationProperties.Name="代理地址"
+                   PlaceholderText="http://127.0.0.1:7890 或 socks5://127.0.0.1:1080" Text="{Binding Address}" />
+        </Grid>
+        <CheckBox Content="绕过本地地址" IsChecked="{Binding BypassLocal}" IsVisible="{Binding IsManual}" />
+        <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.3}">
+          <Button Classes="PrimaryButton" Content="保存代理设置" Command="{Binding SaveCommand}" />
+          <TextBlock Classes="CaptionText" Text="{Binding SaveStatus}" TextWrapping="Wrap" VerticalAlignment="Center"
+                     AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border Classes="SettingsPageSection">
+      <StackPanel Spacing="{StaticResource Space.3}">
+        <TextBlock Classes="SettingsGroupTitle" Text="连接测试" />
+        <Grid ColumnDefinitions="112,*,Auto" ColumnSpacing="{StaticResource Space.3}">
+          <TextBlock Text="测试地址" VerticalAlignment="Center" />
+          <TextBox Grid.Column="1" Classes="SectionInput" AutomationProperties.Name="测试地址"
+                   PlaceholderText="https://example.com" Text="{Binding TestUrl}" />
+          <Button Grid.Column="2" Classes="SecondaryButton" Content="测试连接" Command="{Binding TestConnectionCommand}" />
+        </Grid>
+        <TextBlock Classes="CaptionText" Text="{Binding ConnectionStatus}" TextWrapping="Wrap"
+                   AutomationProperties.LiveSetting="Polite"
+                   IsVisible="{Binding ConnectionStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>
