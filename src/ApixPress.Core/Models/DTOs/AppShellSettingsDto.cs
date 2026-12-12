@@ -24,8 +24,6 @@ public sealed record AppShellSettingsDto
 
     public bool EnableVerboseLogging { get; init; }
 
-    public bool EnableUpdateReminder { get; init; } = true;
-
     /// <summary>应用皮肤标识，旧配置缺少该字段时采用经典深色。</summary>
     public string SkinId { get; init; } = "classic-dark";
 

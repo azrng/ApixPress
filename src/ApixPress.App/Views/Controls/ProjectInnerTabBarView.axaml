@@ -128,13 +128,13 @@
                   Content="所有标签"
                   AutomationProperties.Name="所有已打开的标签">
             <Button.Flyout>
-              <Flyout Placement="BottomEdgeAlignedRight">
+              <Flyout Placement="BottomEdgeAlignedRight" FlyoutPresenterClasses="WorkspaceTabListPopup">
                 <!-- 所有标签弹层：结构化卡片（标题+计数、当前项高亮、未保存标记、恢复入口） -->
                 <Grid Classes="WorkspaceTabListCard"
                       RowDefinitions="Auto,*,Auto">
                   <Grid Grid.Row="0"
                         Classes="WorkspaceTabListHead"
-                        ColumnDefinitions="*,Auto">
+                        ColumnDefinitions="Auto,Auto" ColumnSpacing="{StaticResource Space.2}">
                     <TextBlock Classes="WorkspaceTabListTitle"
                                Text="打开的标签" />
                     <Border Grid.Column="1"
@@ -152,27 +152,24 @@
                         <DataTemplate x:DataType="vm:RequestWorkspaceTabViewModel">
                           <!-- Flyout 内编译绑定跨层查找会静默断链：激活走 code-behind，命令不写在这里 -->
                           <Button Classes="WorkspaceTabListItem"
+                                  Classes.current="{Binding IsActive}"
                                   Click="OnWorkspaceTabListItemClick"
                                   AutomationProperties.Name="{Binding HeaderText}">
-                            <Grid ColumnDefinitions="Auto,Auto,*"
-                                  ColumnSpacing="{StaticResource Space.1}">
-                              <Border Grid.ColumnSpan="3"
-                                      Classes="WorkspaceTabListItemActiveBackdrop"
-                                      IsVisible="{Binding IsActive}" />
-                              <TextBlock Grid.Column="0"
-                                         Classes="WorkspaceTabListCheckGlyph"
-                                         IsVisible="{Binding IsActive}"
-                                         Text="&#x2713;" />
+                            <Grid ColumnDefinitions="*,Auto,16"
+                                  ColumnSpacing="{StaticResource Space.2}">
+                              <TextBlock Classes="WorkspaceTabListItemText"
+                                         Text="{Binding HeaderText}"
+                                         ToolTip.Tip="{Binding HeaderText}"
+                                         TextTrimming="CharacterEllipsis" />
                               <TextBlock Grid.Column="1"
                                          Classes="WorkspaceTabListUnsavedGlyph"
                                          IsVisible="{Binding ShowUnsavedChanges}"
                                          Text="&#x25CF;"
                                          ToolTip.Tip="有未保存修改" />
                               <TextBlock Grid.Column="2"
-                                         Classes="WorkspaceTabListItemText"
-                                         Text="{Binding HeaderText}"
-                                         ToolTip.Tip="{Binding HeaderText}"
-                                         TextTrimming="CharacterEllipsis" />
+                                         Classes="WorkspaceTabListCheckGlyph"
+                                         IsVisible="{Binding IsActive}"
+                                         Text="&#xE73E;" />
                             </Grid>
                           </Button>
                         </DataTemplate>
@@ -188,13 +185,15 @@
                   <StackPanel Grid.Row="2">
                     <Border Classes="WorkspaceTabListSeparator" />
                     <Button Classes="WorkspaceTabListRestoreButton"
+                            AutomationProperties.Name="恢复关闭的标签"
                             Command="{Binding Workspace.RestoreClosedWorkspaceTabCommand}">
-                      <Grid ColumnDefinitions="*,Auto">
-                      <TextBlock Classes="WorkspaceTabListRestoreText"
-                                 Text="恢复关闭的标签" />
-                        <TextBlock Grid.Column="1"
-                                   Classes="WorkspaceTabListShortcutText"
-                                   Text="Ctrl+Shift+T" />
+                      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
+                        <TextBlock Classes="WorkspaceTabListRestoreGlyph" Text="&#xE7A7;" />
+                        <TextBlock Grid.Column="1" Classes="WorkspaceTabListRestoreText"
+                                   Text="恢复关闭的标签" />
+                        <Border Grid.Column="2" Classes="WorkspaceTabListShortcut">
+                          <TextBlock Classes="WorkspaceTabListShortcutText" Text="Ctrl+Shift+T" />
+                        </Border>
                       </Grid>
                     </Button>
                   </StackPanel>

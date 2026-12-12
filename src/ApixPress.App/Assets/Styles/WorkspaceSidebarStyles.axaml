@@ -313,27 +313,36 @@
   </Style>
 
   <!-- 「所有标签」弹层：结构化卡片（标题+计数、当前项高亮、未保存标记、恢复入口） -->
+  <Style Selector="FlyoutPresenter.WorkspaceTabListPopup">
+    <Setter Property="Padding" Value="{StaticResource Pad.2}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Lg}" />
+  </Style>
   <Style Selector="Grid.WorkspaceTabListCard">
-    <Setter Property="Width" Value="280" />
+    <Setter Property="Width" Value="312" />
     <Setter Property="RowSpacing" Value="{StaticResource Space.1}" />
   </Style>
   <Style Selector="Grid.WorkspaceTabListHead">
-    <Setter Property="Margin" Value="10,6,10,2" />
+    <Setter Property="Margin" Value="10,6,10,4" />
   </Style>
   <Style Selector="TextBlock.WorkspaceTabListTitle">
-    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="Border.WorkspaceTabListCountBadge">
-    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Elevated}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Pill}" />
-    <Setter Property="Padding" Value="5,1" />
-    <Setter Property="MinWidth" Value="16" />
+    <Setter Property="Padding" Value="6,1" />
+    <Setter Property="MinWidth" Value="22" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.WorkspaceTabListCountText">
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
-    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
@@ -348,23 +357,32 @@
     <!-- Semi 默认 Button HorizontalAlignment=Center，只改 ContentAlignment 会让按钮收缩居中，两处必须成对设置 -->
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Height" Value="36" />
     <Setter Property="Padding" Value="10,0" />
-    <Setter Property="Margin" Value="4,1" />
+    <Setter Property="Margin" Value="0,1" />
   </Style>
   <Style Selector="Button.WorkspaceTabListItem:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
   </Style>
-  <Style Selector="Border.WorkspaceTabListItemActiveBackdrop">
-    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+  <!-- 选中底色覆盖整个点击区域，不随标题的行高收缩。 -->
+  <Style Selector="Button.WorkspaceTabListItem.current /template/ ContentPresenter">
+    <Setter Property="Background" Value="{StaticResource Brush.Brand.Subtle.Background}" />
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
+  </Style>
+  <Style Selector="Button.WorkspaceTabListItem.current TextBlock.WorkspaceTabListItemText">
+    <Setter Property="Foreground" Value="{StaticResource Brush.Brand.Subtle.Text}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.WorkspaceTabListCheckGlyph, TextBlock.WorkspaceTabListRestoreGlyph">
+    <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+    <Setter Property="Width" Value="14" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.WorkspaceTabListCheckGlyph">
     <Setter Property="Foreground" Value="{StaticResource Brush.Brand.Primary}" />
-    <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Width" Value="14" />
-    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.WorkspaceTabListUnsavedGlyph">
     <Setter Property="Foreground" Value="{StaticResource Brush.Status.Warning.Text}" />
@@ -372,12 +390,9 @@
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.WorkspaceTabListItemText">
-    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
-    <Setter Property="FontSize" Value="13" />
-    <Setter Property="VerticalAlignment" Value="Center" />
-  </Style>
-  <Style Selector="Button.WorkspaceTabListItem:pointerover TextBlock.WorkspaceTabListItemText">
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.WorkspaceTabListEmpty">
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
@@ -396,9 +411,9 @@
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-    <Setter Property="MinHeight" Value="30" />
+    <Setter Property="Height" Value="36" />
     <Setter Property="Padding" Value="10,0" />
-    <Setter Property="Margin" Value="4,2,4,4" />
+    <Setter Property="Margin" Value="0,4,0,0" />
   </Style>
   <Style Selector="Button.WorkspaceTabListRestoreButton /template/ ContentPresenter">
     <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
@@ -408,7 +423,15 @@
   </Style>
   <Style Selector="TextBlock.WorkspaceTabListRestoreText">
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
-    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.BodySmall}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.WorkspaceTabListShortcut">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
+    <Setter Property="Padding" Value="5,2" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
   <Style Selector="TextBlock.WorkspaceTabListShortcutText">

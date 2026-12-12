@@ -18,7 +18,7 @@ public partial class MainWindowViewModel
         StatusMessage = BrowserStatusText;
         IsBusy = false;
         NotifyShellState();
-        if (!IsDisposed && SettingsCenter.EnableUpdateReminder)
+        if (!IsDisposed)
             _ = SettingsCenter.CheckStartupUpdateAsync(PublishShellNotification);
     }
 

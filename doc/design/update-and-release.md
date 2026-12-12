@@ -22,7 +22,9 @@ related_docs:
 
 ## 客户端链路
 
-1. 开启「新版本提醒」后的启动检查和「关于」页的手动检查共用 `MainWindowSettingsViewModel` 的更新流程。检查和下载期间禁用重复检查，显示进度并允许取消下载。右侧「更新渠道」中的 [GitHub Releases](https://github.com/azrng/ApixPress/releases) 打开全部发布版本，其他渠道名称仅作展示。
+已配置更新源时，应用启动后自动检查更新，发现新版本时通知用户并在后台下载。通用设置不再提供开关，旧配置中的 `enableUpdateReminder` 会被忽略，下次保存设置时不再写入。
+
+1. 启动检查和「关于」页的手动检查共用 `MainWindowSettingsViewModel` 的更新流程。检查和下载期间禁用重复检查，显示进度并允许取消下载。右侧「更新渠道」中的 [GitHub Releases](https://github.com/azrng/ApixPress/releases) 打开全部发布版本，其他渠道名称仅作展示。
 2. 优先读取当前程序的有效待安装登记，兼容旧共享目录中属于当前程序的登记。已有就绪包时显示「重启安装」，无需重新下载。没有有效登记时，调用 `IApplicationUpdateService` 获取并解析 `versions.json`，已是最新版本时只展示结果。
 3. 发现新版本后，服务在 `%TEMP%/ApixPress-Updates` 下按可执行文件路径隔离副本，按版本划分工作区。准备期间独占当前副本的锁文件，其他进程不能同时准备或清理本次下载。取消或失败后可重新检查。
 4. 更新包沿用清单中的 `PacketName`，缺少 `.zip` 时补齐。流式下载先写入 `.part` 文件，SHA256 校验通过后改名并解压。后台下载完成后登记待安装包，用户可以选择「重启安装」或等下次启动自动安装。

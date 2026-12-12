@@ -158,10 +158,7 @@ public sealed partial class MainWindowViewModelTests
 
     private sealed class FakeAppShellSettingsService : IAppShellSettingsService
     {
-        public AppShellSettingsDto CurrentSettings { get; set; } = new()
-        {
-            EnableUpdateReminder = false
-        };
+        public AppShellSettingsDto CurrentSettings { get; set; } = new();
 
         public Task<IResultModel<AppShellSettingsDto>> LoadAsync(CancellationToken cancellationToken)
         {
@@ -188,7 +185,6 @@ public sealed partial class MainWindowViewModelTests
                 AutoFollowRedirects = settings.AutoFollowRedirects,
                 SendNoCacheHeader = settings.SendNoCacheHeader,
                 EnableVerboseLogging = settings.EnableVerboseLogging,
-                EnableUpdateReminder = settings.EnableUpdateReminder,
                 SkinId = settings.SkinId,
                 BackgroundImageFileName = settings.BackgroundImageFileName,
                 BackgroundOverlayPercent = settings.BackgroundOverlayPercent,

@@ -134,7 +134,7 @@
                              Text="外观" />
                   <controls:AppAppearanceSettingsView DataContext="{Binding ShellPanels.SettingsCenter.Appearance}" />
                   <TextBlock Classes="SettingsSubsectionTitle"
-                             Text="诊断与更新" />
+                             Text="诊断" />
                   <Border Classes="SettingsPageSection">
                     <Grid ColumnDefinitions="*,Auto"
                           ColumnSpacing="{StaticResource Space.4}">
@@ -146,19 +146,6 @@
                       </StackPanel>
                       <ToggleSwitch Grid.Column="1"
                                     IsChecked="{Binding ShellPanels.SettingsCenter.EnableVerboseLogging}" />
-                    </Grid>
-                  </Border>
-                  <Border Classes="SettingsPageSection">
-                    <Grid ColumnDefinitions="*,Auto"
-                          ColumnSpacing="{StaticResource Space.4}">
-                      <StackPanel Spacing="4">
-                        <TextBlock Classes="SettingsGroupTitle"
-                                   Text="新版本提醒" />
-                        <TextBlock Classes="CaptionText"
-                                   Text="开启后，应用启动时会自动检查更新并在后台下载新版本；下载完成后下次启动自动安装，也可在「关于」页点击「重启安装」立即更新。" />
-                      </StackPanel>
-                      <ToggleSwitch Grid.Column="1"
-                                    IsChecked="{Binding ShellPanels.SettingsCenter.EnableUpdateReminder}" />
                     </Grid>
                   </Border>
                   <TextBlock Classes="CaptionText"

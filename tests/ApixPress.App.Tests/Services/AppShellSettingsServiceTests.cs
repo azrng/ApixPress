@@ -20,7 +20,6 @@ public sealed class AppShellSettingsServiceTests
                 AutoFollowRedirects = false,
                 SendNoCacheHeader = true,
                 EnableVerboseLogging = true,
-                EnableUpdateReminder = false,
                 SkinId = "rose-pink",
                 AccentTheme = "skin-default",
                 BackgroundImageFileName = "preset:deepseek",
@@ -40,7 +39,6 @@ public sealed class AppShellSettingsServiceTests
             Assert.False(loadResult.Data.AutoFollowRedirects);
             Assert.True(loadResult.Data.SendNoCacheHeader);
             Assert.True(loadResult.Data.EnableVerboseLogging);
-            Assert.False(loadResult.Data.EnableUpdateReminder);
             Assert.Equal("rose-pink", loadResult.Data.SkinId);
             Assert.Equal("skin-default", loadResult.Data.AccentTheme);
             Assert.Equal("preset:deepseek", loadResult.Data.BackgroundImageFileName);
@@ -59,6 +57,27 @@ public sealed class AppShellSettingsServiceTests
             {
                 File.Delete(tempFile);
             }
+        }
+    }
+
+    [Fact]
+    public async Task LegacyDisabledUpdateReminder_ShouldBeIgnoredAndOmittedOnSave()
+    {
+        var tempFile = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(tempFile, """{"enableUpdateReminder":false,"requestTimeoutMilliseconds":9000}""");
+            var service = new AppShellSettingsService(tempFile);
+            var loaded = await service.LoadAsync(CancellationToken.None);
+            Assert.True(loaded.IsSuccess);
+            Assert.Equal(9000, loaded.Data!.RequestTimeoutMilliseconds);
+            var saved = await service.SaveAsync(loaded.Data, CancellationToken.None);
+            Assert.True(saved.IsSuccess);
+            Assert.DoesNotContain("enableUpdateReminder", await File.ReadAllTextAsync(tempFile), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            File.Delete(tempFile);
         }
     }
 
@@ -102,8 +121,7 @@ public sealed class AppShellSettingsServiceTests
                                                 "validateSslCertificate": true,
                                                 "autoFollowRedirects": true,
                                                 "sendNoCacheHeader": false,
-                                                "enableVerboseLogging": false,
-                                                "enableUpdateReminder": true
+                                                "enableVerboseLogging": false
                                               }
                                               """);
 
@@ -122,8 +140,7 @@ public sealed class AppShellSettingsServiceTests
                                                 "validateSslCertificate": false,
                                                 "autoFollowRedirects": false,
                                                 "sendNoCacheHeader": true,
-                                                "enableVerboseLogging": true,
-                                                "enableUpdateReminder": false
+                                                "enableVerboseLogging": true
                                               }
                                               """);
 

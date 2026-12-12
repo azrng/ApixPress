@@ -177,9 +177,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private bool enableVerboseLogging;
 
-    [ObservableProperty]
-    private bool enableUpdateReminder = true;
-
     /// <summary>强调色预设标识（teal/blue/purple，T123 外观小节）。</summary>
     [ObservableProperty]
     private string accentTheme = "teal";
@@ -368,11 +365,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     }
 
     partial void OnEnableVerboseLoggingChanged(bool value)
-    {
-        TriggerShellSettingsSave();
-    }
-
-    partial void OnEnableUpdateReminderChanged(bool value)
     {
         TriggerShellSettingsSave();
     }
@@ -1031,7 +1023,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             AutoFollowRedirects = settings.AutoFollowRedirects;
             SendNoCacheHeader = settings.SendNoCacheHeader;
             EnableVerboseLogging = settings.EnableVerboseLogging;
-            EnableUpdateReminder = settings.EnableUpdateReminder;
             AccentTheme = string.IsNullOrWhiteSpace(settings.AccentTheme)
                 ? "teal"
                 : settings.AccentTheme;
@@ -1124,7 +1115,6 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
                 AutoFollowRedirects = AutoFollowRedirects,
                 SendNoCacheHeader = SendNoCacheHeader,
                 EnableVerboseLogging = EnableVerboseLogging,
-                EnableUpdateReminder = EnableUpdateReminder,
                 SkinId = _skinId,
                 AccentTheme = AccentTheme,
                 FeedbackMaskNames = FeedbackMaskNames,

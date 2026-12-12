@@ -29,7 +29,6 @@ public sealed partial class MainWindowViewModelTests
                 AutoFollowRedirects = false,
                 SendNoCacheHeader = true,
                 EnableVerboseLogging = true,
-                EnableUpdateReminder = false,
                 StorageDirectoryPath = @"D:\ApixPressData"
             }
         };
@@ -43,7 +42,6 @@ public sealed partial class MainWindowViewModelTests
         Assert.False(viewModel.SettingsCenter.AutoFollowRedirects);
         Assert.True(viewModel.SettingsCenter.SendNoCacheHeader);
         Assert.True(viewModel.SettingsCenter.EnableVerboseLogging);
-        Assert.False(viewModel.SettingsCenter.EnableUpdateReminder);
         Assert.Equal(@"D:\ApixPressData", viewModel.SettingsCenter.StorageDirectoryPath);
         Assert.Equal(viewModel.BrowserStatusText, viewModel.StatusMessage);
         Assert.True(viewModel.IsHomeTabActive);
@@ -317,7 +315,6 @@ public sealed partial class MainWindowViewModelTests
             }
         };
         var viewModel = CreateViewModel(applicationUpdateService: updateService);
-        await viewModel.InitializeAsync();
 
         await viewModel.SettingsCenter.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -342,7 +339,6 @@ public sealed partial class MainWindowViewModelTests
             }
         };
         var viewModel = CreateViewModel(applicationUpdateService: updateService);
-        await viewModel.InitializeAsync();
 
         await viewModel.SettingsCenter.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -368,7 +364,6 @@ public sealed partial class MainWindowViewModelTests
             PrepareResult = ResultModel<AppUpdateStagedPackageDto>.Failure("准备更新包失败：网络不可达", "app_update_prepare_failed")
         };
         var viewModel = CreateViewModel(applicationUpdateService: updateService);
-        await viewModel.InitializeAsync();
 
         await viewModel.SettingsCenter.CheckForUpdatesCommand.ExecuteAsync(null);
 
@@ -387,9 +382,7 @@ public sealed partial class MainWindowViewModelTests
             CheckGate = new(TaskCreationOptions.RunContinuationsAsynchronously),
             DownloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously)
         };
-        using var window = CreateViewModel(
-            shellSettingsService: new FakeAppShellSettingsService { CurrentSettings = new() { EnableUpdateReminder = true } },
-            applicationUpdateService: service);
+        using var window = CreateViewModel(applicationUpdateService: service);
         var settings = window.SettingsCenter;
         var downloading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -434,9 +427,7 @@ public sealed partial class MainWindowViewModelTests
             CheckResult = new() { HasUpdate = true, LatestVersion = "2026.12.44" },
             DownloadGate = new(TaskCreationOptions.RunContinuationsAsynchronously)
         };
-        using var window = CreateViewModel(
-            shellSettingsService: new FakeAppShellSettingsService { CurrentSettings = new() { EnableUpdateReminder = true } },
-            applicationUpdateService: service);
+        using var window = CreateViewModel(applicationUpdateService: service);
         var settings = window.SettingsCenter;
         await window.InitializeAsync();
         Assert.True(settings.CancelUpdateCommand.CanExecute(null));
@@ -462,9 +453,7 @@ public sealed partial class MainWindowViewModelTests
             CheckResult = new() { HasUpdate = true, LatestVersion = "2026.12.44" },
             PrepareResult = ResultModel<AppUpdateStagedPackageDto>.Failure("下载中断")
         };
-        using var window = CreateViewModel(
-            shellSettingsService: new FakeAppShellSettingsService { CurrentSettings = new() { EnableUpdateReminder = true } },
-            applicationUpdateService: service);
+        using var window = CreateViewModel(applicationUpdateService: service);
         await window.InitializeAsync();
         Assert.Contains("下载中断", window.SettingsCenter.AboutUpdateStatus);
         Assert.True(window.SettingsCenter.CheckForUpdatesCommand.CanExecute(null));
@@ -475,15 +464,8 @@ public sealed partial class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task InitializeAsync_ShouldNotifyWhenUpdateReminderEnabledAndNewVersionDetected()
+    public async Task InitializeAsync_ShouldNotifyAndDownloadNewVersionByDefault()
     {
-        var shellSettingsService = new FakeAppShellSettingsService
-        {
-            CurrentSettings = new AppShellSettingsDto
-            {
-                EnableUpdateReminder = true
-            }
-        };
         var updateService = new FakeApplicationUpdateService
         {
             CheckResult = new AppUpdateCheckResultDto
@@ -495,7 +477,6 @@ public sealed partial class MainWindowViewModelTests
         };
         var notificationService = new FakeAppNotificationService();
         var viewModel = CreateViewModel(
-            shellSettingsService: shellSettingsService,
             applicationUpdateService: updateService,
             appNotificationService: notificationService);
 
@@ -521,17 +502,11 @@ public sealed partial class MainWindowViewModelTests
     }
 
     [Fact]
-    public async Task InitializeAsync_ShouldSkipStartupUpdateCheckWhenReminderDisabled()
+    public async Task InitializeAsync_ShouldSkipStartupUpdateCheckWithoutUpdateSource()
     {
-        var shellSettingsService = new FakeAppShellSettingsService
-        {
-            CurrentSettings = new AppShellSettingsDto
-            {
-                EnableUpdateReminder = false
-            }
-        };
         var updateService = new FakeApplicationUpdateService
         {
+            IsConfigured = false,
             CheckResult = new AppUpdateCheckResultDto
             {
                 CurrentVersion = "1.0.0.0",
@@ -541,7 +516,6 @@ public sealed partial class MainWindowViewModelTests
         };
         var notificationService = new FakeAppNotificationService();
         var viewModel = CreateViewModel(
-            shellSettingsService: shellSettingsService,
             applicationUpdateService: updateService,
             appNotificationService: notificationService);
 
