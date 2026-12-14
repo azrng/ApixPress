@@ -46,6 +46,7 @@
   <Thickness x:Key="Pad.TabSheet">8,4,8,8</Thickness>
   <Thickness x:Key="Pad.WorkspaceHost">10,0,10,10</Thickness>
   <Thickness x:Key="Pad.InterfaceRootContent">20,12,20,18</Thickness>
+  <Thickness x:Key="Pad.HttpContextBar">12,8,12,0</Thickness>
   <Thickness x:Key="Pad.HttpUrlRow">12,10,12,6</Thickness>
   <x:Double x:Key="Appearance.Card.Width">112</x:Double>
   <x:Double x:Key="Appearance.Card.PreviewHeight">50</x:Double>

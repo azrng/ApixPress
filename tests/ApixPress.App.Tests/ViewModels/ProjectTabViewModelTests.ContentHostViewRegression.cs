@@ -14,26 +14,44 @@ public sealed partial class ProjectTabViewModelTests
         WorkspaceBackgroundLayer.SetSettings(scope, settings);
         UserControl[] pages = [new MainWindowHomeView(), new WorkspaceLandingView(), new RequestHistoryDetailView()];
         var surfaces = pages.Select(page => Assert.IsType<Grid>(page.Content)).ToArray();
-        var layers = surfaces.Select(surface => Assert.Single(surface.Children.OfType<WorkspaceBackgroundLayer>())).ToArray();
+        var project = CreateViewModel(new FakeApiWorkspaceService());
+        var host = new ProjectWorkspaceContentHostView { DataContext = project };
+        scope.Children.Add(host);
+        WorkspaceBackgroundLayer[] layers = [Assert.Single(surfaces[0].Children.OfType<WorkspaceBackgroundLayer>()), host.ProjectBackground];
+        Assert.All(surfaces.Skip(1), surface => Assert.Empty(surface.Children.OfType<WorkspaceBackgroundLayer>()));
+        foreach (var layer in layers)
+            layer.ApplyStyling();
         foreach (var page in pages)
             scope.Children.Add(page);
 
         settings.LoadAsync("preset:doubao", 75).GetAwaiter().GetResult();
         Assert.All(surfaces, surface => Assert.DoesNotContain("WorkspaceBackgroundEnabled", surface.Classes));
-        Assert.All(layers, layer => Assert.False(Assert.IsType<Grid>(layer.Content).IsVisible));
+        Assert.All(layers, layer => Assert.False(layer.IsVisible));
+
+        // 扩展范围关闭时，打开请求仍应显示背景，切到历史则恢复默认底色。
+        project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        Assert.True(host.ProjectBackground.IsVisible);
+        Assert.Contains("WorkspaceBackgroundEnabled", host.HostGrid.Classes);
+        project.Shell.SelectRequestHistorySection();
+        Assert.False(host.ProjectBackground.IsVisible);
+        Assert.DoesNotContain("WorkspaceBackgroundEnabled", host.HostGrid.Classes);
 
         settings.ShowOnAdditionalPages = true;
         Assert.All(surfaces, surface => Assert.Contains("WorkspaceBackgroundEnabled", surface.Classes));
         Assert.All(layers, layer =>
         {
             Assert.Same(settings, layer.DataContext);
-            Assert.True(Assert.IsType<Grid>(layer.Content).IsVisible);
+            Assert.True(layer.IsVisible);
             Assert.False(layer.IsHitTestVisible);
         });
 
+        project.Shell.SelectInterfaceManagementSection();
+        Assert.Same(layers[1], host.ProjectBackground);
+        Assert.True(host.ProjectBackground.IsVisible);
         settings.ResetCommand.Execute(null);
+        Assert.DoesNotContain("WorkspaceBackgroundEnabled", host.HostGrid.Classes);
         Assert.All(surfaces, surface => Assert.DoesNotContain("WorkspaceBackgroundEnabled", surface.Classes));
-        Assert.All(layers, layer => Assert.False(Assert.IsType<Grid>(layer.Content).IsVisible));
+        Assert.All(layers, layer => Assert.False(layer.IsVisible));
     }
 
     [Fact]
@@ -68,6 +86,7 @@ public sealed partial class ProjectTabViewModelTests
         Assert.False(sidebar.IsVisible);
         Assert.False(contentColumn.IsVisible);
         Assert.True(settingsView.IsVisible);
+        Assert.False(host.BackgroundHost.IsVisible);
         Assert.False(historyView.IsVisible);
 
         viewModel.Shell.SelectInterfaceManagementSection();

@@ -2,9 +2,24 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:views="using:ApixPress.App.Views.Controls"
              xmlns:vm="using:ApixPress.App.ViewModels"
              x:Class="ApixPress.App.Views.Controls.ProjectWorkspaceContentHostView"
              x:DataType="vm:ProjectTabViewModel"
              mc:Ignorable="d">
-  <Grid x:Name="HostGrid" />
+  <UserControl.Styles>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled Border.ProjectWorkspaceSidebarCard">
+      <Setter Property="Background" Value="{DynamicResource Brush.Workspace.Sidebar}" />
+    </Style>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled TextBox.ProjectSidebarSearchBox">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
+  <!-- 背景与两列共用同一画布，切换内容时不重新裁剪。 -->
+  <Grid>
+    <Border x:Name="BackgroundHost" IsVisible="False">
+      <views:WorkspaceBackgroundLayer x:Name="ProjectBackground" />
+    </Border>
+    <Grid x:Name="HostGrid" Classes.WorkspaceBackgroundEnabled="{Binding #ProjectBackground.IsVisible}" />
+  </Grid>
 </UserControl>

@@ -104,6 +104,8 @@ public partial class ProjectWorkspaceContentHostView : UserControl
         EnsureLayout();
 
         var isSettings = mode == ProjectWorkspaceContentMode.ProjectSettings;
+        BackgroundHost.IsVisible = !isSettings;
+        ProjectBackground.Classes.Set("Workbench", mode is ProjectWorkspaceContentMode.RequestEditor or ProjectWorkspaceContentMode.InterfaceRoot);
         _sidebarView!.IsVisible = !isSettings;
         _contentColumn!.IsVisible = !isSettings;
 
@@ -178,6 +180,7 @@ public partial class ProjectWorkspaceContentHostView : UserControl
         _requestEditorView = null;
         _requestHistoryView = null;
         _projectSettingsView = null;
+        BackgroundHost.IsVisible = false;
     }
 
     private void UpdateCachedViewDataContexts()

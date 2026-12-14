@@ -17,7 +17,6 @@
   </UserControl.Styles>
   <Grid Classes.WorkspaceBackgroundEnabled="{Binding $self.(views:WorkspaceBackgroundLayer.Settings).HasAdditionalPageBackground}"
         ClipToBounds="True">
-    <views:WorkspaceBackgroundLayer />
     <Border Classes="PanelCard ProjectWorkspaceCanvas">
       <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                     VerticalScrollBarVisibility="Auto">

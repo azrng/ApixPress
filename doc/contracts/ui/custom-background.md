@@ -3,7 +3,7 @@ doc_id: CON-T147
 doc_type: contract
 module: ui
 status: superseded
-last_updated: 2026-12-12
+last_updated: 2026-12-14
 requirement_doc: ../../requirements/ui/custom-background.md
 design_doc: ../../design/ui/custom-background.md
 ---
@@ -14,4 +14,4 @@ design_doc: ../../design/ui/custom-background.md
 
 固定标识为 `preset:deepseek`、`preset:gpt`、`preset:claude`、`preset:gemini`、`preset:doubao`、`preset:qwen`。DeepSeek 的标识兼容既有设置。
 
-本机设置字段 `BackgroundOnAdditionalPages` 缺省为 `false`。启用且图片成功加载时，首页、项目起始页和请求历史详情共用该背景。
+本机设置字段 `BackgroundOnAdditionalPages` 缺省为 `false`。启用且图片成功加载时，首页、项目起始页和请求历史（含列表和详情）共用该背景。

@@ -3,7 +3,7 @@ doc_id: DES-T147
 doc_type: design
 module: ui
 status: approved
-last_updated: 2026-12-12
+last_updated: 2026-12-14
 requirement_doc: ../../requirements/ui/custom-background.md
 contract_doc: ../../contracts/ui/custom-background.md
 ---
@@ -16,7 +16,9 @@ contract_doc: ../../contracts/ui/custom-background.md
 
 ## 界面与原型
 
-设置页沿用 [AppAppearanceSettingsView](../../../src/ApixPress.App/Views/Controls/AppAppearanceSettingsView.axaml)，请求工作台在 [RequestEditorWorkspaceView](../../../src/ApixPress.App/Views/Controls/RequestEditorWorkspaceView.axaml) 内提供图片及遮罩。用户已认可 [外观预览窗口](../../../src/ApixPress.App/Views/Preview/AppearancePreviewWindow.axaml) 与实际工作台效果。六张内置横图以用户提供的角色图为参考，人物靠右、左侧为编辑区留空。扩展页面沿用请求工作台的位图和遮罩设置。
+T160 已于 2026-12-14 确认。正式页面与外观预览共用项目工作区容器，切换接口管理和请求历史时复用同一背景层。背景覆盖侧栏与内容列，顶部标题栏和全局导航不变。名称框上留 8 下留 10，有图时名称和地址栏透明，保留边框和按钮底色。名称框悬停时显示 45% 不透明度的输入底色，编辑时恢复实色和焦点边框。
+
+设置页沿用 [AppAppearanceSettingsView](../../../src/ApixPress.App/Views/Controls/AppAppearanceSettingsView.axaml)，[项目工作区容器](../../../src/ApixPress.App/Views/Controls/ProjectWorkspaceContentHostView.axaml) 统一提供图片及遮罩。用户已认可 [外观预览窗口](../../../src/ApixPress.App/Views/Preview/AppearancePreviewWindow.axaml) 与实际工作台效果。六张内置横图以用户提供的角色图为参考，人物靠右、左侧为编辑区留空。扩展页面沿用请求工作台的位图和遮罩设置。
 
 ```text
 设置 / 通用 / 外观
@@ -32,7 +34,7 @@ contract_doc: ../../contracts/ui/custom-background.md
 
 项目工作台
   导航栏 │  图片及皮肤色遮罩（内容间可见）
-         │  请求地址栏：实色底，背景图不透出
+         │  请求地址栏：有图时透明，保留边框和按钮底色
          │  请求与响应编辑区：半透明底色，文字和控件清晰
 ```
 
@@ -40,7 +42,7 @@ contract_doc: ../../contracts/ui/custom-background.md
 
 ## 扩展背景显示范围（T156）
 
-由 [背景层](../../../src/ApixPress.App/Views/Controls/WorkspaceBackgroundLayer.axaml) 在首页、项目起始页和历史详情使用已加载的位图，图片靠右填充，皮肤色遮罩与请求工作台共用强度。首页项目卡片只降低底色不透明度，并保持文字、描边与拖放反馈独立。起始页有图时隐藏默认插画。历史保留侧栏列表和响应正文底色，右侧详情区显示背景。
+由 [背景层](../../../src/ApixPress.App/Views/Controls/WorkspaceBackgroundLayer.axaml) 在首页、项目起始页和历史详情使用已加载的位图，图片靠右填充，皮肤色遮罩与请求工作台共用强度。首页项目卡片只降低底色不透明度，并保持文字、描边与拖放反馈独立。起始页有图时隐藏默认插画。接口树和历史列表使用 65% 不透明度的侧栏底色，搜索框透明，保留列表悬停和选中反馈。历史详情透明，请求和响应正文使用 55% 不透明度的编辑器底色。
 
 范围偏好与图片及遮罩一并通过现有设置服务原子保存。旧配置的范围默认关闭；文件丢失时可用「恢复默认」清除失效选择，范围偏好仍可独立修改。原型和正式页面共用背景层、起始页及历史详情控件，开关位于工作台背景设置。Debug 预览启动参数为 `--appearance-preview classic-dark --background-surfaces`。
 

@@ -8,7 +8,15 @@
              IsHitTestVisible="False"
              AutomationProperties.AccessibilityView="Raw"
              ClipToBounds="True">
-  <Grid IsVisible="{Binding HasAdditionalPageBackground, FallbackValue=False}">
+  <UserControl.Styles>
+    <Style Selector="views|WorkspaceBackgroundLayer">
+      <Setter Property="IsVisible" Value="{Binding HasAdditionalPageBackground, FallbackValue=False}" />
+    </Style>
+    <Style Selector="views|WorkspaceBackgroundLayer.Workbench">
+      <Setter Property="IsVisible" Value="{Binding HasImage, FallbackValue=False}" />
+    </Style>
+  </UserControl.Styles>
+  <Grid>
     <Border>
       <Border.Background>
         <ImageBrush Source="{Binding Image}" Stretch="UniformToFill" AlignmentX="Right" />

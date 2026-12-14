@@ -17,10 +17,18 @@
                      Grid.WorkspaceBackgroundEnabled Border.ResponsePanelCard">
       <Setter Property="Background" Value="Transparent" />
     </Style>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled TextBox.HistoryRequestBodyPreview">
+      <Setter Property="Background" Value="{DynamicResource Brush.Workspace.HistoryBody}" />
+    </Style>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HistoryResponseBodyCard">
+      <Setter Property="Background" Value="{DynamicResource Brush.Workspace.HistoryBody}" />
+    </Style>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled TextBox.HistoryResponseBodyText">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
   </UserControl.Styles>
   <Grid Classes.WorkspaceBackgroundEnabled="{Binding $self.(views:WorkspaceBackgroundLayer.Settings).HasAdditionalPageBackground}"
         ClipToBounds="True">
-    <views:WorkspaceBackgroundLayer />
     <Border Classes="PanelCard ProjectWorkspaceCanvas">
       <u:LoadingContainer IsLoading="{Binding HistoryPanel.IsHistoryLoading}"
                           LoadingMessage="正在加载请求历史"
