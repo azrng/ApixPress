@@ -12,6 +12,7 @@ last_updated: 2026-10-14
 - 架构总览：[`design/architecture.md`](design/architecture.md)（原单文件设计文档 2026-11-08 归档重组，历史见 [`design/archive/design-doc-v1.md`](design/archive/design-doc-v1.md)）
 - 设计：[`design/index.md`](design/index.md)
 - 请求级认证：[需求](requirements/request/request-auth.md) · [设计](design/request/request-auth.md) · [契约](contracts/request/request-auth.md)
+- 工作台增强与通知入口精简：[需求](requirements/request/workbench-tools.md) · [设计](design/request/workbench-tools.md) · [契约草案](contracts/request/workbench-tools.md)
 - 请求网络代理：[需求](requirements/request/request-proxy.md) · [设计](design/request/request-proxy.md) · [契约](contracts/request/request-proxy.md)
 - UI 重设计需求：[`requirements/ui/overall-redesign.md`](requirements/ui/overall-redesign.md)
 - UI 重设计方案：[`design/ui/overall-redesign.md`](design/ui/overall-redesign.md)

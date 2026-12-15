@@ -113,7 +113,8 @@ dotnet run --project tools/ApixPress.TestApi
 - `/basic-auth/{user}/{password}`：HTTP Basic；`/hidden-basic-auth/...` 失败返回 404。
 - `/apikey`（Header `X-Api-Key: apixpress-dev-key`）：自定义请求头认证。
 - `/jwt/mint?expires_in=-1` 等：铸造过期/错签/错误受众令牌，验证 401 错误码解析。
-- `/bytes/1048576`、`/image/png`：二进制下载与图片预览。
+- GET `/bytes/1048576`、`/image/png`、`/image/gif` 可检查二进制响应和图片解码。
+- GET `/files/pdf` 返回单页「联调报告.pdf」，GET `/files/zip` 返回「联调样例.zip」。检查响应类型及 `Content-Disposition` 的中文文件名，解压后的 `report.pdf` 应与直接获取的 PDF 逐字节一致。
 - `/sse?count=3`：Server-Sent Events。
 
 ### 步骤 ④ 保存测试用例

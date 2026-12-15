@@ -18,6 +18,7 @@ last_updated: 2026-10-14
 | DES-T149 | 请求级认证 | approved | [request/request-auth.md](request/request-auth.md) | [REQ-T149](../requirements/request/request-auth.md) | [CON-T149](../contracts/request/request-auth.md) |
 | DES-T151 | 请求网络代理 | approved | [request/request-proxy.md](request/request-proxy.md) | [REQ-T151](../requirements/request/request-proxy.md) | [CON-T151](../contracts/request/request-proxy.md) |
 | DES-T155 | 地址栏粘贴 cURL | approved | [request/curl-paste.md](request/curl-paste.md) | [REQ-T155](../requirements/request/curl-paste.md) | - |
+| DES-T161 | 工作台增强与通知入口精简 | approved | [request/workbench-tools.md](request/workbench-tools.md) | [REQ-T161](../requirements/request/workbench-tools.md) | [CON-T161](../contracts/request/workbench-tools.md) |
 | DES-T089 | UI 整体视觉统一 | draft | [ui/overall-ui-refresh.md](ui/overall-ui-refresh.md) | [REQ-T089](../requirements/ui/overall-ui-refresh.md) | - |
 | DES-T088 | 整体 UI 视觉重设计 | draft | [ui/overall-redesign.md](ui/overall-redesign.md) | [REQ-T088](../requirements/ui/overall-redesign.md) | - |
 | DES-T146 | 应用皮肤切换 | approved | [ui/app-skins.md](ui/app-skins.md) | [REQ-T146](../requirements/ui/app-skins.md) | [CON-T146](../contracts/ui/app-skins.md) |

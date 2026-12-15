@@ -27,10 +27,11 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     public RequestWorkspaceTabViewModel(IFilePickerService? filePickerService = null)
     {
         ConfigTab = new RequestConfigTabViewModel(filePickerService);
-        ResponseSection = new ResponseSectionViewModel();
+        ResponseSection = new ResponseSectionViewModel(filePickerService);
 
         ConfigTab.PropertyChanged += OnConfigTabPropertyChanged;
         ConfigTab.PathParametersEdited += OnPathParametersEdited;
+        ConfigTab.ParameterDescriptionEdited += MarkDirtyFromUserEdit;
         UpdateTabHeader();
     }
 
@@ -421,6 +422,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         }
         ConfigTab.PropertyChanged -= OnConfigTabPropertyChanged;
         ConfigTab.PathParametersEdited -= OnPathParametersEdited;
+        ConfigTab.ParameterDescriptionEdited -= MarkDirtyFromUserEdit;
         // 标签独占的子 VM 同步释放：ConfigTab/ResponseSection 各自的 CTS 与防抖资源不再悬挂
         ConfigTab.Dispose();
         ResponseSection.Dispose();

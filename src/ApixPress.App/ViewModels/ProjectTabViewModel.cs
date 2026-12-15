@@ -27,6 +27,10 @@ public partial class ProjectTabViewModel : ViewModelBase,
 
     public event Action<ProjectTabViewModel>? ShellStateChanged;
 
+    public WorkbenchToolsViewModel? Tools { get; internal set; }
+    public bool HasTools => Tools is not null;
+    public IEnumerable<ExplorerItemViewModel> VisibleInterfaces => Tools?.Rows ?? (IEnumerable<ExplorerItemViewModel>)Catalog.InterfaceFlatRows;
+
     public ProjectTabViewModel(
         ProjectWorkspaceItemViewModel project,
         IRequestExecutionService requestExecutionService,

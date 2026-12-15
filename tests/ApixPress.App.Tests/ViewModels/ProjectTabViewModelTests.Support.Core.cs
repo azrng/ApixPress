@@ -237,7 +237,8 @@ public sealed partial class ProjectTabViewModelTests
                 ])));
         }
 
-        public async Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url, CancellationToken cancellationToken)
+        public async Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url,
+            CancellationToken cancellationToken, bool skipExisting = false)
         {
             if (UrlImportGate is not null)
             {
@@ -253,7 +254,8 @@ public sealed partial class ProjectTabViewModelTests
             return ResultModel<ApiDocumentDto>.Success(document);
         }
 
-        public Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath, CancellationToken cancellationToken)
+        public Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath,
+            CancellationToken cancellationToken, bool skipExisting = false)
         {
             var document = SaveImportedDocument(projectId, "本地订单服务", "FILE", filePath, "https://order.demo.local",
             [

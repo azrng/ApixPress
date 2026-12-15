@@ -23,9 +23,10 @@
         <Border Classes="HttpConfigTableSurface">
           <Grid RowDefinitions="Auto,Auto">
             <Border Grid.Row="0" Classes="HttpConfigTableHeader">
-              <Grid ColumnDefinitions="2*,3*" ColumnSpacing="{StaticResource Space.3}">
+              <Grid ColumnDefinitions="2*,3*,2.4*" ColumnSpacing="{StaticResource Space.3}">
                 <TextBlock Grid.Column="0" Classes="CaptionText" Text="参数名" />
                 <TextBlock Grid.Column="1" Classes="CaptionText" Text="参数值" />
+                <TextBlock Grid.Column="2" Classes="CaptionText" Text="说明（可选）" />
               </Grid>
             </Border>
             <Grid Grid.Row="1">
@@ -34,11 +35,11 @@
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:RequestParameterItemViewModel">
                     <Border Classes="ParameterRow HttpConfigTableRow">
-                      <Grid ColumnDefinitions="2*,3*" ColumnSpacing="{StaticResource Space.3}">
+                      <Grid ColumnDefinitions="2*,3*,2.4*" ColumnSpacing="{StaticResource Space.3}">
                         <TextBlock Grid.Column="0"
                                    Classes="CaptionText"
                                    VerticalAlignment="Center"
-                                   Text="{Binding Name}" />
+                                   Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
                         <TextBox Grid.Column="1"
                                  Classes="ParameterInput HttpTableInput"
                                  Classes.PathParameterInvalid="{Binding IsRequiredPathValueMissing}"
@@ -46,6 +47,9 @@
                                  AutomationProperties.Name="{Binding Name, StringFormat='{}{0} 路径参数值'}"
                                  Text="{Binding Value, Mode=TwoWay}"
                                  PlaceholderText="输入路径参数值" />
+                        <TextBox Grid.Column="2" Classes="ParameterInput HttpTableInput"
+                                 AutomationProperties.Name="{Binding Name, StringFormat='{}{0} 路径参数说明'}"
+                                 Text="{Binding Description, Mode=TwoWay}" PlaceholderText="说明" />
                       </Grid>
                     </Border>
                   </DataTemplate>

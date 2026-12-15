@@ -75,6 +75,7 @@
             </TabItem.Header>
           </TabItem>
           <TabItem Header="Auth" IsVisible="{Binding ConfigTab.HasAuthPanel}" IsEnabled="{Binding ConfigTab.HasAuthPanel}" />
+          <TabItem Header="设置" IsVisible="{Binding HasTools}" />
         </TabControl>
         <views:RequestAuthTabView Grid.Row="2" IsVisible="{Binding ConfigTab.IsAuthTabSelected}" />
       </Grid>
@@ -95,6 +96,7 @@
                     Header="{Binding ResponseSection.CopyBodyLabel}"
                     Command="{Binding Editor.CopyResponseBodyCommand}"
                     IsEnabled="{Binding !ResponseSection.IsReadingBody}"
+                    IsVisible="{Binding !ResponseSection.HasAttachment}"
                     CommandParameter="{Binding ResponseSection}">
             <MenuItem.Icon>
               <TextBlock Classes="WorkspaceTabContextMenuIcon"
@@ -137,13 +139,13 @@
             <TextBox Grid.Column="0"
                      x:Name="ResponseSearchInput"
                      Classes="SectionInput HttpResponseSearchInput"
-                     IsVisible="{Binding !ResponseSection.IsReadingBody}"
+                     IsVisible="{Binding ResponseSection.ShowTextBody}"
                      PlaceholderText="搜索当前展示正文"
                         ToolTip.Tip="查找当前显示的正文（Ctrl+F）"
                         AutomationProperties.Name="搜索当前展示正文"
                      Text="{Binding ResponseSection.BodySearchText, UpdateSourceTrigger=PropertyChanged}" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{StaticResource Space.1}"
-                        IsVisible="{Binding !ResponseSection.IsReadingBody}">
+                        IsVisible="{Binding ResponseSection.ShowTextBody}">
                   <TextBlock
                        Classes="CaptionText"
                        VerticalAlignment="Center"
@@ -185,6 +187,7 @@
                   <MenuItem Header="{Binding ResponseSection.CopyBodyLabel}"
                             Command="{Binding Editor.CopyResponseBodyCommand}"
                             IsEnabled="{Binding !ResponseSection.IsReadingBody}"
+                            IsVisible="{Binding !ResponseSection.HasAttachment}"
                             CommandParameter="{Binding ResponseSection}">
                     <MenuItem.Icon>
                       <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
@@ -282,18 +285,26 @@
             <TabItem Header="Body">
               <Border Classes="HttpResponseBodyCard"
                       Margin="{StaticResource Pad.Top2}">
-                <ContentControl x:Name="ResponseBodyHost"
-                                IsVisible="{Binding !ResponseSection.IsReadingBody}">
-                  <ContentControl.ContentTemplate>
-                    <DataTemplate x:DataType="vm:ProjectTabViewModel">
-                      <views:ResponseBodyEditor BodyViewState="{Binding ResponseSection.BodyViewState}"
-                                                IsVisible="{Binding !ResponseSection.IsReadingBody}"
-                                                SearchMatchOffsets="{Binding ResponseSection.BodySearchMatchOffsets}"
-                                                SearchMatchLength="{Binding ResponseSection.BodySearchText.Length}"
-                                                CurrentSearchMatchOffset="{Binding ResponseSection.CurrentBodySearchMatchOffset}" />
-                    </DataTemplate>
-                  </ContentControl.ContentTemplate>
-                </ContentControl>
+                <Grid>
+                  <ContentControl x:Name="ResponseBodyHost"
+                                  IsVisible="{Binding ResponseSection.ShowTextBody}">
+                    <ContentControl.DataTemplates>
+                      <DataTemplate DataType="vm:ResponseToolsViewModel">
+                        <views:ResponseToolsView />
+                      </DataTemplate>
+                      <DataTemplate DataType="vm:ProjectTabViewModel" x:DataType="vm:ProjectTabViewModel">
+                          <views:ResponseBodyEditor BodyViewState="{Binding ResponseSection.BodyViewState}"
+                                                    IsVisible="{Binding !ResponseSection.IsReadingBody}"
+                                                    SearchMatchOffsets="{Binding ResponseSection.BodySearchMatchOffsets}"
+                                                    SearchMatchLength="{Binding ResponseSection.BodySearchText.Length}"
+                                                    CurrentSearchMatchOffset="{Binding ResponseSection.CurrentBodySearchMatchOffset}" />
+                      </DataTemplate>
+                    </ContentControl.DataTemplates>
+                  </ContentControl>
+                  <Panel IsVisible="{Binding ResponseSection.ShowFileBody}">
+                    <views:ResponseFileView DataContext="{Binding ResponseSection.Attachment}" />
+                  </Panel>
+                </Grid>
               </Border>
             </TabItem>
             <TabItem Header="Headers">

@@ -53,6 +53,7 @@ public partial class QuickRequestWorkbenchView : UserControl
             1 => new HttpInterfaceQueryTabView(),
             2 => new HttpInterfaceBodyTabView(),
             3 => new HttpInterfaceHeadersTabView(),
+            RequestConfigTabViewModel.OptionsTabIndex => new RequestOptionsView(),
             _ => null
         };
     }
@@ -82,7 +83,7 @@ public partial class QuickRequestWorkbenchView : UserControl
 
         if (ResponseTabs.SelectedIndex == 0)
         {
-            ResponseBodyHost.Content ??= viewModel;
+            ResponseBodyHost.Content ??= (object?)viewModel.Tools?.Response ?? viewModel;
         }
         else if (ResponseTabs.SelectedIndex == 2)
         {

@@ -194,28 +194,45 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
 
         // 同一份程序按版本复用工作区，其他路径下的便携副本使用独立目录。
         var stagedVersion = AppVersions.Normalize(updateInfo.LatestVersion);
+        var stagingRoot = GetStagingRoot(currentProcessPath);
         var workspacePath = Path.Combine(
-            GetStagingRoot(currentProcessPath),
+            stagingRoot,
             stagedVersion.Length > 0 ? SanitizeFileName(stagedVersion) : Guid.NewGuid().ToString("N"));
+        FileStream? preparationLock = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            // 同一程序可能启动多个进程。只有获得独占句柄的任务才能写入或清理工作区。
+            Directory.CreateDirectory(stagingRoot);
+            try
+            {
+                preparationLock = new FileStream(Path.Combine(stagingRoot, "prepare.lock"),
+                    FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            }
+            catch (IOException exception) when ((exception.HResult & 0xffff) == 32) // Windows 文件共享冲突
+            {
+                return ResultModel<AppUpdateStagedPackageDto>.Failure("其他实例正在准备更新包，请稍后再试。", "app_update_in_progress");
+            }
 
             Directory.CreateDirectory(workspacePath);
-            var packageFilePath = Path.Combine(
-                workspacePath,
-                string.IsNullOrWhiteSpace(updateInfo.PackageName) ? "update-package.zip" : $"{SanitizeFileName(updateInfo.PackageName)}.zip");
+            var fileName = string.IsNullOrWhiteSpace(updateInfo.PackageName) ? "update-package" : SanitizeFileName(updateInfo.PackageName);
+            if (!fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                fileName += ".zip";
 
-            await DownloadPackageAsync(updateInfo.DownloadUrl, packageFilePath, progress, cancellationToken);
+            var packageFilePath = Path.Combine(workspacePath, fileName);
+            var downloadPath = packageFilePath + ".part";
+            await DownloadPackageAsync(updateInfo.DownloadUrl, downloadPath, progress, cancellationToken);
 
             progress?.Report(new AppUpdateProgressDto { Stage = AppUpdateProgressStage.Verifying });
-            if (!await VerifyPackageHashAsync(packageFilePath, updateInfo.PackageHash, cancellationToken))
+            if (!await VerifyPackageHashAsync(downloadPath, updateInfo.PackageHash, cancellationToken))
             {
                 // 哈希不匹配的包已确认损坏，连同工作区一起清掉
                 DeleteDirectoryIfExists(workspacePath);
                 return ResultModel<AppUpdateStagedPackageDto>.Failure("更新包哈希校验失败，安装包可能已损坏，请重试。", "app_update_hash_mismatch");
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(downloadPath, packageFilePath, overwrite: true);
             progress?.Report(new AppUpdateProgressDto { Stage = AppUpdateProgressStage.Extracting });
             var extractPath = Path.Combine(workspacePath, "package");
             if (Directory.Exists(extractPath))
@@ -225,6 +242,7 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
 
             // 解压是纯 CPU+IO 密集操作，放后台线程避免冻结 UI
             await Task.Run(() => ZipFile.ExtractToDirectory(packageFilePath, extractPath, overwriteFiles: true), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
 
             return ResultModel<AppUpdateStagedPackageDto>.Success(new AppUpdateStagedPackageDto
             {
@@ -239,14 +257,19 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            // 取消或失败都清掉半成品工作区，避免 %TEMP% 残留几十 MB 的半个安装包
-            DeleteDirectoryIfExists(workspacePath);
+            if (preparationLock is not null)
+                DeleteDirectoryIfExists(workspacePath);
             return ResultModel<AppUpdateStagedPackageDto>.Failure("更新已取消。", "app_update_cancelled");
         }
         catch (Exception exception)
         {
-            DeleteDirectoryIfExists(workspacePath);
+            if (preparationLock is not null)
+                DeleteDirectoryIfExists(workspacePath);
             return ResultModel<AppUpdateStagedPackageDto>.Failure($"准备更新包失败：{exception.Message}", "app_update_prepare_failed");
+        }
+        finally
+        {
+            preparationLock?.Dispose();
         }
     }
 

@@ -823,7 +823,9 @@ public sealed class ProjectDataExportServiceTests
             return Task.CompletedTask;
         }
 
-        public Task SaveDocumentGraphAsync(ApiDocumentEntity document, IReadOnlyList<ApiEndpointEntity> endpoints, IReadOnlyList<RequestParameterEntity> parameters, CancellationToken cancellationToken)
+        public Task SaveDocumentGraphAsync(ApiDocumentEntity document, IReadOnlyList<ApiEndpointEntity> endpoints,
+            IReadOnlyList<RequestParameterEntity> parameters, CancellationToken cancellationToken,
+            IReadOnlyList<RequestCaseEntity>? requestCases = null, bool requireNewEndpoints = false)
         {
             return Task.CompletedTask;
         }

@@ -5,6 +5,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:u="https://irihi.tech/ursa"
              xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:views="using:ApixPress.App.Views.Controls"
              x:Class="ApixPress.App.Views.Controls.ProjectWorkspaceSidebarView"
              x:DataType="vm:ProjectTabViewModel"
              mc:Ignorable="d">
@@ -22,7 +23,10 @@
           </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1"
+        <Grid Grid.Row="1" IsVisible="{Binding HasTools}">
+          <views:InterfaceFilterView DataContext="{Binding Tools}" />
+        </Grid>
+        <Grid Grid.Row="1" IsVisible="{Binding !HasTools}"
               ColumnDefinitions="*,Auto"
               ColumnSpacing="{StaticResource Space.2}">
           <TextBox Grid.Column="0"
@@ -112,15 +116,18 @@
                           IsVisible="{Binding Catalog.IsInterfaceCatalogExpanded}">
                     <Grid RowDefinitions="Auto,*"
                           RowSpacing="{StaticResource Space.2}">
-                      <TextBlock Grid.Row="0"
+                      <Panel Grid.Row="0" IsVisible="{Binding !HasTools}">
+                      <TextBlock
                                  Classes="CaptionText ProjectSidebarEmptyHint"
                                  Text="{Binding Catalog.InterfaceEmptyStateText}"
                                  IsVisible="{Binding Catalog.ShowInterfaceEntriesEmptyState}" />
+                      </Panel>
                       <!-- ListBox+VirtualizingStackPanel 替代 TreeView：Avalonia TreeView 子层级无法虚拟化，
                            151+ 行首展需全部实例化；扁平可见行由 Catalog.InterfaceFlatRows 派生，缩进用 RowIndentMargin 表达 -->
                       <ListBox Grid.Row="1"
                                Classes="InterfaceFlatTree"
-                               ItemsSource="{Binding Catalog.InterfaceFlatRows}">
+                               ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                               ItemsSource="{Binding VisibleInterfaces}">
                         <ListBox.ItemsPanel>
                           <ItemsPanelTemplate>
                             <VirtualizingStackPanel />
@@ -130,7 +137,9 @@
                           <DataTemplate x:DataType="vm:ExplorerItemViewModel">
                             <Grid Classes="WorkspaceTreeRow"
                                   Margin="{Binding RowIndentMargin}">
-                              <Button Classes="WorkspaceTreeNodeButton"
+                              <Button Classes="WorkspaceTreeNodeButton" Click="OnInterfaceRowClick"
+                                      HorizontalContentAlignment="Stretch"
+                                      AutomationProperties.Name="{Binding SidebarDisplayText}"
                                       IsHitTestVisible="{Binding IsClickable}"
                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LoadSavedRequestCommand}"
                                       CommandParameter="{Binding}">

@@ -22,10 +22,6 @@ public sealed record AppShellSettingsDto
 
     public bool RequestProxyBypassLocal { get; init; } = true;
 
-    public bool EnableVerboseLogging { get; init; }
-
-    public bool EnableUpdateReminder { get; init; } = true;
-
     /// <summary>应用皮肤标识，旧配置缺少该字段时采用经典深色。</summary>
     public string SkinId { get; init; } = "classic-dark";
 
@@ -51,6 +47,9 @@ public sealed record AppShellSettingsDto
 
     /// <summary>自动备份开关；关闭时仍可手动立即备份与拉取</summary>
     public bool SyncEnabled { get; init; }
+
+    /// <summary>服务器变更后暂停后台请求，直到用户明确重新开启自动备份。</summary>
+    public bool SyncServerChanged { get; init; }
 
     /// <summary>WebDAV 基地址，规范化后以 / 结尾；默认空，输入框占位符提示坚果云地址</summary>
     public string SyncUrl { get; init; } = string.Empty;

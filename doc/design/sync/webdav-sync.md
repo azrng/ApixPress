@@ -75,13 +75,17 @@ Start():
   固定心跳 60s 的 System.Threading.Timer + 启动判定：
     now − SyncLastAt ≥ 当前间隔 → 5s 后补一次（SmartVault firstTimer 教训：
     桌面短会话每次重启计时清零会永远等不到周期）
-tick: 读盘判定 SyncEnabled && 凭据+备份口令非空 && now − max(SyncLastAt) ≥ 间隔 → 上传
+tick: 读盘判定 SyncEnabled && !SyncServerChanged && 凭据+备份口令非空 && now − max(SyncLastAt) ≥ 间隔 → 上传
   间隔每次 tick 现读（settings 改动即时生效，不为改档位重建定时器）
   失败：记 LastOk=false + LastError，心跳照常，下个满足间隔的 tick 自然再试
   （60s 心跳 ≠ 60s 重试：失败后仍要再等满间隔才重试，满足坚果云限频退避）
 ```
 
 - **只推不拉**（REQ-T145 规则 3）：tick 无任何写本机数据路径；覆盖只发生在用户显式 `PullAsync`。
+
+更改网盘地址、账号或应用密码会取消旧的读取，清除旧快照、待确认操作和连接状态。编辑期间不主动查询，用户可手动刷新。快照操作失败时，错误显示在列表上方，保留已有行供重试。旧账号的备份结果不能覆盖新账号的状态。
+
+变更已有服务器的协议、主机或端口时，保留已填凭据，暂停自动备份和自动读取快照。编辑中清空地址也会触发保护。同一服务器仅调整目录时保留开关。暂停状态在重启后保留，核对地址和凭据后可手动启用。
 
 ### WebDAV 协议层（WebDavClient）
 

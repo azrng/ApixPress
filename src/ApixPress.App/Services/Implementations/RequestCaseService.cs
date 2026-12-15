@@ -211,7 +211,8 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             var importedInterfaces = existingCases
                 .Where(item => string.Equals(item.EntryType, "http-interface", StringComparison.OrdinalIgnoreCase))
                 .Select(item => new ImportedInterfaceRecord(item, DeserializeRequestSnapshot(item.RequestSnapshotJson)))
-                .Where(item => IsImportedInterface(item.Snapshot))
+                // 交付包按来源标识更新，不参与按方法与路径执行的文档同步。
+                .Where(item => item.Snapshot.EndpointId.StartsWith(ImportedEndpointKeyPrefix, StringComparison.OrdinalIgnoreCase))
                 .ToDictionary(item => item.Snapshot.EndpointId, StringComparer.OrdinalIgnoreCase);
             var importedInterfaceIds = importedInterfaces.Values
                 .Select(item => item.Id)
@@ -236,7 +237,6 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             {
                 if (explicitlyPreservedEndpointIds.Contains(removedInterface.Snapshot.EndpointId))
                 {
-                    upserts.Add(BuildPreservedImportedInterfaceEntity(removedInterface, preserveImportedIdentity: true));
                     continue;
                 }
 
@@ -254,7 +254,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
                 var endpointKey = BuildImportedEndpointKey(endpoint);
                 importedInterfaces.TryGetValue(endpointKey, out var existingInterface);
 
-                upserts.Add(BuildImportedInterfaceEntity(projectId, endpoint, endpointKey, existingInterface?.Id));
+                upserts.Add(BuildImportedInterfaceEntity(projectId, endpoint, endpointKey, existingInterface));
             }
 
             return (deletedIds, upserts);
@@ -286,6 +286,8 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
         }
 
         var duplicate = ToDto(source);
+        // 导入接口的副本是独立草稿，不能与原接口共用下次同步的标识。
+        var detach = duplicate.EntryType == "http-interface" && IsImportedInterface(duplicate.RequestSnapshot);
         var duplicateEntity = ToEntity(new RequestCaseDto
         {
             Id = Guid.NewGuid().ToString("N"),
@@ -294,10 +296,10 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             Name = $"{duplicate.Name}_copy",
             GroupName = duplicate.GroupName,
             FolderPath = duplicate.FolderPath,
-            ParentId = duplicate.ParentId,
+            ParentId = detach ? string.Empty : duplicate.ParentId,
             Tags = duplicate.Tags,
             Description = duplicate.Description,
-            RequestSnapshot = duplicate.RequestSnapshot,
+            RequestSnapshot = detach ? BuildDetachedSnapshot(duplicate.RequestSnapshot) : duplicate.RequestSnapshot,
             UpdatedAt = DateTime.UtcNow
         });
 
@@ -329,9 +331,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
         return $"{ImportedEndpointKeyPrefix}{method} {path}";
     }
 
-    private RequestCaseEntity BuildPreservedImportedInterfaceEntity(
-        ImportedInterfaceRecord requestCase,
-        bool preserveImportedIdentity = false)
+    private RequestCaseEntity BuildPreservedImportedInterfaceEntity(ImportedInterfaceRecord requestCase)
     {
         return new RequestCaseEntity
         {
@@ -341,14 +341,10 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             Name = requestCase.Name,
             GroupName = requestCase.GroupName,
             FolderPath = requestCase.FolderPath,
-            ParentId = preserveImportedIdentity
-                ? requestCase.Snapshot.EndpointId
-                : BuildPreservedInterfaceParentId(requestCase.Id),
+            ParentId = BuildPreservedInterfaceParentId(requestCase.Id),
             TagsJson = requestCase.TagsJson,
             Description = requestCase.Description,
-            RequestSnapshotJson = _serializer.ToJson(preserveImportedIdentity
-                ? requestCase.Snapshot
-                : BuildDetachedSnapshot(requestCase.Snapshot)),
+            RequestSnapshotJson = _serializer.ToJson(BuildDetachedSnapshot(requestCase.Snapshot)),
             UpdatedAt = DateTime.UtcNow
         };
     }
@@ -370,32 +366,16 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             BodyMode = snapshot.BodyMode,
             BodyContent = snapshot.BodyContent,
             IgnoreSslErrors = snapshot.IgnoreSslErrors,
-            QueryParameters = snapshot.QueryParameters
-                .Select(item => new RequestKeyValueDto
-                {
-                    Name = item.Name,
-                    Value = item.Value
-                })
-                .ToList(),
-            PathParameters = snapshot.PathParameters
-                .Select(item => new RequestKeyValueDto
-                {
-                    Name = item.Name,
-                    Value = item.Value
-                })
-                .ToList(),
-            Headers = snapshot.Headers
-                .Select(item => new RequestKeyValueDto
-                {
-                    Name = item.Name,
-                    Value = item.Value
-                })
-                .ToList(),
+            QueryParameters = [.. snapshot.QueryParameters],
+            PathParameters = [.. snapshot.PathParameters],
+            Headers = [.. snapshot.Headers],
+            FormFields = [.. snapshot.FormFields],
             Auth = snapshot.Auth
         };
     }
 
-    private static RequestSnapshotDto BuildImportedSnapshot(ApiEndpointDto endpoint, string endpointKey)
+    private static RequestSnapshotDto BuildImportedSnapshot(ApiEndpointDto endpoint, string endpointKey,
+        RequestSnapshotDto? previous)
     {
         return new RequestSnapshotDto
         {
@@ -406,19 +386,38 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             Description = endpoint.Description,
             BodyMode = ResolveImportedBodyMode(endpoint),
             BodyContent = endpoint.RequestBodyTemplate,
-            Headers = endpoint.Parameters
-                .Where(item => item.ParameterType == RequestParameterKind.Header)
-                .Select(ToKeyValue)
-                .ToList(),
-            QueryParameters = endpoint.Parameters
-                .Where(item => item.ParameterType == RequestParameterKind.Query)
-                .Select(ToKeyValue)
-                .ToList(),
-            PathParameters = endpoint.Parameters
-                .Where(item => item.ParameterType == RequestParameterKind.Path)
-                .Select(ToKeyValue)
-                .ToList()
+            Headers = ImportParameters(endpoint, RequestParameterKind.Header, previous?.Headers),
+            QueryParameters = ImportParameters(endpoint, RequestParameterKind.Query, previous?.QueryParameters),
+            PathParameters = ImportParameters(endpoint, RequestParameterKind.Path, previous?.PathParameters)
         };
+    }
+
+    private static List<RequestKeyValueDto> ImportParameters(ApiEndpointDto endpoint, RequestParameterKind kind,
+        List<RequestKeyValueDto>? previous)
+    {
+        // 不同位置的同名参数互不影响。重复行按原顺序一一匹配，Header 名忽略大小写。
+        var comparer = kind == RequestParameterKind.Header ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var byName = previous?.Where(item => !string.IsNullOrEmpty(item.Name)).GroupBy(item => item.Name, comparer)
+            .ToDictionary(group => group.Key, group => new Queue<RequestKeyValueDto>(group), comparer);
+        var result = new List<RequestKeyValueDto>();
+        foreach (var parameter in endpoint.Parameters.Where(item => item.ParameterType == kind))
+        {
+            RequestKeyValueDto? old = null;
+            if (byName != null && byName.TryGetValue(parameter.Name, out var rows))
+                rows.TryDequeue(out old);
+
+            var incoming = parameter.Description ?? string.Empty;
+            var keep = old != null && (string.IsNullOrWhiteSpace(incoming)
+                || !string.Equals(old.Description ?? "", old.ImportedDescription ?? "", StringComparison.Ordinal));
+            result.Add(new RequestKeyValueDto
+            {
+                Name = parameter.Name,
+                Value = parameter.DefaultValue,
+                Description = keep ? old!.Description ?? string.Empty : incoming,
+                ImportedDescription = keep ? old!.ImportedDescription : incoming
+            });
+        }
+        return result;
     }
 
     private static string ResolveImportedBodyMode(ApiEndpointDto endpoint)
@@ -433,11 +432,12 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             : BodyModes.RawJson;
     }
 
-    private RequestCaseEntity BuildImportedInterfaceEntity(string projectId, ApiEndpointDto endpoint, string endpointKey, string? id)
+    private RequestCaseEntity BuildImportedInterfaceEntity(string projectId, ApiEndpointDto endpoint, string endpointKey,
+        ImportedInterfaceRecord? previous)
     {
         return new RequestCaseEntity
         {
-            Id = string.IsNullOrWhiteSpace(id) ? Guid.NewGuid().ToString("N") : id,
+            Id = previous?.Id ?? Guid.NewGuid().ToString("N"),
             ProjectId = projectId,
             EntryType = "http-interface",
             Name = endpoint.Name,
@@ -446,7 +446,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             ParentId = endpointKey,
             TagsJson = "[]",
             Description = endpoint.Description,
-            RequestSnapshotJson = _serializer.ToJson(BuildImportedSnapshot(endpoint, endpointKey)),
+            RequestSnapshotJson = _serializer.ToJson(BuildImportedSnapshot(endpoint, endpointKey, previous?.Snapshot)),
             UpdatedAt = DateTime.UtcNow
         };
     }
@@ -462,15 +462,6 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
         return string.Join('/',
             folderPath.Replace('\\', '/')
                 .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-    }
-
-    private static RequestKeyValueDto ToKeyValue(RequestParameterDto parameter)
-    {
-        return new RequestKeyValueDto
-        {
-            Name = parameter.Name,
-            Value = parameter.DefaultValue
-        };
     }
 
     private RequestCaseDto ToDto(RequestCaseEntity entity)

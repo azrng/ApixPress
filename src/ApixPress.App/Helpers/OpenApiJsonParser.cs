@@ -51,7 +51,7 @@ public static class OpenApiJsonParser
         foreach (var pathProperty in pathsElement.EnumerateObject())
         {
             var pathItem = pathProperty.Value;
-            var sharedParameters = ReadParameters(pathItem, BodyModes.None);
+            var sharedParameters = ReadParameters(pathItem, root);
 
             foreach (var operation in pathItem.EnumerateObject())
             {
@@ -78,10 +78,23 @@ public static class OpenApiJsonParser
 
                 endpoints.Add(endpoint);
 
-                foreach (var parameter in sharedParameters.Concat(ReadParameters(operationElement, requestBody.Mode)))
+                var local = ReadParameters(operationElement, root);
+                // 操作级参数覆盖路径级同位置同名参数，避免多发一行并显示错误说明。
+                var inherited = sharedParameters.Where(shared => !local.Any(item =>
+                    item.ParameterType == shared.ParameterType && string.Equals(item.Name, shared.Name,
+                        item.ParameterType == RequestParameterKind.Header ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)));
+                var all = inherited.Concat(local).ToList();
+                if (requestBody.Mode == BodyModes.RawJson && !all.Any(item => item.ParameterType == RequestParameterKind.Header
+                        && item.Name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)))
                 {
-                    parameters.Add(parameter with { EndpointId = endpointId });
+                    all.Add(new ParameterSeed
+                    {
+                        ParameterType = RequestParameterKind.Header, Name = "Content-Type", DefaultValue = "application/json",
+                        Description = "根据 OpenAPI requestBody 自动补充"
+                    });
                 }
+                foreach (var parameter in all)
+                    parameters.Add(parameter with { EndpointId = endpointId });
             }
         }
 
@@ -319,13 +332,15 @@ public static class OpenApiJsonParser
         return string.Empty;
     }
 
-    private static IEnumerable<ParameterSeed> ReadParameters(JsonElement element, string requestBodyMode)
+    private static List<ParameterSeed> ReadParameters(JsonElement element, JsonElement root)
     {
         var result = new List<ParameterSeed>();
         if (element.TryGetProperty("parameters", out var parametersElement) && parametersElement.ValueKind == JsonValueKind.Array)
         {
-            foreach (var parameter in parametersElement.EnumerateArray())
+            foreach (var source in parametersElement.EnumerateArray())
             {
+                var parameter = ResolveParameterReference(source, root);
+                if (parameter.ValueKind != JsonValueKind.Object) continue;
                 var name = parameter.TryGetProperty("name", out var nameElement) && nameElement.ValueKind == JsonValueKind.String
                     ? nameElement.GetString() ?? string.Empty
                     : string.Empty;
@@ -357,29 +372,51 @@ public static class OpenApiJsonParser
                     ParameterType = kind.Value,
                     Name = name,
                     DefaultValue = ResolveParameterDefaultValue(parameter),
-                    Description = parameter.TryGetProperty("description", out var description) && description.ValueKind == JsonValueKind.String
-                        ? description.GetString() ?? string.Empty
-                        : string.Empty,
+                    Description = ReadParameterDescription(source, parameter, root),
                     Required = parameter.TryGetProperty("required", out var required)
                                && required.ValueKind == JsonValueKind.True
                 });
             }
         }
 
-        if (requestBodyMode == BodyModes.RawJson)
-        {
-            result.Add(new ParameterSeed
-            {
-                EndpointId = string.Empty,
-                ParameterType = RequestParameterKind.Header,
-                Name = "Content-Type",
-                DefaultValue = "application/json",
-                Description = "根据 OpenAPI requestBody 自动补充",
-                Required = false
-            });
-        }
-
         return result;
+    }
+
+    private static JsonElement ResolveParameterReference(JsonElement parameter, JsonElement root)
+    {
+        // 只解析本文档内的 Swagger 2 / OpenAPI 3 参数引用，限制循环引用的深度。
+        for (var depth = 0; TryGetSchemaReference(parameter, out var reference); depth++)
+        {
+            if (depth >= 16) return default;
+            const string prefix = "#/components/parameters/";
+            const string legacy = "#/parameters/";
+            var parent = root;
+            string key;
+            if (reference.StartsWith(prefix, StringComparison.Ordinal)
+                && root.TryGetProperty("components", out parent))
+                key = reference[prefix.Length..];
+            else if (reference.StartsWith(legacy, StringComparison.Ordinal))
+                key = reference[legacy.Length..];
+            else return default;
+
+            key = Uri.UnescapeDataString(key).Replace("~1", "/").Replace("~0", "~");
+            if (parent.ValueKind != JsonValueKind.Object || !parent.TryGetProperty("parameters", out var definitions)
+                || definitions.ValueKind != JsonValueKind.Object || !definitions.TryGetProperty(key, out parameter))
+                return default;
+        }
+        return parameter;
+    }
+
+    private static string ReadParameterDescription(JsonElement source, JsonElement parameter, JsonElement root)
+    {
+        static string? Read(JsonElement item) =>
+            item.ValueKind == JsonValueKind.Object && item.TryGetProperty("description", out var text)
+            && text.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(text.GetString())
+                ? text.GetString() : null;
+
+        if ((Read(source) ?? Read(parameter)) is { } description) return description;
+        if (!parameter.TryGetProperty("schema", out var schema)) return string.Empty;
+        return Read(schema) ?? Read(ResolveSchemaReference(schema, root)) ?? string.Empty;
     }
 
     private static string BuildFormBodyTemplate(JsonElement content, JsonElement root)

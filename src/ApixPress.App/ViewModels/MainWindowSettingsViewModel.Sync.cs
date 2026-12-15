@@ -65,12 +65,13 @@ public sealed partial class MainWindowSettingsViewModel
     private string syncLastError = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasSyncSnapshots))]
+    [NotifyPropertyChangedFor(nameof(SyncSnapshotsEmptyText))]
     private bool isSyncSnapshotsLoaded;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowSyncSnapshotsError))]
     [NotifyPropertyChangedFor(nameof(ShowSyncSnapshotsEmpty))]
+    [NotifyPropertyChangedFor(nameof(IsSyncBusy))]
     private bool isSyncSnapshotsLoading;
 
     [ObservableProperty]
@@ -79,16 +80,23 @@ public sealed partial class MainWindowSettingsViewModel
     private string syncSnapshotsErrorText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSyncBusy))]
     private bool isTestingSyncConnection;
 
     [ObservableProperty]
     private string syncConnectionStatusText = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSyncWriting), nameof(IsSyncBusy))]
     private bool isUploadingSync;
 
     [ObservableProperty]
-    private bool isPullingSync;
+    [NotifyPropertyChangedFor(nameof(IsSyncWriting), nameof(IsSyncBusy))]
+    private bool isChangingSyncSnapshot;
+
+    public bool IsSyncWriting => IsUploadingSync || IsChangingSyncSnapshot;
+
+    public bool IsSyncBusy => IsSyncWriting || IsTestingSyncConnection || IsSyncSnapshotsLoading;
 
     [ObservableProperty]
     private bool isSyncConfirmOpen;
@@ -118,8 +126,11 @@ public sealed partial class MainWindowSettingsViewModel
 
     public bool HasSyncSnapshots => SyncSnapshotItems.Count > 0;
 
-    /// <summary>快照区错误占位可见（有错误文案、不在加载且列表无行）。</summary>
-    public bool ShowSyncSnapshotsError => !IsSyncSnapshotsLoading && !string.IsNullOrEmpty(SyncSnapshotsErrorText) && !HasSyncSnapshots;
+    public string SyncSnapshotsEmptyText => IsSyncSnapshotsLoaded
+        ? "云端暂无历史快照。"
+        : "填写凭据后，点击「刷新」读取云端快照。";
+
+    public bool ShowSyncSnapshotsError => !IsSyncSnapshotsLoading && !string.IsNullOrEmpty(SyncSnapshotsErrorText);
 
     /// <summary>快照区空态占位可见（非加载、无错误、无行项）。</summary>
     public bool ShowSyncSnapshotsEmpty => !IsSyncSnapshotsLoading && string.IsNullOrEmpty(SyncSnapshotsErrorText) && !HasSyncSnapshots;
@@ -141,13 +152,60 @@ public sealed partial class MainWindowSettingsViewModel
 
     public ObservableCollection<SyncSnapshotItemViewModel> SyncSnapshotItems { get; } = [];
 
-    partial void OnSyncEnabledChanged(bool value) => TriggerShellSettingsSave();
+    [ObservableProperty]
+    private bool syncServerChanged;
 
-    partial void OnSyncUrlChanged(string value) => TriggerShellSettingsSave();
+    partial void OnSyncEnabledChanged(bool value)
+    {
+        if (value && !_isApplyingShellSettings)
+            SyncServerChanged = false;
+        TriggerShellSettingsSave();
+    }
 
-    partial void OnSyncUserChanged(string value) => TriggerShellSettingsSave();
+    partial void OnSyncUrlChanged(string? oldValue, string newValue)
+    {
+        if (_isApplyingShellSettings || IsDisposed)
+            return;
 
-    partial void OnSyncTokenChanged(string value) => TriggerShellSettingsSave();
+        // 同站点目录调整保留定时备份。编辑途中地址暂时无效时，也要先暂停以免沿用旧密码。
+        if ((SyncEnabled || !string.IsNullOrEmpty(SyncToken))
+            && Uri.TryCreate(oldValue, UriKind.Absolute, out var previous) && previous.Host.Length > 0
+            && (!Uri.TryCreate(newValue, UriKind.Absolute, out var next)
+                || Uri.Compare(previous, next, UriComponents.SchemeAndServer, UriFormat.UriEscaped,
+                    StringComparison.OrdinalIgnoreCase) != 0))
+        {
+            SyncServerChanged = true;
+            SyncEnabled = false;
+        }
+
+        SyncCredentialsChanged();
+    }
+
+    partial void OnSyncUserChanged(string value) => SyncCredentialsChanged();
+
+    partial void OnSyncTokenChanged(string value) => SyncCredentialsChanged();
+
+    private void SyncCredentialsChanged()
+    {
+        if (_isApplyingShellSettings || IsDisposed)
+            return;
+
+        // 输入期间不向新地址发送旧凭据，等用户刷新或重新进入云同步页。
+        CancelSyncOperations();
+        IsSyncSnapshotsLoading = false;
+        IsTestingSyncConnection = false;
+        CancelSyncConfirm();
+        SyncConfirmMessage = string.Empty;
+        SyncConnectionStatusText = string.Empty;
+        SyncSnapshotsErrorText = string.Empty;
+        SyncSnapshotItems.Clear();
+        IsSyncSnapshotsLoaded = false;
+        NotifySnapshotCollectionChanged();
+        SyncLastAt = string.Empty;
+        SyncLastError = string.Empty;
+        SyncLastOk = false;
+        TriggerShellSettingsSave();
+    }
 
     partial void OnSyncBackupKeyChanged(string value) => TriggerShellSettingsSave();
 
@@ -178,16 +236,21 @@ public sealed partial class MainWindowSettingsViewModel
 
     private void OnAutoSyncCompleted(bool ok, string message)
     {
-        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
         {
             if (IsDisposed)
-            {
                 return;
-            }
 
-            SyncLastAt = DateTime.Now.ToString("O");
-            SyncLastOk = ok;
-            SyncLastError = ok ? string.Empty : message;
+            // 广播到达时可能尚在保存新凭据，只显示与当前表单匹配的已落盘结果。
+            var saved = await _appShellSettingsService.LoadAsync(CancellationToken.None);
+            if (IsDisposed || saved.Data is not { } current || current.SyncUrl != SyncUrl.Trim()
+                || current.SyncUser != SyncUser.Trim() || current.SyncToken != SyncToken
+                || string.IsNullOrEmpty(current.SyncLastAt) || current.SyncLastOk != ok)
+                return;
+
+            SyncLastAt = current.SyncLastAt;
+            SyncLastOk = current.SyncLastOk;
+            SyncLastError = current.SyncLastError;
             PublishStatus($"云同步：{message}");
         });
     }
@@ -195,7 +258,8 @@ public sealed partial class MainWindowSettingsViewModel
     /// <summary>由 LoadShellSettingsAsync 在 _isApplyingShellSettings 保护下调用：回填凭据与状态。</summary>
     internal void ApplySyncSettings(AppShellSettingsDto settings)
     {
-        SyncEnabled = settings.SyncEnabled;
+        SyncServerChanged = settings.SyncServerChanged;
+        SyncEnabled = settings.SyncEnabled && !SyncServerChanged;
         SyncUrl = settings.SyncUrl;
         SyncUser = settings.SyncUser;
         SyncToken = settings.SyncToken;
@@ -219,7 +283,8 @@ public sealed partial class MainWindowSettingsViewModel
         }
 
         CurrentSettingsSection = SyncSection;
-        if (!IsSyncSnapshotsLoaded && !IsSyncSnapshotsLoading && !string.IsNullOrWhiteSpace(SyncUrl))
+        if (!SyncServerChanged && !IsSyncSnapshotsLoaded && !IsSyncBusy && !string.IsNullOrWhiteSpace(SyncUrl)
+            && !string.IsNullOrWhiteSpace(SyncUser) && !string.IsNullOrWhiteSpace(SyncToken))
         {
             _ = RefreshSyncSnapshotsAsync();
         }
@@ -239,7 +304,7 @@ public sealed partial class MainWindowSettingsViewModel
     [RelayCommand]
     private async Task TestSyncConnectionAsync()
     {
-        if (IsTestingSyncConnection || IsDisposed)
+        if (IsSyncBusy || IsDisposed)
         {
             return;
         }
@@ -250,24 +315,27 @@ public sealed partial class MainWindowSettingsViewModel
         try
         {
             var result = await _syncService.TestConnectionAsync(BuildSyncRequest(), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             SyncConnectionStatusText = result.IsSuccess
                 ? "连接成功。"
                 : $"连接失败：{result.Message}";
         }
         catch (OperationCanceledException)
         {
-            SyncConnectionStatusText = string.Empty;
+            if (!cancellationToken.IsCancellationRequested)
+                SyncConnectionStatusText = string.Empty;
         }
         finally
         {
-            IsTestingSyncConnection = false;
+            if (!cancellationToken.IsCancellationRequested)
+                IsTestingSyncConnection = false;
         }
     }
 
     [RelayCommand]
     private async Task UploadNowAsync()
     {
-        if (IsUploadingSync || IsDisposed)
+        if (IsSyncBusy || IsDisposed)
         {
             return;
         }
@@ -283,6 +351,7 @@ public sealed partial class MainWindowSettingsViewModel
         try
         {
             var result = await _syncService.UploadAsync(BuildSyncRequest(), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (result.IsSuccess && result.Data is { } snapshot)
             {
                 SyncLastAt = snapshot.UploadedAt.ToString("O");
@@ -290,7 +359,7 @@ public sealed partial class MainWindowSettingsViewModel
                 SyncLastError = string.Empty;
                 TriggerShellSettingsSave();
                 SyncSnapshotItems.Insert(0, new SyncSnapshotItemViewModel(this, snapshot));
-                IsSyncSnapshotsLoaded = true;
+                SyncSnapshotsErrorText = string.Empty;
                 NotifySnapshotCollectionChanged();
                 SyncConnectionStatusText = $"备份完成：{snapshot.Name}";
                 PublishStatus($"云同步：备份完成 {snapshot.UploadedAt:HH:mm:ss}");
@@ -306,7 +375,8 @@ public sealed partial class MainWindowSettingsViewModel
         }
         catch (OperationCanceledException)
         {
-            SyncConnectionStatusText = "备份已取消。";
+            if (!cancellationToken.IsCancellationRequested)
+                SyncConnectionStatusText = "备份已取消。";
         }
         finally
         {
@@ -319,17 +389,19 @@ public sealed partial class MainWindowSettingsViewModel
 
     private async Task LoadSnapshotsCoreAsync()
     {
-        if (IsSyncSnapshotsLoading || IsDisposed)
+        if (IsSyncBusy || IsDisposed)
         {
             return;
         }
 
+        CancelSyncConfirm();
         IsSyncSnapshotsLoading = true;
         SyncSnapshotsErrorText = string.Empty;
         var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _syncCancellationTokenSource).Token;
         try
         {
             var result = await _syncService.ListAsync(BuildSyncRequest(), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             if (result.IsSuccess)
             {
                 SyncSnapshotItems.Clear();
@@ -351,15 +423,21 @@ public sealed partial class MainWindowSettingsViewModel
         }
         finally
         {
-            IsSyncSnapshotsLoading = false;
-            NotifySnapshotCollectionChanged();
+            if (!cancellationToken.IsCancellationRequested)
+            {
+                IsSyncSnapshotsLoading = false;
+                NotifySnapshotCollectionChanged();
+            }
         }
     }
+
+    private bool CanActOnSnapshot(SyncSnapshotDto snapshot) =>
+        !IsDisposed && !IsSyncBusy && SyncSnapshotItems.Any(item => ReferenceEquals(item.Snapshot, snapshot));
 
     /// <summary>快照行「拉取」入口：进入卡片内确认浮层（不直接执行）。</summary>
     internal Task RequestPullAsync(SyncSnapshotDto snapshot)
     {
-        if (IsPullingSync || IsDisposed)
+        if (!CanActOnSnapshot(snapshot))
         {
             return Task.CompletedTask;
         }
@@ -376,7 +454,7 @@ public sealed partial class MainWindowSettingsViewModel
     /// <summary>快照行「删除」入口：进入卡片内确认浮层。</summary>
     internal Task RequestDeleteAsync(SyncSnapshotDto snapshot)
     {
-        if (IsDisposed)
+        if (!CanActOnSnapshot(snapshot))
         {
             return Task.CompletedTask;
         }
@@ -400,25 +478,27 @@ public sealed partial class MainWindowSettingsViewModel
     [RelayCommand]
     private async Task ConfirmSyncActionAsync()
     {
-        if (!IsSyncConfirmOpen || PendingSyncSnapshot is not { } snapshot || IsDisposed)
+        if (!IsSyncConfirmOpen || PendingSyncSnapshot is not { } snapshot || !CanActOnSnapshot(snapshot))
         {
             return;
         }
 
-        IsSyncConfirmOpen = false;
-        var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _syncCancellationTokenSource).Token;
-        if (IsSyncConfirmPull)
+        CancelSyncConfirm();
+        SyncSnapshotsErrorText = string.Empty;
+        if (IsSyncConfirmPull && string.IsNullOrWhiteSpace(SyncBackupKey))
         {
-            if (string.IsNullOrWhiteSpace(SyncBackupKey))
-            {
-                SyncSnapshotsErrorText = "拉取前请先设置备份口令。";
-                return;
-            }
+            SyncSnapshotsErrorText = "拉取前请先设置备份口令。";
+            return;
+        }
 
-            IsPullingSync = true;
-            try
+        IsChangingSyncSnapshot = true;
+        var cancellationToken = CancellationTokenSourceHelper.Refresh(ref _syncCancellationTokenSource).Token;
+        try
+        {
+            if (IsSyncConfirmPull)
             {
                 var result = await _syncService.PullAsync(BuildSyncRequest(snapshot.Name), cancellationToken);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (result.IsSuccess && result.Data is { } restore)
                 {
                     SyncRollbackSnapshotName = restore.RollbackSnapshotName;
@@ -429,19 +509,12 @@ public sealed partial class MainWindowSettingsViewModel
                 {
                     SyncSnapshotsErrorText = $"拉取失败：{result.Message}（本机数据未被改动）";
                 }
+                return;
             }
-            catch (OperationCanceledException)
-            {
-            }
-            finally
-            {
-                IsPullingSync = false;
-            }
-        }
-        else
-        {
-            var result = await _syncService.DeleteAsync(BuildSyncRequest(snapshot.Name), cancellationToken);
-            if (result.IsSuccess)
+
+            var resultDelete = await _syncService.DeleteAsync(BuildSyncRequest(snapshot.Name), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (resultDelete.IsSuccess)
             {
                 var item = SyncSnapshotItems.FirstOrDefault(x => x.Snapshot.Name == snapshot.Name);
                 if (item is not null)
@@ -452,11 +525,16 @@ public sealed partial class MainWindowSettingsViewModel
             }
             else
             {
-                SyncSnapshotsErrorText = $"删除失败：{result.Message}";
+                SyncSnapshotsErrorText = $"删除失败：{resultDelete.Message}";
             }
         }
-
-        PendingSyncSnapshot = null;
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            IsChangingSyncSnapshot = false;
+        }
     }
 
     [RelayCommand]

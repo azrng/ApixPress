@@ -25,6 +25,16 @@ internal static class FormatEndpoints
             .WithSummary("返回示例 JSON")
             .WithDescription("含中文、嵌套对象与数组的示例，用于响应预览与格式化测试");
 
+        app.MapGet("/files/pdf", () => Results.File(SampleFiles.Pdf, "application/pdf", "联调报告.pdf"))
+            .WithTags("响应格式")
+            .WithSummary("下载单页 PDF 文档")
+            .Produces<Stream>(StatusCodes.Status200OK, "application/pdf");
+
+        app.MapGet("/files/zip", () => Results.File(SampleFiles.Zip, "application/zip", "联调样例.zip"))
+            .WithTags("响应格式")
+            .WithSummary("下载 ZIP 附件")
+            .Produces<Stream>(StatusCodes.Status200OK, "application/zip");
+
         app.MapGet("/xml", () => Results.Text(SampleXml, "application/xml"))
             .WithTags("响应格式")
             .WithSummary("返回示例 XML")

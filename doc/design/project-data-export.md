@@ -3,7 +3,7 @@ doc_id: DES-T063
 doc_type: design
 module: project-data
 status: implemented
-last_updated: 2026-09-25
+last_updated: 2026-12-12
 requirement_doc: ../requirements/project-data-export.md
 contract_doc: ../contracts/project-data-export.md
 ---
@@ -187,3 +187,13 @@ Error:   +----------------------------------------------------------------+
 3. 环境变量与交付内容不脱敏（沿用请求用例交付清单“不改变当前显示方式”的确认）；请求历史按现有 `RequestHistoryItemDto` 原样（含响应快照）进入备份，默认不勾选。
 
 实现边界：备份包新增 `Environments` / `History` 可选字段，schema 保持 `v1`，旧备份缺字段按空集合兼容；现有备份导入链路继续只恢复接口与请求用例，环境与历史的备份恢复不在本次范围。最终字段以 `ProjectDataExportFormat(s)`、`ProjectDataExportRequestDto`、`ProjectDataExportSettingsDto`、`IProjectDataHtmlRenderer`、`IProjectDataMarkdownRenderer` 等代码契约为准。
+
+## 9. 备份恢复（T166）
+
+预览与执行共用包校验。无可恢复接口、版本缺失、标识重复、请求快照缺失或用例引用无效时，停止导入并给出原因。接口按方法与路径匹配，原项目恢复可复用原记录。跨项目恢复时在目标项目内分配主键，用例按 `backup:<来源项目 ID>` 和来源用例 ID 识别重复导入，独立于交付包的冲突决策。
+
+先在内存中建立父子关系，再由 `SaveDocumentGraphAsync` 在同一事务中替换冲突文档、写入接口参数、完整快照与子用例。提交后重新读取项目列表。后续刷新文档时保留包内快照，避免由请求体模板重建时丢失禁用字段和文件引用。
+
+## 10. 跳过同名接口（T167）
+
+选择“跳过同名接口”时，备份、OpenAPI 和 Postman 导入在写入前重新查询当前项目，按预览的请求方法与路径排除冲突项。保留旧接口的文档、参数和用例，即使备份把已有用例挂到新接口下，也不改变目标项目中的归属。若全部跳过，显示提示并保留当前环境地址。若过滤后又出现写入冲突，事务中止并提示重新预览。

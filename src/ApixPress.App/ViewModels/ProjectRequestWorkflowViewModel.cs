@@ -157,6 +157,8 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
                 InterfaceRoot = root,
                 TemporaryCredential = temporaryCredential
             }, ReportHeadersAsync, cancellationToken);
+            // 取消或标签关闭时，尚未交给响应区的临时文件也要立即释放。
+            using var pendingResponse = result.Data;
             cancellationToken.ThrowIfCancellationRequested();
             if (result.Code is "request_auth_invalid" or "request_auth_key_invalid")
             {

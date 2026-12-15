@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:views="using:ApixPress.App.Views.Controls"
+             x:Class="ApixPress.App.Views.Controls.ResponseVariableDialogView"
+             x:DataType="vm:ResponseToolsViewModel">
+  <Border Classes="PanelCard" Width="410" Padding="{StaticResource Pad.5}">
+    <StackPanel Spacing="{StaticResource Space.3}" IsEnabled="{Binding !Saving}">
+      <TextBlock Classes="SectionTitle" Text="保存为环境变量" />
+      <TextBlock Text="{Binding EnvironmentLabel}" />
+      <TextBlock Classes="CaptionText" Text="{Binding Field.Path}" TextWrapping="Wrap" />
+      <TextBox Classes="SectionInput" Text="{Binding VariableName}" PlaceholderText="变量名" AutomationProperties.Name="变量名" />
+      <TextBlock Text="变量值   ••••••••" />
+      <TextBlock Classes="CaptionText" Text="环境变量可能随项目导出" />
+      <CheckBox Content="覆盖当前环境中的同名变量" IsChecked="{Binding Overwrite}" IsVisible="{Binding HasConflict}" />
+      <TextBlock Classes="DialogDangerText" Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
+        <Button Classes="DialogSecondaryButton" Content="取消" Command="{Binding CancelVariableCommand}" IsCancel="True" />
+        <Button Classes="DialogPrimaryButton" Content="保存" Command="{Binding SaveVariableCommand}" IsDefault="True" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

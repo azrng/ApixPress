@@ -136,7 +136,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
     private readonly IRequestHistoryService _requestHistoryService;
     private readonly ISystemDataService _systemDataService;
     private readonly IProjectWorkspaceService _projectWorkspaceService;
-    private readonly IApplicationUpdateService _applicationUpdateService;
     private readonly IApiWorkspaceService _apiWorkspaceService;
     private readonly IFilePickerService _filePickerService;
     private readonly IAppNotificationService _appNotificationService;
@@ -179,7 +178,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
         _systemDataService = systemDataService;
         _projectWorkspaceService = projectWorkspaceService;
         _environmentVariableService = environmentVariableService;
-        _applicationUpdateService = applicationUpdateService;
         _apiWorkspaceService = apiWorkspaceService;
         _filePickerService = filePickerService;
         _appNotificationService = appNotificationService;
@@ -254,7 +252,6 @@ public partial class MainWindowViewModel : ViewModelBase, IDialogContext
     public string CurrentProjectSummary => ActiveProjectTab?.Summary.ProjectSummary ?? "在首页选择项目后，会以新的标签页打开快捷请求工作区。";
     public string CurrentEnvironmentLabel => ActiveProjectTab?.Summary.CurrentEnvironmentLabel ?? "未选择环境";
     public string BrowserStatusText => string.Empty;
-    public string RuntimeStackText { get; } = ".NET 10 / Avalonia 12 / Ursa 2";
     public string WindowMaximizeGlyph => IsWindowMaximized ? "\u2750" : "\u25A1";
 
     [ObservableProperty]

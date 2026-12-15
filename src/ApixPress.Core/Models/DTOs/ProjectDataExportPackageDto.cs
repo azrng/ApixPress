@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ApixPress.App.Services.Interfaces;
 
 namespace ApixPress.App.Models.DTOs;
@@ -6,6 +7,7 @@ public sealed class ProjectDataExportPackageDto
 {
     public const string CurrentSchemaVersion = "apixpress.project-data.v1";
 
+    [JsonRequired]
     public string SchemaVersion { get; init; } = CurrentSchemaVersion;
     public DateTime ExportedAt { get; init; }
     public ProjectDataExportProjectDto Project { get; init; } = new();

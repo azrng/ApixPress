@@ -1,6 +1,6 @@
 # ApixPress.TestApi
 
-本地全格式 HTTP 测试服务器（.NET 10 Minimal API），用于在 ApixPress 中做真实请求联调。
+本地全格式 HTTP 测试服务器（.NET 11 Minimal API），用于在 ApixPress 中做真实请求联调。
 端点风格参考 httpbin，覆盖 ApixPress 调试功能涉及的各种请求/响应格式。
 
 ## 启动
@@ -38,6 +38,8 @@ dotnet run --project tools/ApixPress.TestApi
 | `/encoding/utf8` | 多语言 + Emoji 的 UTF-8 文本 |
 | `/gzip` `/brotli` | 压缩响应（验证自动解压与中文显示） |
 | `/problem/{code}` | RFC 9457 ProblemDetails 错误体 |
+| `/files/pdf` | 单页 PDF 附件，文件名为 `联调报告.pdf` |
+| `/files/zip` | ZIP 附件，文件名为 `联调样例.zip`，内含与 `/files/pdf` 相同的 `report.pdf` |
 
 ### 状态与网络行为
 | 端点 | 说明 |

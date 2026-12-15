@@ -927,6 +927,8 @@
 
   <!-- 对齐原型 body-modes：选择器压薄并与内容类型提示同行 -->
   <Style Selector="u|SelectionList.HttpBodyModeSelector">
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="Height" Value="36" />
     <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Subtle}" />
     <Setter Property="BorderThickness" Value="1" />
@@ -934,43 +936,21 @@
     <Setter Property="Padding" Value="3,2" />
   </Style>
 
-  <Style Selector="Border.HttpBodyModeOption">
-    <Setter Property="Padding" Value="10,3" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
-  </Style>
-
+  <!-- 选中底色交给 SelectionListItem，避免在内容上再画一层选中框。 -->
   <Style Selector="u|SelectionList.HttpBodyModeSelector u|SelectionListItem">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Height" Value="30" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
-  <Style Selector="u|SelectionList.HttpBodyModeSelector u|SelectionListItem:selected">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-
-  <Style Selector="u|SelectionList.HttpBodyModeSelector u|SelectionListItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="BorderThickness" Value="0" />
-  </Style>
-
-  <Style Selector="u|SelectionList.HttpBodyModeSelector u|SelectionListItem:selected Border.HttpBodyModeOption">
-    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Border}" />
-  </Style>
-
-  <Style Selector="u|SelectionList.HttpBodyModeSelector u|SelectionListItem:selected Border.HttpBodyModeOption TextBlock">
-    <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Text}" />
-  </Style>
-
-  <Style Selector="Border.HttpBodyModeOption TextBlock">
+  <Style Selector="TextBlock.HttpBodyModeOption">
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Grid.HttpBodyContentHost TextBlock.MissingFile">
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Danger}" />
   </Style>
 
   <Style Selector="TextBlock.HttpBodyModeHintText">
@@ -978,7 +958,7 @@
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Tertiary}" />
   </Style>
 
-  <Style Selector="Button.HttpJsonFormatButton">
+  <Style Selector="Button.HttpJsonFormatButton, Button.HttpBinaryButton">
     <Setter Property="Padding" Value="{StaticResource Pad.2}" />
     <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
@@ -1065,7 +1045,7 @@
       后约剩 128，MinHeight 超过可用高度会触发 Grid 亏空排列，拉伸子项按负偏移居中向上叠住选择器行
   -->
   <Style Selector="Grid.HttpBodyContentHost">
-    <Setter Property="MinHeight" Value="120" />
+    <Setter Property="MinHeight" Value="96" />
   </Style>
 
   <Style Selector="Border.HttpBodyEmptyState TextBlock">

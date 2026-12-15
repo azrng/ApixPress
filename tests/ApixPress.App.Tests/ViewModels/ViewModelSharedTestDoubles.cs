@@ -766,6 +766,10 @@ public static class ViewModelSharedTestDoubles
 
     public sealed class FakeFilePickerService : IFilePickerService
     {
+        public string? ResponseSavePath { get; set; }
+        public Task<string?> PickResponseSavePathAsync(string suggestedFileName, CancellationToken cancellationToken) =>
+            Task.FromResult(ResponseSavePath);
+
         public string? PickProjectDataPackageFileResult { get; set; }
         public string? SaveProjectDataExportFileResult { get; set; }
         public string? SaveHtmlDocumentFileResult { get; set; }
@@ -835,6 +839,7 @@ public static class ViewModelSharedTestDoubles
         public string SuggestedFileName { get; set; } = "apixpress-feedback-test.md";
         public string? SavedFilePath { get; private set; }
         public string? SavedMarkdown { get; private set; }
+        public TaskCompletionSource? BuildGate { get; set; }
 
         public void Reset()
         {
@@ -845,7 +850,7 @@ public static class ViewModelSharedTestDoubles
             SavedMarkdown = null;
         }
 
-        public Task<IResultModel<FeedbackReportDto>> BuildReportAsync(
+        public async Task<IResultModel<FeedbackReportDto>> BuildReportAsync(
             string currentAppVersion,
             FeedbackReportOptionsDto options,
             CancellationToken cancellationToken)
@@ -853,13 +858,15 @@ public static class ViewModelSharedTestDoubles
             LastVersion = currentAppVersion;
             LastOptions = options;
             BuildCallCount++;
-            return Task.FromResult<IResultModel<FeedbackReportDto>>(ResultModel<FeedbackReportDto>.Success(
-                new FeedbackReportDto
-                {
-                    Markdown = Markdown,
-                    SuggestedFileName = SuggestedFileName,
-                    LogDirectory = LogDirectory
-                }));
+            var report = new FeedbackReportDto
+            {
+                Markdown = Markdown,
+                SuggestedFileName = SuggestedFileName,
+                LogDirectory = LogDirectory
+            };
+            if (BuildGate is { } gate)
+                await gate.Task;
+            return ResultModel<FeedbackReportDto>.Success(report);
         }
 
         public Task<IResultModel<bool>> SaveReportAsync(string filePath, string markdown, CancellationToken cancellationToken)
@@ -892,6 +899,7 @@ public static class ViewModelSharedTestDoubles
         public ProjectDataExportRequestDto? LastRequest { get; private set; }
         public RequestCaseDeliveryRequestDto? LastRequestCaseDeliveryRequest { get; private set; }
         public RequestCaseDeliveryOptionsDto DeliveryOptions { get; set; } = new();
+        public List<RequestCaseDeliveryPreviewItemDto> DeliveryPreviewItems { get; set; } = [];
         public ProjectDataExportSettingsDto? LoadSettingsResult { get; set; }
         public List<(string ProjectId, ProjectDataExportSettingsDto Settings)> SavedSettings { get; } = [];
 
@@ -940,6 +948,7 @@ public static class ViewModelSharedTestDoubles
         {
             return Task.FromResult<IResultModel<RequestCaseDeliveryPreviewDto>>(ResultModel<RequestCaseDeliveryPreviewDto>.Success(new RequestCaseDeliveryPreviewDto
             {
+                Items = DeliveryPreviewItems,
                 FilePath = filePath
             }));
         }
@@ -987,7 +996,8 @@ public static class ViewModelSharedTestDoubles
             return Task.FromResult(PreviewImportResult);
         }
 
-        public Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath, CancellationToken cancellationToken)
+        public Task<IResultModel<ApiDocumentDto>> ImportPackageAsync(string projectId, string filePath,
+            CancellationToken cancellationToken, bool skipExisting = false)
         {
             LastImportProjectId = projectId;
             LastImportFilePath = filePath;
@@ -1098,6 +1108,8 @@ public static class ViewModelSharedTestDoubles
     public sealed class FakeSyncService : ISyncService
     {
         public SyncRequestDto? LastRequest { get; private set; }
+        public TaskCompletionSource? ListGate { get; set; }
+        public bool FailDelete { get; set; }
 
         /// <summary>非空时 UploadAsync 返回该失败（消息, 错误码）。</summary>
         public (string Message, string Code)? UploadFailure { get; set; }
@@ -1125,14 +1137,16 @@ public static class ViewModelSharedTestDoubles
             }));
         }
 
-        public Task<IResultModel<IReadOnlyList<SyncSnapshotDto>>> ListAsync(SyncRequestDto request, CancellationToken cancellationToken)
+        public async Task<IResultModel<IReadOnlyList<SyncSnapshotDto>>> ListAsync(SyncRequestDto request, CancellationToken cancellationToken)
         {
             LastRequest = request;
             IReadOnlyList<SyncSnapshotDto> snapshots =
             [
                 new SyncSnapshotDto { Name = "apixpress-20261210-213000.ape", UploadedAt = new DateTime(2026, 12, 10, 21, 30, 0), SizeBytes = 1_842_177 }
             ];
-            return Task.FromResult<IResultModel<IReadOnlyList<SyncSnapshotDto>>>(ResultModel<IReadOnlyList<SyncSnapshotDto>>.Success(snapshots));
+            if (ListGate is { } gate)
+                await gate.Task;
+            return ResultModel<IReadOnlyList<SyncSnapshotDto>>.Success(snapshots);
         }
 
         public Task<IResultModel<SyncRestoreResultDto>> PullAsync(SyncRequestDto request, CancellationToken cancellationToken)
@@ -1149,6 +1163,8 @@ public static class ViewModelSharedTestDoubles
         public Task<IResultModel<bool>> DeleteAsync(SyncRequestDto request, CancellationToken cancellationToken)
         {
             LastRequest = request;
+            if (FailDelete)
+                return Task.FromResult(ResultModel<bool>.Failure("没有权限", "denied"));
             return Task.FromResult(ResultModel<bool>.Success(true));
         }
     }

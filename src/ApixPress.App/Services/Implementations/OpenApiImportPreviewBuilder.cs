@@ -6,6 +6,12 @@ namespace ApixPress.App.Services.Implementations;
 
 internal static class OpenApiImportPreviewBuilder
 {
+    public static HashSet<string> BuildExistingEndpointKeys(IReadOnlyList<ApiProjectEndpointEntity> endpoints)
+    {
+        return endpoints.Select(item => BuildImportedEndpointKey(item.Method, item.Path))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     public static ApiImportPreviewDto Build(
         ParsedDocumentGraph graph,
         IReadOnlyList<ApiProjectEndpointEntity> existingEndpoints)
@@ -60,6 +66,11 @@ internal static class OpenApiImportPreviewBuilder
     public static string BuildImportedEndpointKey(RequestCaseDto requestCase)
     {
         return BuildImportedEndpointKey(requestCase.RequestSnapshot.Method, requestCase.RequestSnapshot.Url);
+    }
+
+    public static string BuildImportedEndpointKey(ApiEndpointEntity endpoint)
+    {
+        return BuildImportedEndpointKey(endpoint.Method, endpoint.Path);
     }
 
     public static string BuildImportedEndpointKey(string method, string path)

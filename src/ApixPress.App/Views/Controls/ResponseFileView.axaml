@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             x:Class="ApixPress.App.Views.Controls.ResponseFileView"
+             x:DataType="vm:ResponseFileViewModel">
+  <Grid RowDefinitions="Auto,*" RowSpacing="{StaticResource Space.2}">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{StaticResource Space.3}">
+      <StackPanel VerticalAlignment="Center" Spacing="{StaticResource Space.1}">
+        <TextBlock Text="{Binding Attachment.Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                   ToolTip.Tip="{Binding Attachment.Name}" />
+        <TextBlock Classes="CaptionText" TextTrimming="CharacterEllipsis"><Run Text="{Binding Attachment.ContentType}" /><Run Text="  ·  " /><Run Text="{Binding Attachment.Size}" /></TextBlock>
+      </StackPanel>
+      <TextBlock Grid.Column="1" Classes="CaptionText" MaxWidth="200" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Feedback}" Text="{Binding Feedback}" VerticalAlignment="Center" />
+      <Button Grid.Column="2" Classes="SecondaryButton" Content="另存为…" IsVisible="{Binding CanSaveAttachment}"
+              Command="{Binding SaveAttachmentCommand}" VerticalAlignment="Center" />
+    </Grid>
+    <Image Grid.Row="1" Source="{Binding ImagePreview}" Stretch="Uniform" StretchDirection="DownOnly"
+           AutomationProperties.Name="{Binding Attachment.Name}" />
+  </Grid>
+</UserControl>

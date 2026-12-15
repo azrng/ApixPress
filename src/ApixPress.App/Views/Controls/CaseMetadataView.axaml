@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ApixPress.App.ViewModels"
+             xmlns:views="using:ApixPress.App.Views.Controls"
+             x:Class="ApixPress.App.Views.Controls.CaseMetadataView"
+             x:DataType="vm:WorkbenchToolsViewModel">
+  <Border Classes="PanelCard" Width="424" Padding="{StaticResource Pad.5}">
+    <StackPanel Spacing="{StaticResource Space.3}">
+      <TextBlock Classes="SectionTitle" Text="保存用例" />
+      <TextBlock Classes="DialogFormLabel" Text="用例名称" />
+      <TextBox Classes="SectionInput" Text="{Binding CaseName}" PlaceholderText="请输入用例名称" />
+      <TextBlock Classes="DialogFormLabel" Text="分类" />
+      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" AutomationProperties.Name="用例分类" />
+      <TextBlock Classes="DialogFormLabel" Text="备注" />
+      <TextBox Classes="SectionInput" Text="{Binding Note}" AcceptsReturn="True" MinHeight="76" TextWrapping="Wrap" PlaceholderText="可选" />
+      <TextBlock Classes="DialogDangerText" Text="{Binding SaveError}" IsVisible="{Binding SaveError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="{StaticResource Space.2}">
+        <Button Classes="DialogSecondaryButton" Content="取消" Command="{Binding CancelCaseCommand}" />
+        <Button Classes="DialogPrimaryButton" Content="保存" Command="{Binding SaveCaseCommand}" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</UserControl>

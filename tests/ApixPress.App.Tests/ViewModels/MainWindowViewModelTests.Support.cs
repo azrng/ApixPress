@@ -32,7 +32,8 @@ public sealed partial class MainWindowViewModelTests
         ViewModelSharedTestDoubles.FakeDialogService? dialogService = null,
         ViewModelSharedTestDoubles.FakeFeedbackReportService? feedbackReportService = null,
         FakeFilePickerService? filePickerService = null,
-        ViewModelSharedTestDoubles.FakeClipboardService? clipboardService = null)
+        ViewModelSharedTestDoubles.FakeClipboardService? clipboardService = null,
+        ISyncService? syncService = null)
     {
         return new MainWindowViewModel(
             new FakeRequestExecutionService(),
@@ -52,7 +53,7 @@ public sealed partial class MainWindowViewModelTests
             new FakeProjectHttpSettingsService(),
             clipboardService ?? new ViewModelSharedTestDoubles.FakeClipboardService(),
             feedbackReportService ?? new ViewModelSharedTestDoubles.FakeFeedbackReportService(),
-            new ViewModelSharedTestDoubles.FakeSyncService(),
+            syncService ?? new ViewModelSharedTestDoubles.FakeSyncService(),
             new FakeWindowHostService(),
             dialogService ?? new ViewModelSharedTestDoubles.FakeDialogService());
     }
@@ -158,10 +159,7 @@ public sealed partial class MainWindowViewModelTests
 
     private sealed class FakeAppShellSettingsService : IAppShellSettingsService
     {
-        public AppShellSettingsDto CurrentSettings { get; set; } = new()
-        {
-            EnableUpdateReminder = false
-        };
+        public AppShellSettingsDto CurrentSettings { get; set; } = new();
 
         public Task<IResultModel<AppShellSettingsDto>> LoadAsync(CancellationToken cancellationToken)
         {
@@ -178,26 +176,7 @@ public sealed partial class MainWindowViewModelTests
             Func<AppShellSettingsDto, AppShellSettingsDto> update, CancellationToken cancellationToken) =>
             SaveAsync(update(CurrentSettings), cancellationToken);
 
-        private static AppShellSettingsDto CloneSettings(AppShellSettingsDto settings)
-        {
-            return new AppShellSettingsDto
-            {
-                StorageDirectoryPath = settings.StorageDirectoryPath,
-                RequestTimeoutMilliseconds = settings.RequestTimeoutMilliseconds,
-                ValidateSslCertificate = settings.ValidateSslCertificate,
-                AutoFollowRedirects = settings.AutoFollowRedirects,
-                SendNoCacheHeader = settings.SendNoCacheHeader,
-                EnableVerboseLogging = settings.EnableVerboseLogging,
-                EnableUpdateReminder = settings.EnableUpdateReminder,
-                SkinId = settings.SkinId,
-                BackgroundImageFileName = settings.BackgroundImageFileName,
-                BackgroundOverlayPercent = settings.BackgroundOverlayPercent,
-                BackgroundOnAdditionalPages = settings.BackgroundOnAdditionalPages,
-                AccentTheme = settings.AccentTheme,
-                FeedbackMaskNames = settings.FeedbackMaskNames,
-                FeedbackIncludeLogs = settings.FeedbackIncludeLogs
-            };
-        }
+        private static AppShellSettingsDto CloneSettings(AppShellSettingsDto settings) => settings with { };
     }
 
     private sealed class FakeApiWorkspaceService : IApiWorkspaceService
@@ -232,12 +211,14 @@ public sealed partial class MainWindowViewModelTests
             return Task.FromResult<IResultModel<ApiImportPreviewDto>>(ResultModel<ApiImportPreviewDto>.Failure("未实现"));
         }
 
-        public Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url, CancellationToken cancellationToken)
+        public Task<IResultModel<ApiDocumentDto>> ImportFromUrlAsync(string projectId, string url,
+            CancellationToken cancellationToken, bool skipExisting = false)
         {
             return Task.FromResult<IResultModel<ApiDocumentDto>>(ResultModel<ApiDocumentDto>.Failure("未实现"));
         }
 
-        public Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath, CancellationToken cancellationToken)
+        public Task<IResultModel<ApiDocumentDto>> ImportFromFileAsync(string projectId, string filePath,
+            CancellationToken cancellationToken, bool skipExisting = false)
         {
             return Task.FromResult<IResultModel<ApiDocumentDto>>(ResultModel<ApiDocumentDto>.Failure("未实现"));
         }
@@ -270,15 +251,21 @@ public sealed partial class MainWindowViewModelTests
 
         public int PrepareCalls { get; private set; }
 
+        public TaskCompletionSource? CheckGate { get; init; }
+
+        public TaskCompletionSource? DownloadGate { get; init; }
+
         public int ApplyCalls { get; private set; }
 
-        public Task<IResultModel<AppUpdateCheckResultDto>> CheckForUpdatesAsync(string currentVersion, CancellationToken cancellationToken)
+        public async Task<IResultModel<AppUpdateCheckResultDto>> CheckForUpdatesAsync(string currentVersion, CancellationToken cancellationToken)
         {
             CheckCalls++;
-            return Task.FromResult<IResultModel<AppUpdateCheckResultDto>>(ResultModel<AppUpdateCheckResultDto>.Success(CheckResult));
+            if (CheckGate is not null)
+                await CheckGate.Task.WaitAsync(cancellationToken);
+            return ResultModel<AppUpdateCheckResultDto>.Success(CheckResult);
         }
 
-        public Task<IResultModel<AppUpdateStagedPackageDto>> PrepareUpdatePackageAsync(
+        public async Task<IResultModel<AppUpdateStagedPackageDto>> PrepareUpdatePackageAsync(
             AppUpdateCheckResultDto updateInfo,
             IProgress<AppUpdateProgressDto>? progress,
             CancellationToken cancellationToken)
@@ -286,7 +273,7 @@ public sealed partial class MainWindowViewModelTests
             PrepareCalls++;
             if (PrepareResult is not null)
             {
-                return Task.FromResult(PrepareResult);
+                return PrepareResult;
             }
 
             var workspaceDirectory = Path.Combine(Path.GetTempPath(), "ApixPress-update-fake-tests");
@@ -296,7 +283,18 @@ public sealed partial class MainWindowViewModelTests
                 ReceivedBytes = 1024,
                 TotalBytes = 2048
             });
-            return Task.FromResult(ResultModel<AppUpdateStagedPackageDto>.Success(new AppUpdateStagedPackageDto
+            if (DownloadGate is not null)
+            {
+                try
+                {
+                    await DownloadGate.Task.WaitAsync(cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    return ResultModel<AppUpdateStagedPackageDto>.Failure("更新已取消。", "app_update_cancelled");
+                }
+            }
+            return ResultModel<AppUpdateStagedPackageDto>.Success(new AppUpdateStagedPackageDto
             {
                 WorkspaceDirectory = workspaceDirectory,
                 PackageFilePath = Path.Combine(workspaceDirectory, "package.zip"),
@@ -304,7 +302,7 @@ public sealed partial class MainWindowViewModelTests
                 TargetDirectory = Path.GetTempPath(),
                 RestartExecutablePath = Path.Combine(Path.GetTempPath(), "ApixPress.exe"),
                 TargetVersion = updateInfo.LatestVersion
-            }));
+            });
         }
 
         public Task<IResultModel<bool>> ApplyStagedUpdateAsync(AppUpdateStagedPackageDto stagedPackage, CancellationToken cancellationToken)

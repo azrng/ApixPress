@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace ApixPress.App.Models.DTOs;
 
 public sealed class ProjectDataExportEntryDto
@@ -9,6 +11,7 @@ public sealed class ProjectDataExportEntryDto
     public string ParentId { get; init; } = string.Empty;
     public List<string> Tags { get; init; } = [];
     public string Description { get; init; } = string.Empty;
+    [JsonRequired]
     public RequestSnapshotDto RequestSnapshot { get; init; } = new();
     public DateTime UpdatedAt { get; init; }
 }
