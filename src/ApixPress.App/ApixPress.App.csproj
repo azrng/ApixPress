@@ -19,7 +19,9 @@
     <!-- R2R 关闭（体积优先）：zip 分发体积 65.4MB→47.3MB（-28%），代价是 JIT 冷启动约 1.5s→2.6s；
          产物经 GitHub Release zip 分发，下载体积是首要指标 -->
     <PublishReadyToRun>false</PublishReadyToRun>
-    <PublishTrimmed>false</PublishTrimmed>
+    <!-- NativeAOT 隐含 PublishTrimmed=true（显式 false 会使 AOT 发布报错
+         "PublishTrimmed is implied by native compilation and cannot be disabled"），故仅非 AOT 时关闭裁剪 -->
+    <PublishTrimmed Condition="'$(PublishAot)' != 'true'">false</PublishTrimmed>
     <PublishAot>false</PublishAot>
     <!-- 单文件压缩仅在自包含下合法（NETSDK1176 约束的是压缩，不含原生库捆绑），framework-dependent 时自动关闭；
          原生库捆绑对自包含 / framework-dependent 都合法且必须开启，否则 Skia/HarfBuzz/SQLite 等

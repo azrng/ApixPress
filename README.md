@@ -61,10 +61,11 @@ dotnet run --project tools/ApixPress.TestApi
 ### 打包发布
 
 ```powershell
-.\package.ps1
+.\package.ps1           # 自包含压缩单文件（JIT）：zip 分发约 52MB，冷启动约 3.3s
+.\package.ps1 -Aot      # NativeAOT：zip 分发约 33MB，启动约 0.7s，与 CI 默认更新包同形态
 ```
 
-输出 `artifacts/package/win-x64/ApixPress.exe`（自包含单文件，目标机免装运行时）。可用 `-OutputDirectory`、`-Runtime`、`-Configuration` 覆盖输出目录、运行时与构建配置。更新流程内置在主程序的隐藏更新模式中，无独立更新器程序。
+默认输出 `artifacts/package/win-x64/ApixPress.exe`；`-Aot` 输出 `artifacts/package/win-x64-aot/ApixPress.exe`（两种产物分目录存放，避免覆盖）。可用 `-OutputDirectory`、`-Runtime`、`-Configuration` 覆盖输出目录、运行时与构建配置。更新流程内置在主程序的隐藏更新模式中，无独立更新器程序。
 
 ### 配置与数据
 
