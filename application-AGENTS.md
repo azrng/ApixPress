@@ -1,7 +1,7 @@
 ---
 rule_id: application-agents
-version: 3.37.0
-last_updated: 2026-12-10
+version: 3.38.11
+last_updated: 2026-12-16
 dependencies: [agents-root]
 ---
 
@@ -20,6 +20,7 @@ dependencies: [agents-root]
 ### 核心库
 - `CommunityToolkit.Mvvm`：`[ObservableProperty]`、`[RelayCommand]`、`IMessenger`
 - `Azrng.Core`：实体基类、扩展方法、工具类、结果包装、异常体系
+- 引用 Azrng 系列包（`Azrng.*` / `Common.*`）前先查包文档站 <https://azrng.github.io/nuget-packages/>：`llms.txt` 索引定位包 → 分包页 `packages/<程序集名>.md` 取用法与完整签名；新增包默认取最新稳定版即可照抄。站点不可达、页面未覆盖或项目锁定的版本与分包页不同时，才回退该版本 nupkg 解包 → 分包页「源码」直链 → 反射 / IL，并向用户说明文档缺失；禁止凭名猜 API。
 - `Azrng.Core.Json`：基于 `System.Text.Json` 的 JSON 序列化
 
 ## 主动建议规则

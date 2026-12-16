@@ -1,7 +1,7 @@
 ---
 rule_id: collaboration-agents
-version: 3.37.0
-last_updated: 2026-12-10
+version: 3.38.11
+last_updated: 2026-12-16
 dependencies: [agents-root]
 ---
 

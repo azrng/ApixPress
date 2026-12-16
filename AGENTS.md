@@ -1,7 +1,7 @@
 ---
 rule_id: agents-root
-version: 3.37.0
-last_updated: 2026-12-10
+version: 3.38.11
+last_updated: 2026-12-16
 dependencies: []
 ---
 
@@ -47,7 +47,7 @@ dependencies: []
 ### 按需阅读顺序
 1. 先读当前文件，确认全局规则、任务阶段和交付要求。
 2. 根据任务类型命中对应子规则，不预读全部文件。
-3. 涉及界面时，在命中 `ui-AGENTS.md` 后再读 `design-system.yaml`；`design-system.yaml` 中的读取建议不得覆盖本文件定义的根规则优先级。
+3. 涉及界面时，在命中 `ui-AGENTS.md` 后，按任务查阅 `design-system.yaml` 对应章节。样式查 token，组件、表单、图表或状态任务只查相关章节。读取顺序以本文件为准。
 4. 再阅读相关模块与现有实现，确认复用点后再动手。
 
 ---

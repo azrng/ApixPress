@@ -53,6 +53,11 @@
     <PackageReference Include="Irihi.Ursa.Themes.Semi" Version="2.3.2" />
   </ItemGroup>
 
+  <!-- UI 走查驱动（Keincheck hub）：仅 Debug 构建接入，Program.cs 里 DEBUG 才调 UseMcpClient。 -->
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PackageReference Include="Keincheck.Avalonia" Version="0.14.0" />
+  </ItemGroup>
+
   <!-- 换肤走查窗口和模拟数据仅参与 Debug 构建。 -->
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
     <Compile Remove="Views/Preview/**/*.cs" />

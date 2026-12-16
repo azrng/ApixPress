@@ -3,6 +3,9 @@ using System;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using ApixPress.App.Helpers;
+#if DEBUG
+using Keincheck.Avalonia;
+#endif
 
 namespace ApixPress.App;
 
@@ -86,9 +89,20 @@ class Program
     // 不再注册 Inter 字体（WithInterFont 会把 1.9MB 的 Avalonia.Fonts.Inter 打进产物）：
     // 全部视图均未引用 Inter 字体家族，中文回退系统字体不受影响
     public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
+    {
+        var builder = AppBuilder.Configure<App>()
             .UseWin32()
             .UseSkia()
             .UseHarfBuzz()
             .LogToTrace();
+#if DEBUG
+        // UI 走查：接入 Keincheck hub（named pipe 客户端），驱动/截图/查询控件树仅 Debug 生效
+        builder = builder.UseMcpClient(options =>
+        {
+            options.AppId = "apixpress";
+            options.Log = message => Debug.WriteLine($"[keincheck] {message}");
+        });
+#endif
+        return builder;
+    }
 }
