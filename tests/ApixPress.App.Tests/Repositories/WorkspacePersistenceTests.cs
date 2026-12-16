@@ -891,7 +891,8 @@ public sealed partial class WorkspacePersistenceTests
 
         Assert.Equal(importedUserInterface.Id, syncedInterface.Id);
         Assert.Equal("获取用户列表", syncedInterface.Name);
-        Assert.Equal("用户中心", syncedInterface.FolderPath);
+        // T168：同步导入保留接口已有目录（用户手动移动结果），swagger 分组改名不再搬运接口
+        Assert.Equal("用户", syncedInterface.FolderPath);
         Assert.Equal("已更新", syncedInterface.Description);
         Assert.Equal("swagger-import:GET /users", syncedInterface.RequestSnapshot.EndpointId);
         Assert.DoesNotContain(syncedCases, item => item.RequestSnapshot.Url == "/orders");

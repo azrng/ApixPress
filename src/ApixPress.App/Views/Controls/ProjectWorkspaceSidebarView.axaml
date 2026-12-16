@@ -4,6 +4,7 @@
              xmlns:iri="https://irihi.tech/shared"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:u="https://irihi.tech/ursa"
+             xmlns:input="using:Avalonia.Input"
              xmlns:vm="using:ApixPress.App.ViewModels"
              xmlns:views="using:ApixPress.App.Views.Controls"
              x:Class="ApixPress.App.Views.Controls.ProjectWorkspaceSidebarView"
@@ -111,9 +112,14 @@
                   </Grid>
               </StackPanel>
 
+                  <!-- 接口树主体：拖到行外的空白处=移动到根目录末尾 -->
                   <Border Grid.Row="1"
                           Classes="ProjectSidebarCatalogBody"
-                          IsVisible="{Binding Catalog.IsInterfaceCatalogExpanded}">
+                          IsVisible="{Binding Catalog.IsInterfaceCatalogExpanded}"
+                          input:DragDrop.AllowDrop="True"
+                          input:DragDrop.DragOver="OnInterfaceRootDragOver"
+                          input:DragDrop.DragLeave="OnInterfaceRootDragLeave"
+                          input:DragDrop.Drop="OnInterfaceRootDrop">
                     <Grid RowDefinitions="Auto,*"
                           RowSpacing="{StaticResource Space.2}">
                       <Panel Grid.Row="0" IsVisible="{Binding !HasTools}">
@@ -136,37 +142,42 @@
                         <ListBox.ItemTemplate>
                           <DataTemplate x:DataType="vm:ExplorerItemViewModel">
                             <Grid Classes="WorkspaceTreeRow"
-                                  Margin="{Binding RowIndentMargin}">
+                                  Margin="{Binding RowIndentMargin}"
+                                  input:DragDrop.AllowDrop="True"
+                                  input:DragDrop.DragOver="OnInterfaceTreeRowDragOver"
+                                  input:DragDrop.DragLeave="OnInterfaceTreeRowDragLeave"
+                                  input:DragDrop.Drop="OnInterfaceTreeRowDrop">
+                              <!-- 右键菜单挂在行 Grid（始终可命中）：空目录 IsClickable=false 时也能右键新建 -->
+                              <Grid.ContextMenu>
+                                <ContextMenu DataContext="{Binding}">
+                                  <MenuItem Header="新建子目录"
+                                            IsVisible="{Binding CanCreateSubfolder}"
+                                            Command="{Binding CreateSubfolderCommand}"
+                                            CommandParameter="{Binding FolderFullPath}" />
+                                  <MenuItem Header="新建 HTTP 接口"
+                                            IsVisible="{Binding IsFolderNode}"
+                                            Command="{Binding CreateInterfaceInFolderCommand}"
+                                            CommandParameter="{Binding FolderFullPath}" />
+                                  <MenuItem Header="重命名"
+                                            IsVisible="{Binding IsRequestCaseNode}"
+                                            Command="{Binding RenameCommand}"
+                                            CommandParameter="{Binding SourceCaseItem}" />
+                                  <MenuItem Header="复制"
+                                            IsVisible="{Binding IsRequestCaseNode}"
+                                            Command="{Binding DuplicateCommand}"
+                                            CommandParameter="{Binding SourceCaseItem}" />
+                                  <MenuItem Header="删除"
+                                            IsEnabled="{Binding CanDelete}"
+                                            Command="{Binding DeleteCommand}"
+                                            CommandParameter="{Binding}" />
+                                </ContextMenu>
+                              </Grid.ContextMenu>
                               <Button Classes="WorkspaceTreeNodeButton" Click="OnInterfaceRowClick"
                                       HorizontalContentAlignment="Stretch"
                                       AutomationProperties.Name="{Binding SidebarDisplayText}"
                                       IsHitTestVisible="{Binding IsClickable}"
                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LoadSavedRequestCommand}"
                                       CommandParameter="{Binding}">
-                                <Button.ContextMenu>
-                                  <ContextMenu DataContext="{Binding}">
-                                    <MenuItem Header="新建子目录"
-                                              IsVisible="{Binding CanCreateSubfolder}"
-                                              Command="{Binding CreateSubfolderCommand}"
-                                              CommandParameter="{Binding FolderFullPath}" />
-                                    <MenuItem Header="新建 HTTP 接口"
-                                              IsVisible="{Binding IsFolderNode}"
-                                              Command="{Binding CreateInterfaceInFolderCommand}"
-                                              CommandParameter="{Binding FolderFullPath}" />
-                                    <MenuItem Header="重命名"
-                                              IsVisible="{Binding IsRequestCaseNode}"
-                                              Command="{Binding RenameCommand}"
-                                              CommandParameter="{Binding SourceCaseItem}" />
-                                    <MenuItem Header="复制"
-                                              IsVisible="{Binding IsRequestCaseNode}"
-                                              Command="{Binding DuplicateCommand}"
-                                              CommandParameter="{Binding SourceCaseItem}" />
-                                    <MenuItem Header="删除"
-                                              IsEnabled="{Binding CanDelete}"
-                                              Command="{Binding DeleteCommand}"
-                                              CommandParameter="{Binding}" />
-                                  </ContextMenu>
-                                </Button.ContextMenu>
                                 <StackPanel Spacing="1">
                                   <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto"
                                         ColumnSpacing="2">
@@ -226,6 +237,26 @@
                                              ToolTip.Tip="{Binding Subtitle}" />
                                 </StackPanel>
                               </Button>
+                              <!-- 插入位置指示线（投放上半/下半区时显示） -->
+                              <Border Classes="WorkspaceTreeDropLine" />
+                              <!-- 拖拽手柄：悬停行时显现，按住可移动接口/调整同级顺序 -->
+                              <Border Classes="WorkspaceTreeDragHandle"
+                                      IsVisible="{Binding IsDraggableInterfaceNode}"
+                                      ToolTip.Tip="拖拽移动到目录或调整顺序"
+                                      PointerPressed="OnInterfaceDragHandlePointerPressed">
+                                <Grid Classes="HomeProjectDragGrip"
+                                      RowDefinitions="Auto,Auto,Auto"
+                                      ColumnDefinitions="Auto,Auto"
+                                      RowSpacing="2"
+                                      ColumnSpacing="2">
+                                  <Ellipse Classes="HomeProjectDragGripDot" Grid.Row="0" Grid.Column="0" />
+                                  <Ellipse Classes="HomeProjectDragGripDot" Grid.Row="0" Grid.Column="1" />
+                                  <Ellipse Classes="HomeProjectDragGripDot" Grid.Row="1" Grid.Column="0" />
+                                  <Ellipse Classes="HomeProjectDragGripDot" Grid.Row="1" Grid.Column="1" />
+                                  <Ellipse Classes="HomeProjectDragGripDot" Grid.Row="2" Grid.Column="0" />
+                                  <Ellipse Classes="HomeProjectDragGripDot" Grid.Row="2" Grid.Column="1" />
+                                </Grid>
+                              </Border>
                             </Grid>
                           </DataTemplate>
                         </ListBox.ItemTemplate>

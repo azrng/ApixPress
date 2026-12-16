@@ -15,5 +15,7 @@ public sealed class RequestCaseDto
     public string SourceProjectId { get; init; } = string.Empty;
     public string SourceId { get; init; } = string.Empty;
     public bool HasLoadedDetail { get; init; } = true;
+    /// <summary>接口树同级手工排序序号；0 表示未参与手动排序，回退名称序。</summary>
+    public int SortOrder { get; init; }
     public DateTime UpdatedAt { get; init; }
 }

@@ -417,6 +417,57 @@
     <Setter Property="MinHeight" Value="28" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
   </Style>
+  <!-- 行背景常驻可命中：空目录 IsClickable=false 时右键菜单（挂在行 Grid 上）仍能弹出 -->
+  <Style Selector="Grid.WorkspaceTreeRow">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <!-- 接口树拖拽手柄：仅悬停行时显现，平时透明占位（不抽走文本宽度） -->
+  <Style Selector="Border.WorkspaceTreeDragHandle">
+    <Setter Property="Width" Value="14" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Opacity" Value="0" />
+  </Style>
+
+  <Style Selector="Grid.WorkspaceTreeRow:pointerover Border.WorkspaceTreeDragHandle">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Border.WorkspaceTreeDragHandle:pointerover">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <!-- 拖放投放指示：整行放入目录 / 上下边线插入接口前后 / 根容器放入根末尾 -->
+  <Style Selector="Grid.WorkspaceTreeRow.InterfaceTreeDropInto">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+  </Style>
+
+  <!-- 插入位置指示线：跨行 1px，随投放半区上/下对齐 -->
+  <Style Selector="Border.WorkspaceTreeDropLine">
+    <Setter Property="Height" Value="1" />
+    <Setter Property="Background" Value="#CC44E7D4" />
+    <Setter Property="IsVisible" Value="False" />
+    <Setter Property="IsHitTestVisible" Value="False" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+
+  <Style Selector="Grid.WorkspaceTreeRow.InterfaceTreeDropBefore Border.WorkspaceTreeDropLine">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="VerticalAlignment" Value="Top" />
+  </Style>
+
+  <Style Selector="Grid.WorkspaceTreeRow.InterfaceTreeDropAfter Border.WorkspaceTreeDropLine">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="VerticalAlignment" Value="Bottom" />
+  </Style>
+
+  <Style Selector="Border.ProjectSidebarCatalogBody.InterfaceTreeDropInto">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+  </Style>
+
 
   <Style Selector="ToggleButton.WorkspaceTreeChevron">
     <Setter Property="Background" Value="Transparent" />

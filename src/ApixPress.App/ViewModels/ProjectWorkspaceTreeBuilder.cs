@@ -32,6 +32,9 @@ public static class ProjectWorkspaceTreeBuilder
         var httpInterfaces = requestItems
             .Where(item => string.Equals(item.SourceCase.EntryType, ProjectTabRequestEntryTypes.HttpInterface, StringComparison.OrdinalIgnoreCase))
             .OrderBy(item => item.SourceCase.FolderPath, StringComparer.OrdinalIgnoreCase)
+            // 手工排序优先（0 为未排序），未排序项回退名称序；目录装配按此序追加即同级序
+            .ThenBy(item => item.SourceCase.SortOrder == 0 ? 1 : 0)
+            .ThenBy(item => item.SourceCase.SortOrder)
             .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         var httpCases = requestItems
@@ -111,7 +114,9 @@ public static class ProjectWorkspaceTreeBuilder
             interfaceRoot.Children.Add(BuildFolderNode(folderSpec, commands, expandAll));
         }
 
-        foreach (var interfaceSpec in rootInterfaces.OrderBy(item => item.Item.Name, StringComparer.OrdinalIgnoreCase))
+        foreach (var interfaceSpec in rootInterfaces.OrderBy(item => item.Item.SourceCase.SortOrder == 0 ? 1 : 0)
+                     .ThenBy(item => item.Item.SourceCase.SortOrder)
+                     .ThenBy(item => item.Item.Name, StringComparer.OrdinalIgnoreCase))
         {
             interfaceRoot.Children.Add(BuildInterfaceNode(interfaceSpec, commands, expandAll));
         }
@@ -254,7 +259,9 @@ public static class ProjectWorkspaceTreeBuilder
             .OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
             .Select(item => BuildFolderNode(item, commands, expandAll)));
         children.AddRange(spec.Interfaces
-            .OrderBy(item => item.Item.Name, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(item => item.Item.SourceCase.SortOrder == 0 ? 1 : 0)
+            .ThenBy(item => item.Item.SourceCase.SortOrder)
+            .ThenBy(item => item.Item.Name, StringComparer.OrdinalIgnoreCase)
             .Select(item => BuildInterfaceNode(item, commands, expandAll)));
         return children;
     }

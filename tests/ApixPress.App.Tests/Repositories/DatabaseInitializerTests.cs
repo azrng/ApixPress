@@ -31,8 +31,10 @@ public sealed class DatabaseInitializerTests
             "select count(1) from pragma_table_info('projects') where name = 'sort_order'");
         var historyPagingIndexCount = connection.SelectScalar<long>(
             "select count(1) from sqlite_master where type = 'index' and name = 'ix_request_history_project_timestamp_id'");
+        var requestCaseSortOrderColumnCount = connection.SelectScalar<long>(
+            "select count(1) from pragma_table_info('request_cases') where name = 'sort_order'");
 
-        Assert.Equal(10, schemaVersion);
+        Assert.Equal(11, schemaVersion);
         Assert.Equal(0, projectCount);
         Assert.Equal(0, environmentCount);
         Assert.Equal(1, httpSettingsTableCount);
@@ -41,6 +43,7 @@ public sealed class DatabaseInitializerTests
         Assert.Equal(6, exportSettingsColumnCount);
         Assert.Equal(1, projectSortOrderColumnCount);
         Assert.Equal(1, historyPagingIndexCount);
+        Assert.Equal(1, requestCaseSortOrderColumnCount);
     }
 
     [Fact]
@@ -159,7 +162,7 @@ public sealed class DatabaseInitializerTests
         var basicColumnCount = verificationConnection.SelectScalar<long>(
             "select count(1) from pragma_table_info('project_http_settings') where name in ('basic_username', 'basic_password')");
 
-        Assert.Equal(10, schemaVersion);
+        Assert.Equal(11, schemaVersion);
         Assert.Equal(1, httpSettingsTableCount);
         Assert.Equal(2, basicColumnCount);
     }
@@ -234,7 +237,7 @@ public sealed class DatabaseInitializerTests
             "select max(version) from schema_migrations");
 
         Assert.Equal(string.Empty, folderPath);
-        Assert.Equal(10, schemaVersion);
+        Assert.Equal(11, schemaVersion);
     }
 
     [Fact]
@@ -246,7 +249,8 @@ public sealed class DatabaseInitializerTests
         {
             connection.Open();
             connection.Execute("drop index ix_request_history_project_timestamp_id");
-            connection.Execute("delete from schema_migrations where version = 10");
+            // 连同 011 一起回退，确保 max(version) 低于当前版本、迁移循环被触发
+            connection.Execute("delete from schema_migrations where version >= 10");
         }
 
         new DatabaseInitializer(factory).Initialize();
@@ -257,7 +261,7 @@ public sealed class DatabaseInitializerTests
         var indexCount = verificationConnection.SelectScalar<long>(
             "select count(1) from sqlite_master where type = 'index' and name = 'ix_request_history_project_timestamp_id'");
 
-        Assert.Equal(10, schemaVersion);
+        Assert.Equal(11, schemaVersion);
         Assert.Equal(1, indexCount);
     }
 }

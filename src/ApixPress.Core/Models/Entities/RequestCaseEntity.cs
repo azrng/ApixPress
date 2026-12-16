@@ -17,5 +17,7 @@ public sealed class RequestCaseEntity
     public string EndpointId { get; set; } = string.Empty;
     public string Method { get; set; } = string.Empty;
     public string Url { get; set; } = string.Empty;
+    /// <summary>接口树同级手工排序序号；0 表示未参与手动排序，回退名称序。</summary>
+    public int SortOrder { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

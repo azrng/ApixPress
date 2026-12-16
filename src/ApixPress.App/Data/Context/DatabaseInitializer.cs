@@ -9,7 +9,7 @@ namespace ApixPress.App.Data.Context;
 public sealed class DatabaseInitializer : ISingletonDependency
 {
     /// <summary>当前迁移版本；同步容器写入快照数据版本并作为拉取拒绝门槛（DES-T145）。</summary>
-    internal const int CurrentSchemaVersion = 10;
+    internal const int CurrentSchemaVersion = 11;
     private const string SchemaMigrationsTable = "schema_migrations";
 
     private readonly IDbConnectionFactory _connectionFactory;
@@ -171,6 +171,8 @@ public sealed class DatabaseInitializer : ISingletonDependency
         EnsureColumn(connection, "request_cases", "parent_id", "TEXT NOT NULL DEFAULT ''");
         EnsureColumn(connection, "request_cases", "source_project_id", "TEXT NOT NULL DEFAULT ''");
         EnsureColumn(connection, "request_cases", "source_id", "TEXT NOT NULL DEFAULT ''");
+        // T168 接口树手工排序：随升级路径幂等补列，避免迁移重放报 duplicate column
+        EnsureColumn(connection, "request_cases", "sort_order", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "request_history", "project_id", "TEXT");
         EnsureColumn(connection, "environment_variables", "environment_id", "TEXT");
         EnsureColumn(connection, "environment_variables", "environment_name", "TEXT NOT NULL DEFAULT ''");

@@ -161,6 +161,16 @@ public partial class ExplorerItemViewModel : ViewModelBase
 
     public bool IsFolderNode => string.Equals(NodeType, "folder", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>接口节点，可作为拖拽排序/移动的行内投放目标。</summary>
+    public bool IsHttpInterfaceNode => string.Equals(NodeType, ProjectTabRequestEntryTypes.HttpInterface, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>仅带源接口的树节点可拖拽（工作台 Tools 行只有 Endpoint、无 SourceCase，不可拖）。</summary>
+    public bool IsDraggableInterfaceNode => IsHttpInterfaceNode && SourceCase is not null;
+
+    /// <summary>可接受接口拖放的节点：目录（放入目录）或带源接口的接口行（同级重排）。</summary>
+    public bool IsInterfaceDropTarget => IsFolderNode
+        || (IsHttpInterfaceNode && SourceCase is not null);
+
     /// <summary>接口树最多两级目录，仅一级目录允许继续新建子目录。</summary>
     public bool CanCreateSubfolder => IsFolderNode && FolderDepth < ProjectWorkspaceTreeBuilder.MaxFolderDepth;
 
@@ -240,6 +250,9 @@ public partial class ExplorerItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanDelete));
         OnPropertyChanged(nameof(RenameCommand));
         OnPropertyChanged(nameof(DuplicateCommand));
+        // SourceCase 变更会影响拖拽与投放能力，需广播派生属性
+        OnPropertyChanged(nameof(IsDraggableInterfaceNode));
+        OnPropertyChanged(nameof(IsInterfaceDropTarget));
         OnPropertyChanged(nameof(MethodBadgeText));
         OnPropertyChanged(nameof(MethodBadgeClass));
         OnPropertyChanged(nameof(IsRequestCaseNode));
@@ -322,6 +335,9 @@ public partial class ExplorerItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsQuickRequestNode));
         OnPropertyChanged(nameof(IsRequestCaseNode));
         OnPropertyChanged(nameof(IsFolderNode));
+        OnPropertyChanged(nameof(IsHttpInterfaceNode));
+        OnPropertyChanged(nameof(IsDraggableInterfaceNode));
+        OnPropertyChanged(nameof(IsInterfaceDropTarget));
         OnPropertyChanged(nameof(CanCreateSubfolder));
         OnPropertyChanged(nameof(NodeGlyph));
         OnPropertyChanged(nameof(DisplayTitle));

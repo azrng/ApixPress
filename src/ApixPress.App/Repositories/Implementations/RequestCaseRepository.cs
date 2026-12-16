@@ -46,6 +46,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                                    json_extract(request_snapshot_json, '$.Url'),
                                    ''
                                ) Url,
+                               sort_order SortOrder,
                                updated_at UpdatedAt
                            from request_cases
                            where project_id = @ProjectId
@@ -71,6 +72,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                 EndpointId = reader.GetText("EndpointId") ?? string.Empty,
                 Method = reader.GetText("Method") ?? string.Empty,
                 Url = reader.GetText("Url") ?? string.Empty,
+                SortOrder = reader.GetInt("SortOrder"),
                 UpdatedAt = reader.GetTime("UpdatedAt"),
             },
             new SqlParams().Add("@ProjectId", projectId),
@@ -109,6 +111,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                                    json_extract(request_snapshot_json, '$.Url'),
                                    ''
                                ) Url,
+                               sort_order SortOrder,
                                updated_at UpdatedAt
                            from request_cases
                            where project_id = @ProjectId
@@ -135,6 +138,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                 EndpointId = reader.GetText("EndpointId") ?? string.Empty,
                 Method = reader.GetText("Method") ?? string.Empty,
                 Url = reader.GetText("Url") ?? string.Empty,
+                SortOrder = reader.GetInt("SortOrder"),
                 UpdatedAt = reader.GetTime("UpdatedAt"),
             },
             new SqlParams().Add("@ProjectId", projectId),
@@ -158,6 +162,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                                request_snapshot_json RequestSnapshotJson,
                                source_project_id SourceProjectId,
                                source_id SourceId,
+                               sort_order SortOrder,
                                updated_at UpdatedAt
                            from request_cases
                            where project_id = @ProjectId and id = @Id
@@ -181,6 +186,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                 RequestSnapshotJson = reader.GetText("RequestSnapshotJson") ?? string.Empty,
                 SourceProjectId = reader.GetText("SourceProjectId") ?? string.Empty,
                 SourceId = reader.GetText("SourceId") ?? string.Empty,
+                SortOrder = reader.GetInt("SortOrder"),
                 UpdatedAt = reader.GetTime("UpdatedAt"),
             },
             new SqlParams().Add("@ProjectId", projectId).Add("@Id", id),
@@ -189,9 +195,9 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
 
     private const string UpsertSql = """
                        insert into request_cases (
-                           id, project_id, entry_type, name, group_name, folder_path, parent_id, tags_json, description, request_snapshot_json, source_project_id, source_id, updated_at
+                           id, project_id, entry_type, name, group_name, folder_path, parent_id, tags_json, description, request_snapshot_json, source_project_id, source_id, sort_order, updated_at
                        ) values (
-                           @Id, @ProjectId, @EntryType, @Name, @GroupName, @FolderPath, @ParentId, @TagsJson, @Description, @RequestSnapshotJson, @SourceProjectId, @SourceId, @UpdatedAt
+                           @Id, @ProjectId, @EntryType, @Name, @GroupName, @FolderPath, @ParentId, @TagsJson, @Description, @RequestSnapshotJson, @SourceProjectId, @SourceId, @SortOrder, @UpdatedAt
                        )
                        on conflict(id) do update set
                            entry_type = excluded.entry_type,
@@ -204,6 +210,7 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
                            request_snapshot_json = excluded.request_snapshot_json,
                            source_project_id = excluded.source_project_id,
                            source_id = excluded.source_id,
+                           sort_order = excluded.sort_order,
                            updated_at = excluded.updated_at
                        where request_cases.project_id = excluded.project_id
                        """;
@@ -338,5 +345,6 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
         .Add("@RequestSnapshotJson", entity.RequestSnapshotJson)
         .Add("@SourceProjectId", entity.SourceProjectId)
         .Add("@SourceId", entity.SourceId)
+        .Add("@SortOrder", entity.SortOrder)
         .Add("@UpdatedAt", entity.UpdatedAt);
 }

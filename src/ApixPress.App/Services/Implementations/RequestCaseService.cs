@@ -125,6 +125,86 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             UpdatedAt = DateTime.UtcNow
         }, cancellationToken);
     }
+    /// <summary>
+    /// 移动 HTTP 接口到目录或在同级内重排；接口下的用例随接口一起移动。
+    /// 目标同级序列按现有树序（先已排序项、后未排序项、再名称序）重排为 1..n；
+    /// 源目录其余接口保持相对次序不动，留空洞即可。
+    /// </summary>
+    public async Task<IResultModel<bool>> MoveInterfaceAsync(string projectId, string interfaceId, string targetFolderPath,
+        string? targetInterfaceId, bool insertAfter, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(projectId))
+        {
+            return ResultModel<bool>.Failure("请先选择项目后再移动接口。", "request_case_project_required");
+        }
+
+        var targetFolder = NormalizeFolderPath(targetFolderPath);
+        if (targetFolder.Split('/', StringSplitOptions.RemoveEmptyEntries).Length > ProjectWorkspaceTreeBuilder.MaxFolderDepth)
+        {
+            return ResultModel<bool>.Failure("目录最多支持两级，无法移动到更深层级。", "request_case_folder_depth_exceeded");
+        }
+
+        var entities = await _requestCaseRepository.GetCasesAsync(projectId, cancellationToken);
+        var moving = entities.FirstOrDefault(entity =>
+            entity.Id == interfaceId && entity.EntryType == ProjectTabRequestEntryTypes.HttpInterface);
+        if (moving is null)
+        {
+            return ResultModel<bool>.Failure(string.IsNullOrWhiteSpace(interfaceId) ? "未找到待移动的接口。" : "只能移动 HTTP 接口。",
+                "request_case_move_invalid_target");
+        }
+
+        // 同名冲突直接交给 upsert 的唯一索引（口径含 group_name/parent_id，预检会误拦导入接口）
+        // 目标同级序列：已手工排序的在前按序号，其余按名称回退（与树构建器口径一致）
+        var scope = entities
+            .Where(entity => entity.EntryType == ProjectTabRequestEntryTypes.HttpInterface
+                             && NormalizeFolderPath(entity.FolderPath) == targetFolder)
+            .OrderBy(entity => entity.SortOrder == 0 ? 1 : 0)
+            .ThenBy(entity => entity.SortOrder)
+            .ThenBy(entity => entity.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        scope.Remove(moving);
+
+        var insertIndex = scope.Count;
+        if (!string.IsNullOrEmpty(targetInterfaceId))
+        {
+            var anchorIndex = scope.FindIndex(entity => entity.Id == targetInterfaceId);
+            if (anchorIndex >= 0)
+            {
+                insertIndex = insertAfter ? anchorIndex + 1 : anchorIndex;
+            }
+        }
+
+        scope.Insert(insertIndex, moving);
+        for (var index = 0; index < scope.Count; index++)
+        {
+            scope[index].SortOrder = index + 1;
+        }
+
+        var now = DateTime.UtcNow;
+        moving.FolderPath = targetFolder;
+        moving.UpdatedAt = now;
+        var updates = new List<RequestCaseEntity> { moving };
+        foreach (var child in entities.Where(entity =>
+                     entity.EntryType == ProjectTabRequestEntryTypes.HttpCase && entity.ParentId == moving.Id))
+        {
+            child.FolderPath = targetFolder;
+            child.UpdatedAt = now;
+            updates.Add(child);
+        }
+
+        updates.AddRange(scope);
+        try
+        {
+            await _requestCaseRepository.UpsertRangeAsync(updates.DistinctBy(entity => entity.Id).ToList(), cancellationToken);
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode == 19)
+        {
+            return ResultModel<bool>.Failure("移动失败：目标目录下已存在同名接口、用例或目录。", "request_case_unique_conflict");
+        }
+
+        return ResultModel<bool>.Success(true);
+    }
+
 
     public async Task<IResultModel<int>> SaveRangeAsync(IEnumerable<RequestCaseDto> requestCases, CancellationToken cancellationToken)
     {
@@ -341,6 +421,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             Name = requestCase.Name,
             GroupName = requestCase.GroupName,
             FolderPath = requestCase.FolderPath,
+            SortOrder = requestCase.SortOrder,
             ParentId = BuildPreservedInterfaceParentId(requestCase.Id),
             TagsJson = requestCase.TagsJson,
             Description = requestCase.Description,
@@ -442,7 +523,9 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             EntryType = "http-interface",
             Name = endpoint.Name,
             GroupName = "接口",
-            FolderPath = NormalizeFolderPath(endpoint.GroupName),
+            // 同步导入保留用户手工移动到目标目录的结果，不再按 swagger 分组重算目录（T168）
+            FolderPath = previous?.Entity.FolderPath ?? NormalizeFolderPath(endpoint.GroupName),
+            SortOrder = previous?.SortOrder ?? 0,
             ParentId = endpointKey,
             TagsJson = "[]",
             Description = endpoint.Description,
@@ -481,6 +564,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             SourceProjectId = entity.SourceProjectId,
             SourceId = entity.SourceId,
             HasLoadedDetail = true,
+            SortOrder = entity.SortOrder,
             UpdatedAt = entity.UpdatedAt
         };
     }
@@ -507,6 +591,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
                 Url = entity.Url
             },
             HasLoadedDetail = false,
+            SortOrder = entity.SortOrder,
             UpdatedAt = entity.UpdatedAt
         };
     }
@@ -527,6 +612,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             RequestSnapshotJson = _serializer.ToJson(dto.RequestSnapshot),
             SourceProjectId = dto.SourceProjectId,
             SourceId = dto.SourceId,
+            SortOrder = dto.SortOrder,
             UpdatedAt = dto.UpdatedAt
         };
     }
@@ -559,6 +645,8 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
         public string GroupName => Entity.GroupName;
 
         public string FolderPath => Entity.FolderPath;
+
+        public int SortOrder => Entity.SortOrder;
 
         public string TagsJson => Entity.TagsJson;
 

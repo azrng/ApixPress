@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using ApixPress.App.Data.Ado;
+using ApixPress.App.Data.Context;
 using ApixPress.App.Helpers;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Implementations;
@@ -64,8 +65,8 @@ public sealed class SyncServiceTests : IAsyncLifetime, IDisposable
         try
         {
             var plainPath = containerPath + ".db";
-            var version = await SnapshotCrypto.DecryptAsync(containerPath, plainPath, "s3cret-口令", 10, CancellationToken.None);
-            Assert.Equal(10, version);
+            var version = await SnapshotCrypto.DecryptAsync(containerPath, plainPath, "s3cret-口令", DatabaseInitializer.CurrentSchemaVersion, CancellationToken.None);
+            Assert.Equal(DatabaseInitializer.CurrentSchemaVersion, version);
             Assert.Equal(0, CountRows(plainPath, "request_history"));
             Assert.True(CountRows(plainPath, "projects") >= 0);
             File.Delete(plainPath);
@@ -93,7 +94,7 @@ public sealed class SyncServiceTests : IAsyncLifetime, IDisposable
         try
         {
             var plainPath = containerPath + ".db";
-            await SnapshotCrypto.DecryptAsync(containerPath, plainPath, "s3cret-口令", 10, CancellationToken.None);
+            await SnapshotCrypto.DecryptAsync(containerPath, plainPath, "s3cret-口令", DatabaseInitializer.CurrentSchemaVersion, CancellationToken.None);
             Assert.Equal(3, CountRows(plainPath, "request_history"));
             File.Delete(plainPath);
         }

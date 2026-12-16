@@ -356,6 +356,51 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
     {
         await RunWithNavigationRebuildSuppressedAsync(() => _useCasesPanel.LoadCasesAsync());
     }
+    /// <summary>
+    /// 拖拽移动/重排 HTTP 接口。targetNode 为空表示投放到根目录末尾；
+    /// 目录节点放入该目录末尾；接口节点在同级内插到它之前或之后。
+    /// </summary>
+    public async Task MoveInterfaceFromDragAsync(string sourceInterfaceId, ExplorerItemViewModel? targetNode, bool insertAfter)
+    {
+        if (string.IsNullOrWhiteSpace(sourceInterfaceId))
+        {
+            return;
+        }
+
+        string targetFolderPath;
+        string? targetInterfaceId;
+        if (targetNode is null)
+        {
+            targetFolderPath = string.Empty;
+            targetInterfaceId = null;
+        }
+        else if (targetNode.IsFolderNode)
+        {
+            targetFolderPath = targetNode.FolderFullPath;
+            targetInterfaceId = null;
+        }
+        else if (targetNode is { IsHttpInterfaceNode: true, SourceCase: { } targetCase })
+        {
+            targetFolderPath = targetCase.FolderPath;
+            targetInterfaceId = targetCase.Id;
+        }
+        else
+        {
+            return;
+        }
+
+        var result = await _requestCaseService.MoveInterfaceAsync(
+            _projectId, sourceInterfaceId, targetFolderPath, targetInterfaceId, insertAfter, CancellationToken.None);
+        if (!result.IsSuccess)
+        {
+            _messenger.Send(new StatusMessageRequest(result.Message));
+            return;
+        }
+
+        await ReloadSavedRequestsAsync();
+        _messenger.Send(new StatusMessageRequest("已移动接口。"));
+        _messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
+    }
 
     public async Task SyncImportedInterfacesAsync(
         IReadOnlyList<ApiEndpointDto> endpoints,

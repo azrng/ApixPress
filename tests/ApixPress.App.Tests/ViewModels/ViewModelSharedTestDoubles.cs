@@ -269,6 +269,33 @@ public static class ViewModelSharedTestDoubles
             return Task.FromResult<IResultModel<RequestCaseDto>>(ResultModel<RequestCaseDto>.Success(saved));
         }
 
+        public Task<IResultModel<bool>> MoveInterfaceAsync(string projectId, string interfaceId, string targetFolderPath, string? targetInterfaceId, bool insertAfter, CancellationToken cancellationToken)
+        {
+            var moving = Cases.FirstOrDefault(item => item.Id == interfaceId && item.EntryType == "http-interface");
+            if (moving is null)
+            {
+                return Task.FromResult<IResultModel<bool>>(ResultModel<bool>.Failure("未找到待移动的接口。", "request_case_move_invalid_target"));
+            }
+
+            // RequestCaseDto 为 init-only：原地替换列表项模拟移动
+            Cases[Cases.IndexOf(moving)] = new RequestCaseDto
+            {
+                Id = moving.Id,
+                ProjectId = moving.ProjectId,
+                EntryType = moving.EntryType,
+                Name = moving.Name,
+                GroupName = moving.GroupName,
+                FolderPath = targetFolderPath ?? string.Empty,
+                ParentId = moving.ParentId,
+                Tags = moving.Tags.ToList(),
+                Description = moving.Description,
+                RequestSnapshot = moving.RequestSnapshot,
+                SortOrder = moving.SortOrder,
+                UpdatedAt = moving.UpdatedAt
+            };
+            return Task.FromResult<IResultModel<bool>>(ResultModel<bool>.Success(true));
+        }
+
         public Task<IResultModel<RequestCaseDto>> CreateFolderAsync(string projectId, string parentFolderPath, string name, CancellationToken cancellationToken)
         {
             var folderName = name.Trim();

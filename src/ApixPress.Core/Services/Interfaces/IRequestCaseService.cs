@@ -27,6 +27,13 @@ public interface IRequestCaseService
 
     Task<IResultModel<RequestCaseDto>> DuplicateAsync(string projectId, string id, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// 移动 HTTP 接口：targetFolderPath 为目标目录（空串为根目录）；
+    /// targetInterfaceId + insertAfter 指定在同级目录内的插入位置（null 表示追加到末尾）。
+    /// 其下用例随接口一起移动。
+    /// </summary>
+    Task<IResultModel<bool>> MoveInterfaceAsync(string projectId, string interfaceId, string targetFolderPath, string? targetInterfaceId, bool insertAfter, CancellationToken cancellationToken);
+
     Task<IResultModel<bool>> DeleteAsync(string projectId, string id, CancellationToken cancellationToken);
 
     Task DeleteRangeAsync(string projectId, IReadOnlyList<string> ids, CancellationToken cancellationToken);
