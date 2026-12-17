@@ -8,6 +8,13 @@ public interface IRequestCaseRepository
 
     Task<IReadOnlyList<RequestCaseEntity>> GetCasesAsync(string projectId, CancellationToken cancellationToken);
 
+    Task<IReadOnlyList<RequestCaseEntity>> GetFolderMoveScopeAsync(
+        string projectId,
+        string sourceFolderId,
+        string sourceFolderPath,
+        string targetParentPath,
+        CancellationToken cancellationToken);
+
     Task<RequestCaseEntity?> GetByIdAsync(string projectId, string id, CancellationToken cancellationToken);
 
     Task UpsertAsync(RequestCaseEntity entity, CancellationToken cancellationToken);

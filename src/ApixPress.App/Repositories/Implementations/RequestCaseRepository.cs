@@ -146,6 +146,73 @@ public sealed class RequestCaseRepository : IRequestCaseRepository, ITransientDe
         return items.ToList();
     }
 
+    public async Task<IReadOnlyList<RequestCaseEntity>> GetFolderMoveScopeAsync(
+        string projectId,
+        string sourceFolderId,
+        string sourceFolderPath,
+        string targetParentPath,
+        CancellationToken cancellationToken)
+    {
+        const string sql = """
+                           select
+                               id Id,
+                               project_id ProjectId,
+                               entry_type EntryType,
+                               name Name,
+                               group_name GroupName,
+                               folder_path FolderPath,
+                               parent_id ParentId,
+                               tags_json TagsJson,
+                               description Description,
+                               request_snapshot_json RequestSnapshotJson,
+                               source_project_id SourceProjectId,
+                               source_id SourceId,
+                               sort_order SortOrder,
+                               updated_at UpdatedAt
+                           from request_cases
+                           where project_id = @ProjectId
+                             and (
+                                 (entry_type = 'folder' and (
+                                     id = @SourceFolderId
+                                     or folder_path = @SourceFolderPath
+                                     or folder_path like @SourceFolderPrefix escape '\'
+                                     or folder_path = @TargetParentPath))
+                                 or (entry_type in ('http-interface', 'http-case') and (
+                                     folder_path = @SourceFolderPath
+                                     or folder_path like @SourceFolderPrefix escape '\'))
+                             )
+                           """;
+        var escapedSourcePath = sourceFolderPath.Replace("%", "\\%", StringComparison.Ordinal)
+            .Replace("_", "\\_", StringComparison.Ordinal);
+        using var connection = _connectionFactory.CreateConnection();
+        return await Task.Run(async () => await connection.QueryAsync(
+            sql,
+            static reader => new RequestCaseEntity
+            {
+                Id = reader.GetText("Id") ?? string.Empty,
+                ProjectId = reader.GetText("ProjectId") ?? string.Empty,
+                EntryType = reader.GetText("EntryType") ?? "quick-request",
+                Name = reader.GetText("Name") ?? string.Empty,
+                GroupName = reader.GetText("GroupName") ?? string.Empty,
+                FolderPath = reader.GetText("FolderPath") ?? string.Empty,
+                ParentId = reader.GetText("ParentId") ?? string.Empty,
+                TagsJson = reader.GetText("TagsJson") ?? string.Empty,
+                Description = reader.GetText("Description") ?? string.Empty,
+                RequestSnapshotJson = reader.GetText("RequestSnapshotJson") ?? string.Empty,
+                SourceProjectId = reader.GetText("SourceProjectId") ?? string.Empty,
+                SourceId = reader.GetText("SourceId") ?? string.Empty,
+                SortOrder = reader.GetInt("SortOrder"),
+                UpdatedAt = reader.GetTime("UpdatedAt"),
+            },
+            new SqlParams()
+                .Add("@ProjectId", projectId)
+                .Add("@SourceFolderId", sourceFolderId)
+                .Add("@SourceFolderPath", sourceFolderPath)
+                .Add("@SourceFolderPrefix", $"{escapedSourcePath}/%")
+                .Add("@TargetParentPath", targetParentPath),
+            cancellationToken: cancellationToken));
+    }
+
     public async Task<RequestCaseEntity?> GetByIdAsync(string projectId, string id, CancellationToken cancellationToken)
     {
         const string sql = """

@@ -9,7 +9,7 @@ namespace ApixPress.App.Data.Context;
 public sealed class DatabaseInitializer : ISingletonDependency
 {
     /// <summary>当前迁移版本；同步容器写入快照数据版本并作为拉取拒绝门槛（DES-T145）。</summary>
-    internal const int CurrentSchemaVersion = 11;
+    internal const int CurrentSchemaVersion = 12;
     private const string SchemaMigrationsTable = "schema_migrations";
 
     private readonly IDbConnectionFactory _connectionFactory;
@@ -198,6 +198,7 @@ public sealed class DatabaseInitializer : ISingletonDependency
         connection.Execute("CREATE INDEX IF NOT EXISTS ix_request_parameters_endpoint_id ON request_parameters(endpoint_id);");
         connection.Execute("CREATE INDEX IF NOT EXISTS ix_request_cases_project_parent_id ON request_cases(project_id, parent_id);");
         connection.Execute("CREATE INDEX IF NOT EXISTS ix_request_cases_project_listing ON request_cases(project_id, entry_type, folder_path, updated_at DESC);");
+        connection.Execute("CREATE INDEX IF NOT EXISTS ix_request_cases_project_folder_order ON request_cases(project_id, entry_type, folder_path, sort_order);");
         connection.Execute("CREATE INDEX IF NOT EXISTS ix_request_cases_source ON request_cases(source_project_id, source_id);");
         connection.Execute("CREATE INDEX IF NOT EXISTS ix_project_environments_source ON project_environments(source_project_id, source_id);");
 

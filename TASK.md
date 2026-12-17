@@ -6,7 +6,7 @@
 
 | ID | 任务名称 | 任务目标 | 当前阶段 | 负责人 | 状态 | 优先级 | 最近更新时间 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| T168 | 接口树空目录右键与移动接口 | 代码修复与 699 项测试已完成(84e795c)，但用户复测反馈"还不能操作"，未验证通过： Keincheck 合成右键/Shift+F10 均唤不出 ContextMenu(对照组同样失败，工具无法触发 ContextRequested)，且走查中出现 MenuFlyout ghost popup(LightDismiss 覆盖层吞整窗输入)致全屏无法操作；需人工手动右键/拖拽复测确认，见 tasks/T168.md | 阶段 3 | omp | DOING | P1 | 2026-12-16 |
+| T168 | 接口树空目录右键与移动接口 | 目录拖拽及范围查询性能已优化并通过相关测试；真实窗口拖拽仍待手动验收，见 tasks/T168.md | 阶段 3 | omp | DOING | P1 | 2026-12-16 |
 | T161 | 工作台增强与通知入口精简 | 已修订折叠、长名称、最近三条、文件响应及 Binary 交互，文件响应已由 T164 接入，其他项目待确认；见 doc/design/request/workbench-tools.md | 阶段 1 | Codex | REVIEW | P1 | 2026-12-12 |
 | T149 | 请求级 Auth 标签页 | 已接入发送、保存、重发并验证继承，背景透明已走查；见 doc/design/request/request-auth.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |
 | T150 | 工作台内置背景扩展 | 正式设置支持六张内置背景和重启恢复，已走查切换；见 doc/design/ui/custom-background.md | 阶段 3 | Codex | REVIEW | P2 | 2026-12-12 |

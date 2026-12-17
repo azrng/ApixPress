@@ -56,15 +56,30 @@ public static class ProjectWorkspaceTreeBuilder
             DeleteCommand = commands.Delete
         };
 
-        // 目录节点先落位，空的用户目录也能展示；接口路径再合并进同一批目录规格
+        // 目录节点先落位，空的用户目录也能展示；按完整路径逐级挂到父目录，确保二级目录不是根级同级项。
         var rootFolderSpecs = new Dictionary<string, FolderNodeSpec>(StringComparer.OrdinalIgnoreCase);
         foreach (var folderRow in folderRows)
         {
             var parentPath = NormalizeFolderPath(folderRow.SourceCase.FolderPath);
             var folderDepth = CountPathDepth(parentPath) + 1;
             var fullPath = string.IsNullOrWhiteSpace(parentPath) ? folderRow.SourceCase.Name : $"{parentPath}/{folderRow.SourceCase.Name}";
-            var spec = EnsureFolderSpec(rootFolderSpecs, fullPath, folderDepth);
-            spec.SourceCase = folderRow.SourceCase;
+            var segments = fullPath.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var collection = rootFolderSpecs;
+            var currentPath = string.Empty;
+            FolderNodeSpec? spec = null;
+            for (var index = 0; index < segments.Length; index++)
+            {
+                currentPath = string.IsNullOrWhiteSpace(currentPath) ? segments[index] : $"{currentPath}/{segments[index]}";
+                spec = EnsureFolderSpec(collection, currentPath, index + 1);
+                collection = spec.Children;
+            }
+
+            if (spec is not null)
+            {
+                spec.SourceCase = folderRow.SourceCase;
+                spec.SortOrder = folderRow.SourceCase.SortOrder;
+                spec.Depth = folderDepth;
+            }
         }
 
         var rootInterfaces = new List<InterfaceNodeSpec>();
@@ -109,7 +124,10 @@ public static class ProjectWorkspaceTreeBuilder
         // 标题计数需在目录节点构建前就位，节点创建时会读取 spec.Title
         ApplyFolderTitleCounts(rootFolderSpecs.Values, folderCounts);
 
-        foreach (var folderSpec in rootFolderSpecs.Values.OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase))
+        foreach (var folderSpec in rootFolderSpecs.Values
+                     .OrderBy(item => item.SourceCase is null || item.SortOrder == 0 ? 1 : 0)
+                     .ThenBy(item => item.SortOrder)
+                     .ThenBy(item => item.Path, StringComparer.OrdinalIgnoreCase))
         {
             interfaceRoot.Children.Add(BuildFolderNode(folderSpec, commands, expandAll));
         }
@@ -256,7 +274,9 @@ public static class ProjectWorkspaceTreeBuilder
     {
         var children = new List<ExplorerItemViewModel>();
         children.AddRange(spec.Children.Values
-            .OrderBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(item => item.SourceCase is null || item.SortOrder == 0 ? 1 : 0)
+            .ThenBy(item => item.SortOrder)
+            .ThenBy(item => item.Path, StringComparer.OrdinalIgnoreCase)
             .Select(item => BuildFolderNode(item, commands, expandAll)));
         children.AddRange(spec.Interfaces
             .OrderBy(item => item.Item.SourceCase.SortOrder == 0 ? 1 : 0)
@@ -367,6 +387,8 @@ public static class ProjectWorkspaceTreeBuilder
 
         /// <summary>目录层级：1 为一级目录，2 为二级目录；0 表示尚未定级，由接口路径合并时补齐。</summary>
         public int Depth { get; set; }
+
+        public int SortOrder { get; set; }
 
         /// <summary>目录行对应的实体；虚拟目录（仅由接口路径推导）为 null。</summary>
         public RequestCaseDto? SourceCase { get; set; }

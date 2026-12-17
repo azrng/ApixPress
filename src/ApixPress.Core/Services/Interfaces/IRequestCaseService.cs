@@ -34,6 +34,9 @@ public interface IRequestCaseService
     /// </summary>
     Task<IResultModel<bool>> MoveInterfaceAsync(string projectId, string interfaceId, string targetFolderPath, string? targetInterfaceId, bool insertAfter, CancellationToken cancellationToken);
 
+    /// <summary>移动目录到指定父目录或在同级目录内重排，并同步更新所有后代路径。</summary>
+    Task<IResultModel<bool>> MoveFolderAsync(string projectId, string folderId, string targetParentPath, string? targetSiblingFolderId, bool insertAfter, CancellationToken cancellationToken);
+
     Task<IResultModel<bool>> DeleteAsync(string projectId, string id, CancellationToken cancellationToken);
 
     Task DeleteRangeAsync(string projectId, IReadOnlyList<string> ids, CancellationToken cancellationToken);

@@ -26,6 +26,30 @@ public sealed class ExplorerItemViewModelTests
     }
 
     [Fact]
+    public void SyncFrom_ShouldResetLoadedStateWhenDeferredChildrenAreAdded()
+    {
+        var target = new ExplorerItemViewModel { NodeKey = "folder:a" };
+        Assert.True(target.AreChildrenLoaded);
+
+        var child = new ExplorerItemViewModel { NodeKey = "interface:a-1" };
+        var source = new ExplorerItemViewModel { NodeKey = "folder:a" };
+        source.SetDeferredChildren(() => [child]);
+        var notifications = new List<string?>();
+        target.PropertyChanged += (_, e) => notifications.Add(e.PropertyName);
+
+        target.SyncFrom(source);
+
+        Assert.Contains(nameof(target.HasChildren), notifications);
+        Assert.False(target.AreChildrenLoaded);
+        Assert.True(target.HasChildren);
+        Assert.True(target.HasDeferredChildren);
+
+        target.IsExpanded = true;
+        Assert.True(target.AreChildrenLoaded);
+        Assert.Same(child, Assert.Single(target.Children));
+    }
+
+    [Fact]
     public void SyncFrom_WithoutMeaningfulChange_ShouldSkipDerivedNotifications()
     {
         var source = new ExplorerItemViewModel

@@ -71,6 +71,61 @@ public sealed class RequestCaseServiceMoveTests
     }
 
     [Fact]
+    public async Task MoveInterfaceAsync_ShouldReorderAcrossTruncatedImportedFolders()
+    {
+        using var factory = CreateFactory();
+        var projectId = await CreateProjectAsync(factory);
+        var service = CreateService(factory);
+
+        var moving = await service.SaveAsync(NewInterface(projectId, "移动接口"), CancellationToken.None);
+        var first = await service.SaveAsync(NewInterface(projectId, "第一项", "api/v1/deep"), CancellationToken.None);
+        var anchor = await service.SaveAsync(NewInterface(projectId, "锚点", "api/v1/other"), CancellationToken.None);
+        Assert.True(moving.IsSuccess);
+        Assert.True(first.IsSuccess);
+        Assert.True(anchor.IsSuccess);
+
+        var move = await service.MoveInterfaceAsync(
+            projectId, moving.Data!.Id, "api/v1", anchor.Data!.Id, insertAfter: false, CancellationToken.None);
+
+        Assert.True(move.IsSuccess, move.Message);
+        var cases = await service.GetCaseDetailsAsync(projectId, CancellationToken.None);
+        Assert.Equal("api/v1", cases.Single(item => item.Id == moving.Data.Id).FolderPath);
+        Assert.Equal("api/v1/other", cases.Single(item => item.Id == anchor.Data.Id).FolderPath);
+        Assert.Equal(2, cases.Single(item => item.Id == moving.Data!.Id).SortOrder);
+        Assert.Equal(1, cases.Single(item => item.Id == first.Data!.Id).SortOrder);
+        Assert.Equal(3, cases.Single(item => item.Id == anchor.Data!.Id).SortOrder);
+    }
+
+    [Fact]
+    public async Task MoveInterfaceAsync_ShouldPreserveChildCaseUpdatedAt()
+    {
+        using var factory = CreateFactory();
+        var projectId = await CreateProjectAsync(factory);
+        var service = CreateService(factory);
+
+        var interfaceResult = await service.SaveAsync(NewInterface(projectId, "接口"), CancellationToken.None);
+        var caseResult = await service.SaveAsync(new RequestCaseDto
+        {
+            ProjectId = projectId,
+            EntryType = ProjectTabRequestEntryTypes.HttpCase,
+            Name = "最近编辑的用例",
+            ParentId = interfaceResult.Data!.Id,
+            UpdatedAt = new DateTime(2026, 12, 15, 12, 0, 0, DateTimeKind.Utc),
+            RequestSnapshot = new RequestSnapshotDto()
+        }, CancellationToken.None);
+        var originalUpdatedAt = caseResult.Data!.UpdatedAt;
+
+        var move = await service.MoveInterfaceAsync(
+            projectId, interfaceResult.Data.Id, "目标目录", null, false, CancellationToken.None);
+
+        Assert.True(move.IsSuccess, move.Message);
+        var movedCase = (await service.GetCaseDetailsAsync(projectId, CancellationToken.None))
+            .Single(item => item.Id == caseResult.Data.Id);
+        Assert.Equal("目标目录", movedCase.FolderPath);
+        Assert.Equal(originalUpdatedAt, movedCase.UpdatedAt);
+    }
+
+    [Fact]
     public async Task MoveInterfaceAsync_ShouldRejectSameNameInTargetFolder()
     {
         using var factory = CreateFactory();
@@ -110,6 +165,98 @@ public sealed class RequestCaseServiceMoveTests
         var moveDeep = await service.MoveInterfaceAsync(projectId, interfaceResult.Data!.Id, "a/b/c", null, false, CancellationToken.None);
         Assert.False(moveDeep.IsSuccess);
         Assert.Equal("request_case_folder_depth_exceeded", moveDeep.Code);
+    }
+
+    [Fact]
+    public async Task MoveFolderAsync_ShouldMoveNestedFolderAndUpdateInterfacePaths()
+    {
+        using var factory = CreateFactory();
+        var projectId = await CreateProjectAsync(factory);
+        var service = CreateService(factory);
+        await service.CreateFolderAsync(projectId, string.Empty, "A", CancellationToken.None);
+        await service.CreateFolderAsync(projectId, string.Empty, "B", CancellationToken.None);
+        var child = await service.CreateFolderAsync(projectId, "A", "Child", CancellationToken.None);
+        var endpoint = await service.SaveAsync(NewInterface(projectId, "接口", "A/Child"), CancellationToken.None);
+        var savedCase = await service.SaveAsync(new RequestCaseDto
+        {
+            ProjectId = projectId,
+            EntryType = ProjectTabRequestEntryTypes.HttpCase,
+            Name = "用例",
+            ParentId = endpoint.Data!.Id,
+            FolderPath = "A/Child",
+            RequestSnapshot = new RequestSnapshotDto()
+        }, CancellationToken.None);
+
+        var move = await service.MoveFolderAsync(
+            projectId, child.Data!.Id, "B", null, insertAfter: false, CancellationToken.None);
+
+        Assert.True(move.IsSuccess, move.Message);
+        var cases = await service.GetCaseDetailsAsync(projectId, CancellationToken.None);
+        Assert.Equal("B", cases.Single(item => item.Id == child.Data.Id).FolderPath);
+        Assert.Equal("B/Child", cases.Single(item => item.Id == endpoint.Data.Id).FolderPath);
+        Assert.Equal("B/Child", cases.Single(item => item.Id == savedCase.Data!.Id).FolderPath);
+    }
+
+    [Fact]
+    public async Task GetFolderMoveScopeAsync_ShouldReturnOnlySourceSubtreeAndTargetSiblings()
+    {
+        using var factory = CreateFactory();
+        var projectId = await CreateProjectAsync(factory);
+        var service = CreateService(factory);
+        var repository = new RequestCaseRepository(factory);
+        var source = await service.CreateFolderAsync(projectId, string.Empty, "A%_", CancellationToken.None);
+        var child = await service.CreateFolderAsync(projectId, "A%_", "Child", CancellationToken.None);
+        var endpoint = await service.SaveAsync(NewInterface(projectId, "源接口", "A%_"), CancellationToken.None);
+        var target = await service.CreateFolderAsync(projectId, string.Empty, "Target", CancellationToken.None);
+        var sibling = await service.CreateFolderAsync(projectId, "Target", "Sibling", CancellationToken.None);
+        var unrelated = await service.CreateFolderAsync(projectId, string.Empty, "AxxY", CancellationToken.None);
+        await service.CreateFolderAsync(projectId, "AxxY", "UnrelatedChild", CancellationToken.None);
+
+        var scope = await repository.GetFolderMoveScopeAsync(
+            projectId, source.Data!.Id, "A%_", "Target", CancellationToken.None);
+
+        var ids = scope.Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(source.Data.Id, ids);
+        Assert.Contains(child.Data!.Id, ids);
+        Assert.Contains(endpoint.Data!.Id, ids);
+        Assert.Contains(sibling.Data!.Id, ids);
+        Assert.Equal(4, scope.Count);
+        Assert.DoesNotContain(scope, item => item.Id == unrelated.Data!.Id);
+        Assert.DoesNotContain(scope, item => item.Name == "UnrelatedChild");
+    }
+
+    [Fact]
+    public async Task MoveFolderAsync_ShouldRejectMovingSubtreeBeyondMaximumDepth()
+    {
+        using var factory = CreateFactory();
+        var projectId = await CreateProjectAsync(factory);
+        var service = CreateService(factory);
+        var target = await service.CreateFolderAsync(projectId, string.Empty, "Target", CancellationToken.None);
+        var moving = await service.CreateFolderAsync(projectId, string.Empty, "Moving", CancellationToken.None);
+        await service.CreateFolderAsync(projectId, "Moving", "Child", CancellationToken.None);
+        await service.CreateFolderAsync(projectId, "Target", "Nested", CancellationToken.None);
+
+        var move = await service.MoveFolderAsync(
+            projectId, moving.Data!.Id, "Target/Nested", null, insertAfter: false, CancellationToken.None);
+
+        Assert.False(move.IsSuccess);
+        Assert.Equal("request_case_folder_depth_exceeded", move.Code);
+    }
+
+    [Fact]
+    public async Task MoveFolderAsync_ShouldRejectMovingIntoItsOwnSubtree()
+    {
+        using var factory = CreateFactory();
+        var projectId = await CreateProjectAsync(factory);
+        var service = CreateService(factory);
+        var parent = await service.CreateFolderAsync(projectId, string.Empty, "Parent", CancellationToken.None);
+        var child = await service.CreateFolderAsync(projectId, "Parent", "Child", CancellationToken.None);
+
+        var move = await service.MoveFolderAsync(
+            projectId, parent.Data!.Id, "Parent/Child", null, insertAfter: false, CancellationToken.None);
+
+        Assert.False(move.IsSuccess);
+        Assert.Equal("request_case_folder_move_cycle", move.Code);
     }
 
     [Fact]

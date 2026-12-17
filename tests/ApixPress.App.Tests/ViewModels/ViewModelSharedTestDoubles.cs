@@ -296,6 +296,51 @@ public static class ViewModelSharedTestDoubles
             return Task.FromResult<IResultModel<bool>>(ResultModel<bool>.Success(true));
         }
 
+        public Task<IResultModel<bool>> MoveFolderAsync(string projectId, string folderId, string targetParentPath, string? targetSiblingFolderId, bool insertAfter, CancellationToken cancellationToken)
+        {
+            var moving = Cases.FirstOrDefault(item => item.Id == folderId && item.EntryType == "folder");
+            if (moving is null)
+            {
+                return Task.FromResult<IResultModel<bool>>(ResultModel<bool>.Failure("未找到待移动的目录。", "request_case_move_invalid_target"));
+            }
+
+            var oldPath = string.IsNullOrWhiteSpace(moving.FolderPath) ? moving.Name : $"{moving.FolderPath}/{moving.Name}";
+            var newPath = string.IsNullOrWhiteSpace(targetParentPath) ? moving.Name : $"{targetParentPath}/{moving.Name}";
+            for (var index = 0; index < Cases.Count; index++)
+            {
+                var item = Cases[index];
+                if (string.Equals(item.Id, moving.Id, StringComparison.OrdinalIgnoreCase))
+                {
+                    Cases[index] = CloneWithFolderPath(item, targetParentPath);
+                }
+                else if (item.FolderPath == oldPath || item.FolderPath.StartsWith(oldPath + "/", StringComparison.OrdinalIgnoreCase))
+                {
+                    Cases[index] = CloneWithFolderPath(item, newPath + item.FolderPath[oldPath.Length..]);
+                }
+            }
+
+            return Task.FromResult<IResultModel<bool>>(ResultModel<bool>.Success(true));
+        }
+
+        private static RequestCaseDto CloneWithFolderPath(RequestCaseDto item, string folderPath) => new()
+        {
+            Id = item.Id,
+            ProjectId = item.ProjectId,
+            EntryType = item.EntryType,
+            Name = item.Name,
+            GroupName = item.GroupName,
+            FolderPath = folderPath,
+            ParentId = item.ParentId,
+            Tags = item.Tags.ToList(),
+            Description = item.Description,
+            RequestSnapshot = item.RequestSnapshot,
+            SourceProjectId = item.SourceProjectId,
+            SourceId = item.SourceId,
+            HasLoadedDetail = item.HasLoadedDetail,
+            SortOrder = item.SortOrder,
+            UpdatedAt = item.UpdatedAt
+        };
+
         public Task<IResultModel<RequestCaseDto>> CreateFolderAsync(string projectId, string parentFolderPath, string name, CancellationToken cancellationToken)
         {
             var folderName = name.Trim();

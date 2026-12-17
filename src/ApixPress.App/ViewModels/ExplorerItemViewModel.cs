@@ -167,9 +167,16 @@ public partial class ExplorerItemViewModel : ViewModelBase
     /// <summary>仅带源接口的树节点可拖拽（工作台 Tools 行只有 Endpoint、无 SourceCase，不可拖）。</summary>
     public bool IsDraggableInterfaceNode => IsHttpInterfaceNode && SourceCase is not null;
 
+    /// <summary>持久化目录节点可通过拖动手柄移动或调整排序。</summary>
+    public bool IsDraggableFolderNode => IsFolderNode && SourceCase is not null;
+
+    public bool IsDraggableTreeNode => IsDraggableInterfaceNode || IsDraggableFolderNode;
+
     /// <summary>可接受接口拖放的节点：目录（放入目录）或带源接口的接口行（同级重排）。</summary>
     public bool IsInterfaceDropTarget => IsFolderNode
         || (IsHttpInterfaceNode && SourceCase is not null);
+
+    public bool IsFolderDropTarget => IsDraggableFolderNode;
 
     /// <summary>接口树最多两级目录，仅一级目录允许继续新建子目录。</summary>
     public bool CanCreateSubfolder => IsFolderNode && FolderDepth < ProjectWorkspaceTreeBuilder.MaxFolderDepth;
@@ -223,7 +230,7 @@ public partial class ExplorerItemViewModel : ViewModelBase
         {
             _childrenLoaded = true;
         }
-        else if (!wasChildrenLoaded)
+        else if (previousChildLoader is null || !wasChildrenLoaded)
         {
             _childrenLoaded = false;
         }
@@ -253,6 +260,9 @@ public partial class ExplorerItemViewModel : ViewModelBase
         // SourceCase 变更会影响拖拽与投放能力，需广播派生属性
         OnPropertyChanged(nameof(IsDraggableInterfaceNode));
         OnPropertyChanged(nameof(IsInterfaceDropTarget));
+        OnPropertyChanged(nameof(IsDraggableFolderNode));
+        OnPropertyChanged(nameof(IsDraggableTreeNode));
+        OnPropertyChanged(nameof(IsFolderDropTarget));
         OnPropertyChanged(nameof(MethodBadgeText));
         OnPropertyChanged(nameof(MethodBadgeClass));
         OnPropertyChanged(nameof(IsRequestCaseNode));
@@ -338,6 +348,9 @@ public partial class ExplorerItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsHttpInterfaceNode));
         OnPropertyChanged(nameof(IsDraggableInterfaceNode));
         OnPropertyChanged(nameof(IsInterfaceDropTarget));
+        OnPropertyChanged(nameof(IsDraggableFolderNode));
+        OnPropertyChanged(nameof(IsDraggableTreeNode));
+        OnPropertyChanged(nameof(IsFolderDropTarget));
         OnPropertyChanged(nameof(CanCreateSubfolder));
         OnPropertyChanged(nameof(NodeGlyph));
         OnPropertyChanged(nameof(DisplayTitle));

@@ -35,6 +35,38 @@ public sealed class ProjectWorkspaceTreeBuilderTests
     }
 
     [Fact]
+    public void Build_ShouldOrderPersistedFoldersBeforeUnsortedFolders()
+    {
+        var root = ProjectWorkspaceTreeBuilder.BuildInterfaceRoot(
+            [
+                CreateItem(CreateCase("folder", "Zulu", string.Empty)),
+                CreateItem(CreateCase("folder", "Second", string.Empty, sortOrder: 2)),
+                CreateItem(CreateCase("folder", "First", string.Empty, sortOrder: 1)),
+                CreateItem(CreateCase("folder", "Alpha", string.Empty))
+            ],
+            CreateCommands());
+
+        Assert.Equal(["First", "Second", "Alpha", "Zulu"], root.Children.Select(item => item.Title));
+    }
+
+    [Fact]
+    public void Build_ShouldNestFolderRowUnderItsParentPath()
+    {
+        var parentRow = CreateItem(CreateCase("folder", "Parent", folderPath: string.Empty));
+        var childRow = CreateItem(CreateCase("folder", "Child", folderPath: "Parent"));
+        var root = ProjectWorkspaceTreeBuilder.BuildInterfaceRoot([childRow, parentRow], CreateCommands());
+
+        var parent = Assert.Single(root.Children);
+        Assert.Equal("Parent", parent.Title);
+        parent.EnsureChildrenLoaded();
+        var child = Assert.Single(parent.Children);
+        Assert.Equal("folder", child.NodeType);
+        Assert.Equal("Child", child.Title);
+        Assert.Equal("Parent/Child", child.FolderFullPath);
+        Assert.Equal(2, child.FolderDepth);
+    }
+
+    [Fact]
     public void Build_ShouldCapFolderDepthAtTwoLevels()
     {
         var root = ProjectWorkspaceTreeBuilder.BuildInterfaceRoot(
@@ -134,7 +166,8 @@ public sealed class ProjectWorkspaceTreeBuilderTests
         string name,
         string folderPath,
         string? id = null,
-        string? parentId = null)
+        string? parentId = null,
+        int sortOrder = 0)
     {
         return new RequestCaseDto
         {
@@ -144,6 +177,7 @@ public sealed class ProjectWorkspaceTreeBuilderTests
             Name = name,
             FolderPath = folderPath,
             ParentId = parentId ?? string.Empty,
+            SortOrder = sortOrder,
             UpdatedAt = DateTime.UtcNow
         };
     }

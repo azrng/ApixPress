@@ -12,6 +12,10 @@ public partial class ProjectWorkspaceSidebarView : UserControl
 {
     private static readonly DataFormat<string> InterfaceDragFormat =
         DataFormat.CreateInProcessFormat<string>("apixpress/interface-id");
+    private static readonly DataFormat<string> FolderDragFormat =
+        DataFormat.CreateInProcessFormat<string>("apixpress/folder-id");
+    private static readonly DataFormat<string> FolderPathDragFormat =
+        DataFormat.CreateInProcessFormat<string>("apixpress/folder-path");
 
     private RequestHistoryPanelViewModel? _history;
     private Vector? _browseOffset;
@@ -22,12 +26,53 @@ public partial class ProjectWorkspaceSidebarView : UserControl
     public ProjectWorkspaceSidebarView()
     {
         InitializeComponent();
+        AddHandler(PointerPressedEvent, OnInterfaceTreePointerPressed, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, OnInterfaceTreeKeyDown, RoutingStrategies.Tunnel);
         AttachedToVisualTree += (_, _) => ObserveHistory((DataContext as ProjectTabViewModel)?.HistoryPanel);
         DetachedFromVisualTree += (_, _) => ObserveHistory(null);
         DataContextChanged += (_, _) =>
         {
             if (TopLevel.GetTopLevel(this) is not null) ObserveHistory((DataContext as ProjectTabViewModel)?.HistoryPanel);
         };
+    }
+
+    private void OnInterfaceTreePointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed
+            || FindInterfaceTreeRow(e.Source as Control) is not { ContextMenu: { } contextMenu } row)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        contextMenu.Open(row);
+    }
+
+    private void OnInterfaceTreeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Apps && (e.Key != Key.F10 || !e.KeyModifiers.HasFlag(KeyModifiers.Shift)))
+        {
+            return;
+        }
+
+        if (FindInterfaceTreeRow(e.Source as Control) is not { ContextMenu: { } contextMenu } row)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        contextMenu.Open(row);
+    }
+
+    private static Control? FindInterfaceTreeRow(Control? control)
+    {
+        while (control is not null)
+        {
+            if (control.Classes.Contains("WorkspaceTreeRow")) return control;
+            control = control.Parent as Control;
+        }
+
+        return null;
     }
 
     private void OnInterfaceRowClick(object? sender, RoutedEventArgs e)
@@ -70,14 +115,19 @@ public partial class ProjectWorkspaceSidebarView : UserControl
     private async void OnInterfaceDragHandlePointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (sender is not Control handle
-            || handle.DataContext is not ExplorerItemViewModel { SourceCase: { } sourceCase }
+            || handle.DataContext is not ExplorerItemViewModel { SourceCase: { } sourceCase } node
             || !e.GetCurrentPoint(handle).Properties.IsLeftButtonPressed)
         {
             return;
         }
 
         var dataTransfer = new DataTransfer();
-        dataTransfer.Add(DataTransferItem.Create(InterfaceDragFormat, sourceCase.Id));
+        var dragFormat = node.IsDraggableFolderNode ? FolderDragFormat : InterfaceDragFormat;
+        dataTransfer.Add(DataTransferItem.Create(dragFormat, sourceCase.Id));
+        if (node.IsDraggableFolderNode)
+        {
+            dataTransfer.Add(DataTransferItem.Create(FolderPathDragFormat, node.FolderFullPath));
+        }
         // 吞掉按下事件：Button.Command 不再触发，纯点击（无移动）也只会发起一次空拖拽
         e.Handled = true;
         await DragDrop.DoDragDropAsync(e, dataTransfer, DragDropEffects.Move);
@@ -91,6 +141,37 @@ public partial class ProjectWorkspaceSidebarView : UserControl
         }
 
         // 不可投放的行也要吃掉事件，避免冒泡到根容器误判为"移动到根"
+        var folderSourceId = e.DataTransfer.TryGetValue(FolderDragFormat);
+        if (!string.IsNullOrWhiteSpace(folderSourceId))
+        {
+            var y = e.GetPosition(row).Y;
+            var intoFolder = y >= row.Bounds.Height * 0.25 && y <= row.Bounds.Height * 0.75;
+            var sourceFolderPath = e.DataTransfer.TryGetValue(FolderPathDragFormat) ?? string.Empty;
+            var canAcceptFolder = !string.IsNullOrWhiteSpace(sourceFolderPath)
+                                  && node.IsFolderNode
+                                  && (intoFolder || node.IsDraggableFolderNode)
+                                  && folderSourceId != node.SourceCase?.Id
+                                  && !node.FolderFullPath.StartsWith(sourceFolderPath + "/", StringComparison.OrdinalIgnoreCase)
+                                  && (!intoFolder || node.FolderDepth < ProjectWorkspaceTreeBuilder.MaxFolderDepth);
+            if (canAcceptFolder)
+            {
+                var folderDropClass = y < row.Bounds.Height * 0.25
+                    ? "InterfaceTreeDropBefore"
+                    : y > row.Bounds.Height * 0.75
+                        ? "InterfaceTreeDropAfter"
+                        : "InterfaceTreeDropInto";
+                ApplyInterfaceDropHighlight(row.Classes, folderDropClass);
+                e.DragEffects = DragDropEffects.Move;
+                e.Handled = true;
+                return;
+            }
+
+            e.DragEffects = DragDropEffects.None;
+            e.Handled = true;
+            ClearInterfaceDropHighlight();
+            return;
+        }
+
         var sourceId = e.DataTransfer.TryGetValue(InterfaceDragFormat);
         var canAccept = !string.IsNullOrWhiteSpace(sourceId)
                         && sourceId != node.SourceCase?.Id
@@ -140,6 +221,24 @@ public partial class ProjectWorkspaceSidebarView : UserControl
 
         e.Handled = true;
         ClearInterfaceDropHighlight();
+        var folderSourceId = e.DataTransfer.TryGetValue(FolderDragFormat);
+        if (!string.IsNullOrWhiteSpace(folderSourceId))
+        {
+            if (node is not { IsFolderNode: true }) return;
+            var y = e.GetPosition(row).Y;
+            var intoFolder = y >= row.Bounds.Height * 0.25 && y <= row.Bounds.Height * 0.75;
+            if (!intoFolder && node.SourceCase is null) return;
+            if (DataContext is ProjectTabViewModel { Catalog: { } folderCatalog })
+            {
+                var parentPath = intoFolder ? node.FolderFullPath : node.SourceCase!.FolderPath;
+                var siblingId = intoFolder ? null : node.SourceCase!.Id;
+                var insertAfterFolder = !intoFolder && y > row.Bounds.Height / 2;
+                await folderCatalog.MoveFolderFromDragAsync(
+                    folderSourceId, parentPath, siblingId, insertAfterFolder);
+            }
+            return;
+        }
+
         var sourceId = e.DataTransfer.TryGetValue(InterfaceDragFormat);
         if (string.IsNullOrWhiteSpace(sourceId) || sourceId == node.SourceCase?.Id || !node.IsInterfaceDropTarget)
         {
@@ -162,7 +261,9 @@ public partial class ProjectWorkspaceSidebarView : UserControl
             return;
         }
 
-        if (sender is Control host && !string.IsNullOrWhiteSpace(e.DataTransfer.TryGetValue(InterfaceDragFormat)))
+        if (sender is Control host
+            && (!string.IsNullOrWhiteSpace(e.DataTransfer.TryGetValue(InterfaceDragFormat))
+                || !string.IsNullOrWhiteSpace(e.DataTransfer.TryGetValue(FolderDragFormat))))
         {
             ApplyInterfaceDropHighlight(host.Classes, "InterfaceTreeDropInto");
         }
@@ -188,6 +289,14 @@ public partial class ProjectWorkspaceSidebarView : UserControl
         }
 
         ClearInterfaceDropHighlight();
+        var folderSourceId = e.DataTransfer.TryGetValue(FolderDragFormat);
+        if (!string.IsNullOrWhiteSpace(folderSourceId)
+            && DataContext is ProjectTabViewModel { Catalog: { } folderCatalog })
+        {
+            await folderCatalog.MoveFolderFromDragAsync(folderSourceId, string.Empty, null, false);
+            return;
+        }
+
         var sourceId = e.DataTransfer.TryGetValue(InterfaceDragFormat);
         if (string.IsNullOrWhiteSpace(sourceId) || DataContext is not ProjectTabViewModel { Catalog: { } catalog })
         {

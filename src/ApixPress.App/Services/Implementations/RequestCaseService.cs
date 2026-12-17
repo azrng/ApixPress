@@ -157,7 +157,7 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
         // 目标同级序列：已手工排序的在前按序号，其余按名称回退（与树构建器口径一致）
         var scope = entities
             .Where(entity => entity.EntryType == ProjectTabRequestEntryTypes.HttpInterface
-                             && NormalizeFolderPath(entity.FolderPath) == targetFolder)
+                             && NormalizeVisibleFolderPath(entity.FolderPath) == targetFolder)
             .OrderBy(entity => entity.SortOrder == 0 ? 1 : 0)
             .ThenBy(entity => entity.SortOrder)
             .ThenBy(entity => entity.Name, StringComparer.OrdinalIgnoreCase)
@@ -188,7 +188,6 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
                      entity.EntryType == ProjectTabRequestEntryTypes.HttpCase && entity.ParentId == moving.Id))
         {
             child.FolderPath = targetFolder;
-            child.UpdatedAt = now;
             updates.Add(child);
         }
 
@@ -205,6 +204,118 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
         return ResultModel<bool>.Success(true);
     }
 
+
+    public async Task<IResultModel<bool>> MoveFolderAsync(string projectId, string folderId, string targetParentPath,
+        string? targetSiblingFolderId, bool insertAfter, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(projectId))
+        {
+            return ResultModel<bool>.Failure("请先选择项目后再移动目录。", "request_case_project_required");
+        }
+
+        var parentPath = NormalizeFolderPath(targetParentPath);
+        var moving = await _requestCaseRepository.GetByIdAsync(projectId, folderId, cancellationToken);
+        if (moving is not { EntryType: ProjectTabRequestEntryTypes.Folder })
+        {
+            return ResultModel<bool>.Failure("未找到待移动的目录。", "request_case_move_invalid_target");
+        }
+
+        var oldPath = ProjectWorkspaceTreeBuilder.NormalizeFolderPath(
+            string.IsNullOrWhiteSpace(moving.FolderPath) ? moving.Name : $"{moving.FolderPath}/{moving.Name}");
+        if (string.Equals(oldPath, parentPath, StringComparison.OrdinalIgnoreCase)
+            || parentPath.StartsWith(oldPath + "/", StringComparison.OrdinalIgnoreCase))
+        {
+            return ResultModel<bool>.Failure("不能将目录移动到自身或其子目录中。", "request_case_folder_move_cycle");
+        }
+
+        var entities = await _requestCaseRepository.GetFolderMoveScopeAsync(
+            projectId, moving.Id, oldPath, parentPath, cancellationToken);
+        var movingInScope = entities.First(entity =>
+            string.Equals(entity.Id, moving.Id, StringComparison.OrdinalIgnoreCase));
+        var movingDepth = oldPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Length;
+        var descendantDepth = entities
+            .Where(entity => entity.EntryType == ProjectTabRequestEntryTypes.Folder
+                             && !string.Equals(entity.Id, moving.Id, StringComparison.OrdinalIgnoreCase))
+            .Select(entity => NormalizeFolderPath(string.IsNullOrWhiteSpace(entity.FolderPath)
+                ? entity.Name
+                : $"{entity.FolderPath}/{entity.Name}"))
+            .Where(path => path.StartsWith(oldPath + "/", StringComparison.OrdinalIgnoreCase))
+            .Select(path => path.Split('/', StringSplitOptions.RemoveEmptyEntries).Length)
+            .DefaultIfEmpty(movingDepth)
+            .Max();
+        var subtreeDepth = Math.Max(movingDepth, descendantDepth);
+        var targetDepth = parentPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Length;
+        if (targetDepth + subtreeDepth - movingDepth > ProjectWorkspaceTreeBuilder.MaxFolderDepth)
+        {
+            return ResultModel<bool>.Failure("目录最多支持两级，无法移动到更深层级。", "request_case_folder_depth_exceeded");
+        }
+
+        var newPath = ProjectWorkspaceTreeBuilder.NormalizeFolderPath(
+            string.IsNullOrWhiteSpace(parentPath) ? moving.Name : $"{parentPath}/{moving.Name}");
+        var affected = entities.Where(entity =>
+        {
+            var entityPath = NormalizeFolderPath(entity.FolderPath);
+            if (entity.EntryType == ProjectTabRequestEntryTypes.Folder)
+            {
+                var fullPath = string.IsNullOrWhiteSpace(entityPath) ? entity.Name : $"{entityPath}/{entity.Name}";
+                return string.Equals(entity.Id, moving.Id, StringComparison.OrdinalIgnoreCase)
+                       || fullPath.StartsWith(oldPath + "/", StringComparison.OrdinalIgnoreCase);
+            }
+
+            return (entity.EntryType == ProjectTabRequestEntryTypes.HttpInterface
+                    || entity.EntryType == ProjectTabRequestEntryTypes.HttpCase)
+                   && (string.Equals(entityPath, oldPath, StringComparison.OrdinalIgnoreCase)
+                       || entityPath.StartsWith(oldPath + "/", StringComparison.OrdinalIgnoreCase));
+        }).ToList();
+
+        var siblings = entities.Where(entity => entity.EntryType == ProjectTabRequestEntryTypes.Folder
+                                               && !string.Equals(entity.Id, moving.Id, StringComparison.OrdinalIgnoreCase)
+                                               && NormalizeFolderPath(entity.FolderPath) == parentPath)
+            .OrderBy(entity => entity.SortOrder == 0 ? 1 : 0)
+            .ThenBy(entity => entity.SortOrder)
+            .ThenBy(entity => entity.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var insertionIndex = siblings.Count;
+        if (!string.IsNullOrWhiteSpace(targetSiblingFolderId))
+        {
+            var siblingIndex = siblings.FindIndex(entity => entity.Id == targetSiblingFolderId);
+            if (siblingIndex >= 0) insertionIndex = insertAfter ? siblingIndex + 1 : siblingIndex;
+        }
+        siblings.Insert(insertionIndex, movingInScope);
+        for (var index = 0; index < siblings.Count; index++) siblings[index].SortOrder = index + 1;
+
+        foreach (var entity in affected)
+        {
+            var entityPath = NormalizeFolderPath(entity.FolderPath);
+            if (entity.EntryType == ProjectTabRequestEntryTypes.Folder)
+            {
+                var oldParent = NormalizeFolderPath(entity.FolderPath);
+                entity.FolderPath = string.Equals(entity.Id, moving.Id, StringComparison.OrdinalIgnoreCase)
+                    ? parentPath
+                    : newPath + oldParent[oldPath.Length..];
+            }
+            else if (string.Equals(entityPath, oldPath, StringComparison.OrdinalIgnoreCase))
+            {
+                entity.FolderPath = newPath;
+            }
+            else
+            {
+                entity.FolderPath = newPath + entityPath[oldPath.Length..];
+            }
+        }
+
+        var updates = affected.Concat(siblings).DistinctBy(entity => entity.Id).ToList();
+        try
+        {
+            await _requestCaseRepository.UpsertRangeAsync(updates, cancellationToken);
+        }
+        catch (SqliteException exception) when (exception.SqliteErrorCode == 19)
+        {
+            return ResultModel<bool>.Failure("移动失败：目标目录下已存在同名目录、接口或用例。", "request_case_unique_conflict");
+        }
+
+        return ResultModel<bool>.Success(true);
+    }
 
     public async Task<IResultModel<int>> SaveRangeAsync(IEnumerable<RequestCaseDto> requestCases, CancellationToken cancellationToken)
     {
@@ -532,6 +643,14 @@ public sealed class RequestCaseService : IRequestCaseService, ITransientDependen
             RequestSnapshotJson = _serializer.ToJson(BuildImportedSnapshot(endpoint, endpointKey, previous?.Snapshot)),
             UpdatedAt = DateTime.UtcNow
         };
+    }
+
+    private static string NormalizeVisibleFolderPath(string folderPath)
+    {
+        var normalized = NormalizeFolderPath(folderPath);
+        return string.Join('/', normalized
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Take(ProjectWorkspaceTreeBuilder.MaxFolderDepth));
     }
 
     private static string NormalizeFolderPath(string folderPath)

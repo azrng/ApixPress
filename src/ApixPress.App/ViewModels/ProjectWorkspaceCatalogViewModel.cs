@@ -381,7 +381,10 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
         }
         else if (targetNode is { IsHttpInterfaceNode: true, SourceCase: { } targetCase })
         {
-            targetFolderPath = targetCase.FolderPath;
+            var storedFolderPath = ProjectWorkspaceTreeBuilder.NormalizeFolderPath(targetCase.FolderPath);
+            targetFolderPath = string.Join('/', storedFolderPath
+                .Split('/', StringSplitOptions.RemoveEmptyEntries)
+                .Take(ProjectWorkspaceTreeBuilder.MaxFolderDepth));
             targetInterfaceId = targetCase.Id;
         }
         else
@@ -399,6 +402,27 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
 
         await ReloadSavedRequestsAsync();
         _messenger.Send(new StatusMessageRequest("已移动接口。"));
+        _messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
+    }
+
+    public async Task MoveFolderFromDragAsync(
+        string sourceFolderId,
+        string targetParentPath,
+        string? targetSiblingFolderId,
+        bool insertAfter)
+    {
+        if (string.IsNullOrWhiteSpace(sourceFolderId)) return;
+
+        var result = await _requestCaseService.MoveFolderAsync(
+            _projectId, sourceFolderId, targetParentPath, targetSiblingFolderId, insertAfter, CancellationToken.None);
+        if (!result.IsSuccess)
+        {
+            _messenger.Send(new StatusMessageRequest(result.Message));
+            return;
+        }
+
+        await ReloadSavedRequestsAsync();
+        _messenger.Send(new StatusMessageRequest("已移动目录。"));
         _messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
     }
 

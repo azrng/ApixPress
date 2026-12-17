@@ -241,8 +241,8 @@
                               <Border Classes="WorkspaceTreeDropLine" />
                               <!-- 拖拽手柄：悬停行时显现，按住可移动接口/调整同级顺序 -->
                               <Border Classes="WorkspaceTreeDragHandle"
-                                      IsVisible="{Binding IsDraggableInterfaceNode}"
-                                      ToolTip.Tip="拖拽移动到目录或调整顺序"
+                                      IsVisible="{Binding IsDraggableTreeNode}"
+                                      ToolTip.Tip="拖拽移动目录或接口"
                                       PointerPressed="OnInterfaceDragHandlePointerPressed">
                                 <Grid Classes="HomeProjectDragGrip"
                                       RowDefinitions="Auto,Auto,Auto"
