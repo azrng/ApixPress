@@ -13,6 +13,8 @@ public sealed partial class ProjectTabViewModelTests
         var scope = new Grid();
         WorkspaceBackgroundLayer.SetSettings(scope, settings);
         UserControl[] pages = [new MainWindowHomeView(), new WorkspaceLandingView(), new RequestHistoryDetailView()];
+        var rootView = new ProjectInterfaceRootWorkspaceView();
+        scope.Children.Add(rootView);
         var surfaces = pages.Select(page => Assert.IsType<Grid>(page.Content)).ToArray();
         var project = CreateViewModel(new FakeApiWorkspaceService());
         var host = new ProjectWorkspaceContentHostView { DataContext = project };
@@ -26,6 +28,7 @@ public sealed partial class ProjectTabViewModelTests
 
         settings.LoadAsync("preset:doubao", 75).GetAwaiter().GetResult();
         Assert.All(surfaces, surface => Assert.DoesNotContain("WorkspaceBackgroundEnabled", surface.Classes));
+        Assert.Contains("BackgroundImageEnabled", rootView.Classes);
         Assert.All(layers, layer => Assert.False(layer.IsVisible));
 
         // 扩展范围关闭时，打开请求仍应显示背景，切到历史则恢复默认底色。
@@ -38,6 +41,7 @@ public sealed partial class ProjectTabViewModelTests
 
         settings.ShowOnAdditionalPages = true;
         Assert.All(surfaces, surface => Assert.Contains("WorkspaceBackgroundEnabled", surface.Classes));
+        Assert.Contains("BackgroundImageEnabled", rootView.Classes);
         Assert.All(layers, layer =>
         {
             Assert.Same(settings, layer.DataContext);
@@ -48,8 +52,14 @@ public sealed partial class ProjectTabViewModelTests
         project.Shell.SelectInterfaceManagementSection();
         Assert.Same(layers[1], host.ProjectBackground);
         Assert.True(host.ProjectBackground.IsVisible);
+        settings.HasImage = false;
+        Assert.DoesNotContain("BackgroundImageEnabled", rootView.Classes);
+        Assert.DoesNotContain("WorkspaceBackgroundEnabled", host.HostGrid.Classes);
+        settings.HasImage = true;
+        Assert.Contains("BackgroundImageEnabled", rootView.Classes);
         settings.ResetCommand.Execute(null);
         Assert.DoesNotContain("WorkspaceBackgroundEnabled", host.HostGrid.Classes);
+        Assert.DoesNotContain("BackgroundImageEnabled", rootView.Classes);
         Assert.All(surfaces, surface => Assert.DoesNotContain("WorkspaceBackgroundEnabled", surface.Classes));
         Assert.All(layers, layer => Assert.False(layer.IsVisible));
     }

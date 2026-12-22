@@ -14,7 +14,8 @@ public sealed class BackgroundTransparencyScope : AvaloniaObject
         IsEnabledProperty.Changed.AddClassHandler<Control>((control, change) =>
         {
             if (control is HttpInterfaceParamsTabView or HttpInterfaceQueryTabView
-                or HttpInterfaceHeadersTabView or HttpInterfaceBodyTabView or RequestAuthTabView)
+                or HttpInterfaceHeadersTabView or HttpInterfaceBodyTabView or RequestAuthTabView
+                or ProjectInterfaceRootWorkspaceView)
                 control.Classes.Set("BackgroundImageEnabled", change.NewValue is true);
         });
     }

@@ -1367,4 +1367,17 @@
   <Style Selector="ComboBox.HttpMethodPatch /template/ ContentPresenter#ContentPresenter TextBlock">
     <Setter Property="Foreground" Value="{StaticResource Brush.Method.Patch}" />
   </Style>
+
+  <Style Selector="views|ProjectInterfaceRootWorkspaceView.BackgroundImageEnabled Border.InterfaceRootWorkbenchSurface.InterfaceRootAuthWorkbench,
+                   views|ProjectInterfaceRootWorkspaceView.BackgroundImageEnabled Border.InterfaceRootWorkbenchSurface.InterfaceRootAuthWorkbench Border.InterfaceRootAuthModeNotice,
+                   views|ProjectInterfaceRootWorkspaceView.BackgroundImageEnabled Border.InterfaceRootWorkbenchSurface.InterfaceRootAuthWorkbench Border.InterfaceRootAuthActionBar">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="views|ProjectInterfaceRootWorkspaceView.BackgroundImageEnabled Border.InterfaceRootWorkbenchSurface.InterfaceRootAuthWorkbench TextBox.SectionInput,
+                   views|ProjectInterfaceRootWorkspaceView.BackgroundImageEnabled Border.InterfaceRootWorkbenchSurface.InterfaceRootAuthWorkbench ComboBox.SectionInput">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="views|ProjectInterfaceRootWorkspaceView.BackgroundImageEnabled Border.InterfaceRootWorkbenchSurface.InterfaceRootAuthWorkbench Grid.InterfaceRootWorkbenchHeader">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
 </Styles>

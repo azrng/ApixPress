@@ -7,6 +7,7 @@
              xmlns:views="using:ApixPress.App.Views.Controls"
              x:Class="ApixPress.App.Views.Controls.ProjectInterfaceRootWorkspaceView"
              x:DataType="vm:ProjectTabViewModel"
+             views:BackgroundTransparencyScope.IsEnabled="{Binding $self.(views:WorkspaceBackgroundLayer.Settings).HasImage}"
              mc:Ignorable="d">
   <Grid RowDefinitions="*"
         MinHeight="0"
