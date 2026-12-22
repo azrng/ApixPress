@@ -11,6 +11,10 @@
     <Style Selector="Grid.HasBackground Border.HttpWorkbenchConfigCard, Grid.HasBackground Border.HttpResponseCard, Grid.HasBackground Border.HttpResponseBodyCard, Grid.HasBackground Border.RawEditorCard">
       <Setter Property="Background" Value="Transparent" />
     </Style>
+    <Style Selector="Grid.HasBackground Border.HttpDocumentHeroCard,
+                     Grid.HasBackground Border.HttpDocumentPreviewCard">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
     <Style Selector="Grid.HasBackground Border.HttpRequestUrlShell">
       <Setter Property="Background" Value="Transparent" />
     </Style>
