@@ -301,6 +301,19 @@ public sealed partial class MainWindowViewModelTests
     }
 
     [Fact]
+    public async Task CheckForUpdatesCommand_ShouldSuggestManualDownloadWhenUnreachable()
+    {
+        var service = new FakeApplicationUpdateService { CheckError = "更新清单请求失败" };
+        var settings = CreateViewModel(applicationUpdateService: service).SettingsCenter;
+
+        await settings.CheckForUpdatesCommand.ExecuteAsync(null);
+
+        Assert.Contains("更新清单请求失败", settings.AboutUpdateStatus);
+        Assert.Contains("GitHub Releases 手动下载", settings.AboutUpdateStatus);
+        Assert.Equal(0, service.PrepareCalls);
+    }
+
+    [Fact]
     public async Task CheckForUpdatesCommand_ShouldUpdateStatusWhenAlreadyLatest()
     {
         var updateService = new FakeApplicationUpdateService
@@ -369,6 +382,7 @@ public sealed partial class MainWindowViewModelTests
         Assert.Equal(0, updateService.ApplyCalls);
         Assert.False(viewModel.SettingsCenter.IsUpdating);
         Assert.Contains("准备更新包失败", viewModel.SettingsCenter.AboutUpdateStatus);
+        Assert.Contains("GitHub Releases 手动下载", viewModel.SettingsCenter.AboutUpdateStatus);
     }
 
     [Fact]
@@ -456,6 +470,7 @@ public sealed partial class MainWindowViewModelTests
         using var window = CreateViewModel(applicationUpdateService: service);
         await window.InitializeAsync();
         Assert.Contains("下载中断", window.SettingsCenter.AboutUpdateStatus);
+        Assert.Contains("GitHub Releases 手动下载", window.SettingsCenter.AboutUpdateStatus);
         Assert.True(window.SettingsCenter.CheckForUpdatesCommand.CanExecute(null));
         service.PrepareResult = null;
         await window.SettingsCenter.CheckForUpdatesCommand.ExecuteAsync(null);

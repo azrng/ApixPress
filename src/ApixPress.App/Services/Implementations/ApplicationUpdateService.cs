@@ -27,7 +27,7 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
     private readonly string _versionManifestUrl;
 
     public ApplicationUpdateService(IConfiguration configuration)
-        : this(configuration, new HttpClient())
+        : this(configuration, CreateDirectClient())
     {
     }
 
@@ -54,7 +54,7 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
         Func<HttpClient>? downloadHttpClientFactory = null)
     {
         _httpClient = httpClient;
-        // 下载客户端独立于清单客户端：15 秒清单超时不适用于几十 MB 安装包
+        // 安装包较大，下载客户端独立设置超时。
         _downloadHttpClientFactory = downloadHttpClientFactory ?? CreateDefaultDownloadClient;
         _processStarter = processStarter;
         _processPathProvider = processPathProvider;
@@ -71,12 +71,17 @@ public sealed class ApplicationUpdateService : IApplicationUpdateService, ISingl
         IsConfigured = !string.IsNullOrWhiteSpace(_versionManifestUrl);
     }
 
+    private static HttpClient CreateDirectClient()
+    {
+        // 更新清单和安装包都直连，避免系统残留的本地代理阻断更新。
+        return new HttpClient(new HttpClientHandler { UseProxy = false });
+    }
+
     private static HttpClient CreateDefaultDownloadClient()
     {
-        return new HttpClient
-        {
-            Timeout = TimeSpan.FromMinutes(10)
-        };
+        var client = CreateDirectClient();
+        client.Timeout = TimeSpan.FromMinutes(10);
+        return client;
     }
 
     public string ChannelName { get; }

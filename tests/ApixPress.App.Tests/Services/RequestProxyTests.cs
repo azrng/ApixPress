@@ -5,11 +5,42 @@ using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Implementations;
 using ApixPress.App.Tests.ViewModels;
 using ApixPress.App.ViewModels;
+using Microsoft.Extensions.Configuration;
 
 namespace ApixPress.App.Tests.Services;
 
+[CollectionDefinition("默认网络代理", DisableParallelization = true)]
+public sealed class DefaultProxyCollection { }
+
+[Collection("默认网络代理")]
 public sealed class RequestProxyTests
 {
+    [Fact]
+    public async Task UpdateCheck_ShouldBypassDefaultProxy()
+    {
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        configuration["Update:VersionManifestUrl"] = $"http://{server.LocalEndpoint}/versions.json";
+        var original = HttpClient.DefaultProxy;
+        try
+        {
+            // 用未监听的本地端口模拟用户已关闭的代理。
+            using var proxy = new Socket(SocketType.Stream, ProtocolType.Tcp);
+            proxy.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+            HttpClient.DefaultProxy = new WebProxy($"http://{proxy.LocalEndPoint}");
+            var request = RespondAsync(server, 200, """{"Version":"2.0.0","Url":"https://example.org/app.zip"}""", timeout.Token);
+            var result = await new ApplicationUpdateService(configuration).CheckForUpdatesAsync("1.0.0", timeout.Token);
+            Assert.True(result.IsSuccess, result.Message);
+            Assert.Equal("GET /versions.json HTTP/1.1", await request);
+        }
+        finally
+        {
+            HttpClient.DefaultProxy = original;
+        }
+    }
+
     private const string Document = """{"openapi":"3.0.3","info":{"title":"代理测试","version":"1"},"paths":{}}""";
 
     [Theory]

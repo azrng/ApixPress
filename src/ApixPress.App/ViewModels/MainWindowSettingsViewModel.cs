@@ -869,7 +869,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             LastUpdateCheckText = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
             if (!checkResult.IsSuccess || checkResult.Data is not { } updateInfo)
             {
-                ShowStatus($"检查更新失败：{checkResult.Message}");
+                ShowStatus(WithManualDownloadHint($"检查更新失败：{checkResult.Message}"));
                 return;
             }
 
@@ -924,7 +924,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             {
                 if (!prepared.IsSuccess || prepared.Data is null)
                 {
-                    AboutUpdateStatus = $"自动下载未成功（{prepared.Message}），请重新检查更新。";
+                    AboutUpdateStatus = WithManualDownloadHint($"自动下载未成功（{prepared.Message}）");
                     startupNotification("更新下载失败", AboutUpdateStatus);
                     return;
                 }
@@ -937,7 +937,7 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
 
             if (!prepared.IsSuccess || prepared.Data is null)
             {
-                ReportUpdateAborted(prepared.Message);
+                ReportUpdateAborted(WithManualDownloadHint(prepared.Message));
                 return;
             }
 
@@ -982,6 +982,10 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
     private bool CanCancelUpdate() => ShowCancelUpdateButton && !IsDisposed;
 
     /// <summary>更新流程中止时区分“用户取消”与“真实失败”，避免把主动取消当错误弹给用户。</summary>
+    private string WithManualDownloadHint(string message) => IsGitHubReleaseChannel
+        ? $"{message.TrimEnd('。')}。请在“设置 → 关于”中点击 GitHub Releases 手动下载。"
+        : message;
+
     private void ReportUpdateAborted(string serviceMessage)
     {
         var isCancelled = _updateCancellationTokenSource is { IsCancellationRequested: true };

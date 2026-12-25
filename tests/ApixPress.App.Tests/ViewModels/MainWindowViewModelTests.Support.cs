@@ -249,6 +249,8 @@ public sealed partial class MainWindowViewModelTests
 
         public int CheckCalls { get; private set; }
 
+        public string? CheckError { get; init; }
+
         public int PrepareCalls { get; private set; }
 
         public TaskCompletionSource? CheckGate { get; init; }
@@ -262,7 +264,9 @@ public sealed partial class MainWindowViewModelTests
             CheckCalls++;
             if (CheckGate is not null)
                 await CheckGate.Task.WaitAsync(cancellationToken);
-            return ResultModel<AppUpdateCheckResultDto>.Success(CheckResult);
+            return CheckError is null
+                ? ResultModel<AppUpdateCheckResultDto>.Success(CheckResult)
+                : ResultModel<AppUpdateCheckResultDto>.Failure(CheckError);
         }
 
         public async Task<IResultModel<AppUpdateStagedPackageDto>> PrepareUpdatePackageAsync(
