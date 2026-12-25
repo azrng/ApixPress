@@ -15,10 +15,12 @@
                      Grid.HasBackground Border.HttpDocumentPreviewCard">
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="Grid.HasBackground Border.HttpRequestUrlShell">
+    <Style Selector="Grid.HasBackground Border.HttpRequestUrlShell,
+                     Grid.HasBackground Border.HttpFileChip">
       <Setter Property="Background" Value="Transparent" />
     </Style>
-    <Style Selector="Grid.HasBackground TextBox.HttpInterfaceNameInput">
+    <Style Selector="Grid.HasBackground TextBox.HttpInterfaceNameInput,
+                     Grid.HasBackground TextBox.HttpResponseSearchInput">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Grid.HasBackground TextBox.HttpInterfaceNameInput:pointerover">

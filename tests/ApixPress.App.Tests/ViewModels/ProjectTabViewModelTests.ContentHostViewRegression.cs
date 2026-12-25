@@ -1,6 +1,8 @@
 using ApixPress.App.ViewModels;
 using ApixPress.App.Views.Controls;
 using Avalonia.Controls;
+using Avalonia.LogicalTree;
+using Avalonia.Media;
 using Xunit;
 
 namespace ApixPress.App.Tests.ViewModels;
@@ -62,6 +64,39 @@ public sealed partial class ProjectTabViewModelTests
         Assert.DoesNotContain("BackgroundImageEnabled", rootView.Classes);
         Assert.All(surfaces, surface => Assert.DoesNotContain("WorkspaceBackgroundEnabled", surface.Classes));
         Assert.All(layers, layer => Assert.False(layer.IsVisible));
+
+        AssertWorkspaceBackgroundBrushes(scope, rootView, host, settings);
+    }
+
+    private static void AssertWorkspaceBackgroundBrushes(Grid scope, ProjectInterfaceRootWorkspaceView rootView,
+        ProjectWorkspaceContentHostView host, BackgroundSettingsViewModel settings)
+    {
+        settings.HasImage = true;
+        var surfacesToCheck = rootView.GetLogicalDescendants().OfType<Border>()
+            .Where(border => border.Classes.Contains("InterfaceRootWorkbenchSurface")).ToArray();
+        Assert.Equal(2, surfacesToCheck.Length);
+        var editor = Assert.Single(host.GetLogicalDescendants().OfType<RequestEditorWorkspaceView>());
+        var search = Assert.Single(editor.GetLogicalDescendants().OfType<TextBox>(),
+            input => input.Classes.Contains("HttpResponseSearchInput"));
+        var window = new Window { Content = scope };
+        try
+        {
+            // 文件标签由数据模板按需创建，在工作台挂树后再加入，验证延迟创建的样式。
+            var chip = new Border { Classes = { "HttpFileChip" } };
+            Assert.IsType<Grid>(editor.Content).Children.Add(chip);
+            Assert.All(surfacesToCheck, surface => Assert.Equal(Brushes.Transparent, surface.Background));
+            Assert.Equal(Brushes.Transparent, search.Background);
+            Assert.Equal(Brushes.Transparent, chip.Background);
+            settings.HasImage = false;
+            Assert.All(surfacesToCheck, surface => Assert.NotEqual(Brushes.Transparent, surface.Background));
+            Assert.NotEqual(Brushes.Transparent, search.Background);
+            Assert.NotEqual(Brushes.Transparent, chip.Background);
+        }
+        finally
+        {
+            window.Content = null;
+            window.Close();
+        }
     }
 
     [Fact]
