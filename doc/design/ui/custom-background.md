@@ -18,7 +18,7 @@ contract_doc: ../../contracts/ui/custom-background.md
 
 T160 已于 2026-12-14 确认。正式页面与外观预览共用项目工作区容器，切换接口管理和请求历史时复用同一背景层。背景覆盖侧栏与内容列，顶部标题栏和全局导航不变。名称框上留 8 下留 10，有图时名称和地址栏透明，保留边框和按钮底色。名称框悬停时显示 45% 不透明度的输入底色，编辑时恢复实色和焦点边框。
 
-设置页沿用 [AppAppearanceSettingsView](../../../src/ApixPress.App/Views/Controls/AppAppearanceSettingsView.axaml)，[项目工作区容器](../../../src/ApixPress.App/Views/Controls/ProjectWorkspaceContentHostView.axaml) 统一提供图片及遮罩。用户已认可 [外观预览窗口](../../../src/ApixPress.App/Views/Preview/AppearancePreviewWindow.axaml) 与实际工作台效果。六张内置横图以用户提供的角色图为参考，人物靠右、左侧为编辑区留空。扩展页面沿用请求工作台的位图和遮罩设置。
+设置页沿用 [AppAppearanceSettingsView](../../../src/ApixPress.App/Views/Controls/AppAppearanceSettingsView.axaml)，[项目工作区容器](../../../src/ApixPress.App/Views/Controls/ProjectWorkspaceContentHostView.axaml) 统一提供图片及遮罩。用户已认可 [外观预览窗口](../../../src/ApixPress.App/Views/Preview/AppearancePreviewWindow.axaml) 与实际工作台效果。七张内置横图以用户提供的角色图为参考，人物靠右、左侧为编辑区留空。扩展页面沿用请求工作台的位图和遮罩设置。
 
 ```text
 设置 / 通用 / 外观
@@ -64,4 +64,4 @@ T160 已于 2026-12-14 确认。正式页面与外观预览共用项目工作区
 
 ## 内置背景扩展原型
 
-在「通用 → 外观 → 工作台背景」的下拉菜单可以切换 DeepSeek · 深海、GPT · 月光观星台、Claude · 秋日书库、Gemini · 极光观星台、豆包 · 雪夜窗边和通义千问 · 烟雨长廊。实际设置和预览共用嵌入的资源，新增五张背景以 WebP 随应用交付。保留已保存的 `preset:deepseek`，各新预设使用独立的固定标识。启动时按设定标识恢复图片及遮罩。
+在「通用 → 外观 → 工作台背景」的下拉菜单可以切换 DeepSeek · 深海、GPT · 月光观星台、Claude · 秋日书库、Gemini · 极光观星台、豆包 · 雪夜窗边、通义千问 · 烟雨长廊和 Loopy · 粉色探头。实际设置和预览共用嵌入的资源，DeepSeek 和 Loopy 使用 PNG，其余五张使用 WebP。保留已保存的 `preset:deepseek`，各新预设使用独立的固定标识。启动时按设定标识恢复图片及遮罩。

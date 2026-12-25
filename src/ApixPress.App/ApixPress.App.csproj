@@ -124,6 +124,7 @@
     <AvaloniaResource Include="Assets\AppLogo.png" />
     <AvaloniaResource Include="Assets\WorkspaceRequestFlow.png" />
     <AvaloniaResource Include="Assets\Backgrounds\deepseek-workbench.png" />
+    <AvaloniaResource Include="Assets\Backgrounds\loopy-pink-peek.png" />
     <AvaloniaResource Include="Assets\Backgrounds\*.webp" />
   </ItemGroup>
 

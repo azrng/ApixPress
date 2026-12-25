@@ -16,7 +16,8 @@ internal sealed class BackgroundImageStore
         (new("preset:claude", "Claude · 秋日书库"), "claude-autumn-archive.webp"),
         (new("preset:gemini", "Gemini · 极光观星台"), "gemini-aurora-observatory.webp"),
         (new("preset:doubao", "豆包 · 雪夜窗边"), "doubao-snowy-window.webp"),
-        (new("preset:qwen", "通义千问 · 烟雨长廊"), "qwen-rain-pavilion.webp")
+        (new("preset:qwen", "通义千问 · 烟雨长廊"), "qwen-rain-pavilion.webp"),
+        (new("preset:loopy", "Loopy · 粉色探头"), "loopy-pink-peek.png")
     ];
 
     internal static IReadOnlyList<BackgroundPresetOption> Presets { get; } =
