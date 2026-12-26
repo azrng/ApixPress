@@ -169,17 +169,43 @@ public sealed partial class MainWindowViewModelTests
     public async Task PendingUpdate_OnlyInstallsOnceAndCannotCancelDuringRestart()
     {
         var updates = new FakeApplicationUpdateService { PendingUpdate = new() { TargetVersion = "2026.12.45" } };
-        using var window = CreateViewModel(applicationUpdateService: updates);
+        var host = new FakeWindowHostService();
+        using var window = CreateViewModel(applicationUpdateService: updates, windowHostService: host);
         await window.InitializeAsync();
         var settings = window.SettingsCenter;
+        // 主窗口在 Close 时同步检查 IsUpdating，命令结束后再断言会错过拦截。
+        bool? updatingAtClose = null;
+        host.OnMainWindowRequested = () => updatingAtClose = settings.IsUpdating;
         var install = settings.InstallPendingUpdateCommand.ExecuteAsync(null);
         Assert.True(settings.IsUpdating);
         Assert.False(settings.ShowCancelUpdateButton);
         Assert.False(settings.InstallPendingUpdateCommand.CanExecute(null));
         await settings.InstallPendingUpdateCommand.ExecuteAsync(null);
         await install;
+        Assert.False(updatingAtClose);
         Assert.Equal(1, updates.ApplyCalls);
         Assert.Equal(0, updates.PrepareCalls);
+    }
+
+    [Fact]
+    public async Task PendingUpdate_WhenLaunchFails_ShouldKeepWindowOpenAndAllowRetry()
+    {
+        var updates = new FakeApplicationUpdateService
+        {
+            PendingUpdate = new() { TargetVersion = "2026.12.45" },
+            ApplyResult = Azrng.Core.Results.ResultModel<bool>.Failure("启动更新脚本失败")
+        };
+        var host = new FakeWindowHostService();
+        using var window = CreateViewModel(applicationUpdateService: updates, windowHostService: host);
+        await window.InitializeAsync();
+        var settings = window.SettingsCenter;
+        host.OnMainWindowRequested = () => Assert.Fail("脚本启动失败时不应请求关闭窗口");
+
+        await settings.InstallPendingUpdateCommand.ExecuteAsync(null);
+
+        Assert.False(settings.IsUpdating);
+        Assert.True(settings.InstallPendingUpdateCommand.CanExecute(null));
+        Assert.Contains("更新包已保留", settings.AboutUpdateStatus);
     }
 
     private static async Task WaitUntilSavedAsync(Func<bool> saved)

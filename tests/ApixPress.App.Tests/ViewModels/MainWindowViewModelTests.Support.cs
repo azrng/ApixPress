@@ -33,7 +33,8 @@ public sealed partial class MainWindowViewModelTests
         ViewModelSharedTestDoubles.FakeFeedbackReportService? feedbackReportService = null,
         FakeFilePickerService? filePickerService = null,
         ViewModelSharedTestDoubles.FakeClipboardService? clipboardService = null,
-        ISyncService? syncService = null)
+        ISyncService? syncService = null,
+        IWindowHostService? windowHostService = null)
     {
         return new MainWindowViewModel(
             new FakeRequestExecutionService(),
@@ -54,7 +55,7 @@ public sealed partial class MainWindowViewModelTests
             clipboardService ?? new ViewModelSharedTestDoubles.FakeClipboardService(),
             feedbackReportService ?? new ViewModelSharedTestDoubles.FakeFeedbackReportService(),
             syncService ?? new ViewModelSharedTestDoubles.FakeSyncService(),
-            new FakeWindowHostService(),
+            windowHostService ?? new FakeWindowHostService(),
             dialogService ?? new ViewModelSharedTestDoubles.FakeDialogService());
     }
 
@@ -348,7 +349,17 @@ public sealed partial class MainWindowViewModelTests
 
     private sealed class FakeWindowHostService : IWindowHostService
     {
-        public Window? MainWindow { get; set; }
+        public Action? OnMainWindowRequested { get; set; }
+
+        public Window? MainWindow
+        {
+            get
+            {
+                OnMainWindowRequested?.Invoke();
+                return field;
+            }
+            set;
+        }
     }
 
 }

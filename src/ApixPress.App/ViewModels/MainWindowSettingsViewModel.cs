@@ -471,13 +471,15 @@ public sealed partial class MainWindowSettingsViewModel : ViewModelBase
             PublishStatus(readyMessage);
 
             await Task.Delay(UpdateRestartDelayMilliseconds, CancellationToken.None);
-            _windowHostService.MainWindow?.Close();
         }
         finally
         {
             IsUpdating = false;
             IsUpdateProgressIndeterminate = false;
         }
+
+        // 主窗口会同步拦截更新期间的关窗，脚本启动成功后须先解除保护再退出。
+        _windowHostService.MainWindow?.Close();
     }
 
     private bool CanInstallPendingUpdate() =>
