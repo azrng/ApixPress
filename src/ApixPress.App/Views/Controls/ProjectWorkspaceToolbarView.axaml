@@ -29,36 +29,40 @@
                 ShowMode="Transient">
           <Border Classes="EnvMenuCard">
             <StackPanel>
-              <ItemsControl ItemsSource="{Binding EnvironmentPanel.Environments}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:ProjectEnvironmentItemViewModel">
-                    <!-- 环境切换不走 XAML 命令绑定：Flyout 内容挂在 PopupRoot，编译绑定 $parent[Window]/$parent[ItemsControl] 均解析失败导致命令静默失效，改由 code-behind 执行 -->
-                    <Button Classes="EnvMenuItem"
-                            IsEnabled="{Binding IsPersisted}"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Stretch"
-                            Click="OnEnvironmentMenuItemClick">
-                      <Grid ColumnDefinitions="Auto,*,Auto"
-                            ColumnSpacing="8">
-                        <TextBlock Classes="EnvMenuCheck"
-                                   VerticalAlignment="Center"
-                                   IsVisible="{Binding IsActive}"
-                                   Text="&#x2713;" />
-                        <TextBlock Grid.Column="1"
-                                   VerticalAlignment="Center"
-                                   Text="{Binding MenuDisplayName}"
-                                   TextTrimming="CharacterEllipsis" />
-                        <Border Grid.Column="2"
-                                Classes="EnvMenuActiveChip"
-                                IsVisible="{Binding IsActive}">
-                          <TextBlock Classes="EnvMenuActiveChipText"
-                                     Text="激活" />
-                        </Border>
-                      </Grid>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
+              <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding EnvironmentPanel.Environments}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ProjectEnvironmentItemViewModel">
+                      <!-- 环境切换不走 XAML 命令绑定：Flyout 内容挂在 PopupRoot，编译绑定 $parent[Window]/$parent[ItemsControl] 均解析失败导致命令静默失效，改由 code-behind 执行 -->
+                      <Button Classes="EnvMenuItem"
+                              IsEnabled="{Binding IsPersisted}"
+                              AutomationProperties.Name="{Binding MenuDisplayName}"
+                              ToolTip.Tip="{Binding MenuDisplayName}"
+                              HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch"
+                              Click="OnEnvironmentMenuItemClick">
+                        <Grid ColumnDefinitions="Auto,*,Auto"
+                              ColumnSpacing="8">
+                          <TextBlock Classes="EnvMenuCheck"
+                                     VerticalAlignment="Center"
+                                     IsVisible="{Binding IsActive}"
+                                     Text="&#x2713;" />
+                          <TextBlock Grid.Column="1"
+                                     VerticalAlignment="Center"
+                                     Text="{Binding MenuDisplayName}"
+                                     TextWrapping="Wrap" />
+                          <Border Grid.Column="2"
+                                  Classes="EnvMenuActiveChip" VerticalAlignment="Center"
+                                  IsVisible="{Binding IsActive}">
+                            <TextBlock Classes="EnvMenuActiveChipText"
+                                       Text="激活" />
+                          </Border>
+                        </Grid>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
               <Separator Classes="EnvMenuSeparator" Margin="0,4,0,0" />
               <Button Classes="EnvMenuFootButton"
                       HorizontalAlignment="Stretch"

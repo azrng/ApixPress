@@ -4,6 +4,8 @@ public sealed class RequestSnapshotDto
 {
     public string EndpointId { get; init; } = string.Empty;
     public string Name { get; init; } = string.Empty;
+    /// <summary>发送历史记录名称来源，旧记录未提供时由原方法和地址判断。</summary>
+    public bool? IsNameGenerated { get; set; }
     public string Method { get; init; } = string.Empty;
     public string Url { get; init; } = string.Empty;
     public string Description { get; init; } = string.Empty;

@@ -187,7 +187,7 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
         _showInterfaceManagementSection();
         var previousActiveTab = _workspace.ActiveWorkspaceTab;
         var activeTabHasUnsavedChanges = previousActiveTab is { HasUnsavedChanges: true }
-            && !IsTabStillEditingSource(previousActiveTab, source);
+            && !previousActiveTab.IsSameSavedRequest(source);
         var targetTab = _workspace.ResolveTabForWorkspaceNavigation(source);
         var hasPendingDetail = _detailLoadCancellationTokenSource is not null
             && ReferenceEquals(_detailLoadTargetTab, targetTab)
@@ -197,7 +197,7 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
             CancelPendingDetailLoad();
         }
         // 标签已在编辑该用例且有未保存修改时只激活不回填：旧快照覆盖编辑器状态会导致保存出陈旧数据
-        if (!hasPendingDetail && (!IsTabStillEditingSource(targetTab, source) || !targetTab.HasUnsavedChanges))
+        if (!hasPendingDetail && (!targetTab.IsSameSavedRequest(source) || !targetTab.HasUnsavedChanges))
         {
             ApplyWorkspaceItemToTab(targetTab, source);
         }
@@ -303,6 +303,14 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
         RunWithNavigationRebuildSuppressed(() =>
         {
             _useCasesPanel.UpsertCaseItem(requestCase);
+            var parent = requestCase.EntryType == ProjectTabRequestEntryTypes.HttpCase
+                ? FindRequestById(requestCase.ParentId) : requestCase;
+            if (parent?.EntryType == ProjectTabRequestEntryTypes.HttpInterface)
+            {
+                foreach (var tab in _workspace.WorkspaceTabs.Where(tab => !string.IsNullOrEmpty(tab.EditingCaseId)
+                             && string.Equals(tab.EditingInterfaceId, parent.Id, StringComparison.OrdinalIgnoreCase)))
+                    tab.UpdateCaseParentName(parent.Name);
+            }
             // 保存/改名用例后定向刷新所属接口节点的用例计数芯片；整树重建仍保持抑制（T051 性能口径不回退）
             RefreshInterfaceCaseCount(requestCase.ParentId);
         });
@@ -933,17 +941,6 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
         });
     }
 
-    private static bool IsTabStillEditingSource(RequestWorkspaceTabViewModel tab, RequestCaseDto source)
-    {
-        return source.EntryType switch
-        {
-            ProjectTabRequestEntryTypes.QuickRequest => string.Equals(tab.EditingQuickRequestId, source.Id, StringComparison.OrdinalIgnoreCase),
-            ProjectTabRequestEntryTypes.HttpInterface => string.Equals(tab.EditingInterfaceId, source.Id, StringComparison.OrdinalIgnoreCase),
-            ProjectTabRequestEntryTypes.HttpCase => string.Equals(tab.EditingCaseId, source.Id, StringComparison.OrdinalIgnoreCase),
-            _ => false
-        };
-    }
-
     private async Task LoadWorkspaceItemDetailAsync(
         ExplorerItemViewModel item,
         RequestWorkspaceTabViewModel targetTab,
@@ -963,7 +960,7 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
             }
 
             if (string.Equals(detail.Id, source.Id, StringComparison.OrdinalIgnoreCase)
-                && IsTabStillEditingSource(targetTab, source)
+                && targetTab.IsSameSavedRequest(source)
                 && !targetTab.HasUnsavedChanges)
             {
                 ApplyWorkspaceItemToTab(targetTab, detail);

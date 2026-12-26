@@ -18,7 +18,7 @@
       <Setter Property="BorderThickness" Value="1" />
       <Setter Property="CornerRadius" Value="{StaticResource Radius.Md}" />
       <Setter Property="Padding" Value="{StaticResource Pad.1}" />
-      <Setter Property="Width" Value="148" />
+      <Setter Property="Width" Value="184" />
     </Style>
     <Style Selector="ComboBox.EnvironmentManagerPicker">
       <Setter Property="IsVisible" Value="False" />
@@ -70,7 +70,7 @@
                   ItemsSource="{Binding Panel.Environments}" SelectedItem="{Binding EditingEnvironment, Mode=TwoWay}">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="vm:ProjectEnvironmentItemViewModel">
-              <TextBlock Text="{Binding DisplayName}" />
+              <TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" />
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
@@ -78,11 +78,13 @@
         <Border Grid.Row="1" Classes="EnvironmentManagerList">
           <ListBox ItemsSource="{Binding Panel.Environments}"
                    SelectedItem="{Binding EditingEnvironment, Mode=TwoWay}"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                    Background="Transparent" AutomationProperties.Name="环境列表">
             <ListBox.ItemTemplate>
               <DataTemplate x:DataType="vm:ProjectEnvironmentItemViewModel">
                 <StackPanel Spacing="{StaticResource Space.1}">
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
+                  <TextBlock Text="{Binding Name}" TextWrapping="Wrap" ToolTip.Tip="{Binding Name}"
+                             FontSize="{StaticResource Font.Size.BodySmall}" FontWeight="SemiBold" />
                   <Border Classes="EnvMenuActiveChip" HorizontalAlignment="Left" IsVisible="{Binding IsActive}">
                     <TextBlock Classes="EnvMenuActiveChipText" Text="当前请求" />
                   </Border>

@@ -11,6 +11,145 @@ namespace ApixPress.App.Tests.ViewModels;
 
 public sealed partial class ProjectTabViewModelTests
 {
+    [Fact]
+    public async Task SwitchingBetweenInterfaceAndCase_ShouldKeepBothDraftsAndSendSelectedParent()
+    {
+        var execution = new FakeRequestExecutionService();
+        var cases = new FakeRequestCaseService();
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestCaseService: cases, requestExecutionService: execution);
+        await project.InitializeAsync();
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var child = project.ActiveWorkspaceTab!;
+        child.ConfigTab.RequestName = "Check";
+        child.SelectedMethod = "POST";
+        child.RequestUrl = "https://example.test/anything";
+        await project.Workflow.SaveCurrentEditorAsync();
+        var parentId = child.EditingInterfaceId;
+        Assert.True(await project.Workflow.SaveHttpCaseNamedAsync(child, "Sample A"));
+        var childId = child.EditingCaseId;
+        child.RequestUrl += "/sample";
+
+        async Task Open(string id)
+        {
+            var source = cases.Cases.Single(item => item.Id == id);
+            await project.Catalog.LoadWorkspaceItem(new ExplorerItemViewModel { SourceCase = source });
+        }
+
+        await Open(parentId);
+        var parent = project.ActiveWorkspaceTab!;
+        Assert.NotSame(child, parent);
+        Assert.Equal("Check", parent.HeaderText);
+        Assert.Equal("Sample A · Check", child.HeaderText);
+        Assert.Equal(parentId, parent.ActiveInterfaceTreeItemId);
+        Assert.Empty(parent.EditingCaseId);
+        await project.SendRequestCommand.ExecuteAsync(null);
+        Assert.Equal("https://example.test/anything", execution.LastRequest?.Url);
+        parent.RequestUrl += "/parent";
+        await Open(childId);
+        Assert.Same(child, project.ActiveWorkspaceTab);
+        Assert.EndsWith("/sample", child.RequestUrl);
+        await Open(parentId);
+        Assert.Same(parent, project.ActiveWorkspaceTab);
+        Assert.EndsWith("/parent", parent.RequestUrl);
+        parent.ConfigTab.RequestName = "Renamed";
+        await project.Workflow.SaveCurrentEditorAsync();
+        Assert.Equal("Sample A · Renamed", child.HeaderText);
+        Assert.True(child.HasUnsavedChanges);
+        Assert.EndsWith("/parent", cases.Cases.Single(c => c.Id == parentId).RequestSnapshot.Url);
+        Assert.EndsWith("/anything", cases.Cases.Single(c => c.Id == childId).RequestSnapshot.Url);
+    }
+
+    [Fact]
+    public async Task QueryPreview_ShouldTrackAuthLocationAndUseOnlyMaskedKey()
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        await project.InitializeAsync();
+        project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        var tab = project.ActiveWorkspaceTab!;
+        tab.RequestUrl = "https://example.test/get#end";
+        var auth = tab.ConfigTab.AuthPanel!;
+        auth.SelectedMode = RequestAuthPanelViewModel.ApiKey;
+        auth.ApiKeyName = "api key";
+        auth.Credential = "temporary-value";
+        auth.Location = 1;
+        Assert.Contains("?api%20key=%2A%2A%2A#end", project.Editor.ResolvedRequestPreviewText);
+        Assert.Contains("Auth", project.Editor.ResolvedRequestPreviewText);
+        Assert.DoesNotContain(auth.Credential, project.Editor.ResolvedRequestPreviewText);
+        Assert.False(tab.ConfigTab.ShowQueryParametersEmptyState);
+        Assert.Equal("1", tab.ConfigTab.QueryParameterCountText);
+        Assert.Empty(tab.ConfigTab.QueryParameters);
+
+        foreach (var location in new[] { 0, 2 })
+        {
+            auth.Location = location;
+            Assert.DoesNotContain("api%20key", project.Editor.ResolvedRequestPreviewText);
+            Assert.True(tab.ConfigTab.ShowQueryParametersEmptyState);
+        }
+        auth.Location = 1;
+        auth.SelectedMode = RequestAuthPanelViewModel.Inherit;
+        Assert.True(tab.ConfigTab.ShowQueryParametersEmptyState);
+        tab.ConfigTab.QueryParameters.Add(new() { Name = "api key", Value = "first" });
+        auth.SelectedMode = RequestAuthPanelViewModel.ApiKey;
+        Assert.Contains("已使用", project.Editor.ResolvedRequestPreviewText);
+
+        tab.ApplySnapshot(new RequestSnapshotDto
+        {
+            Url = "https://example.test/get",
+            Auth = new RequestAuthDto { Mode = RequestAuthDto.ApiKey, ApiKeyLocation = "query", ApiKeyName = "key" }
+        });
+        Assert.Equal(1, tab.ConfigTab.SelectedTabIndex);
+        tab.ApplySnapshot(new RequestSnapshotDto { Url = "https://example.test/get" });
+        Assert.Equal(0, tab.ConfigTab.SelectedTabIndex);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SendingHistory_ShouldRecordWhetherTheNameWasGenerated(bool generated)
+    {
+        var history = new FakeRequestHistoryService();
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestHistoryService: history);
+        await project.InitializeAsync();
+        project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        var tab = project.ActiveWorkspaceTab!;
+        tab.RequestUrl = "https://example.test/json";
+        if (!generated) tab.ConfigTab.RequestName = tab.ResolveGeneratedRequestName();
+        await project.SendRequestCommand.ExecuteAsync(null);
+
+        Assert.Equal(generated, Assert.Single(history.Items).RequestSnapshot.IsNameGenerated);
+    }
+
+    [Theory]
+    [InlineData(null, "GET https://example.test/json", true)]
+    [InlineData(null, "旧名称", false)]
+    [InlineData(false, "GET https://example.test/json", false)]
+    [InlineData(true, "GET https://example.test/json", true)]
+    public async Task ConvertingHistory_ShouldOnlyRegenerateAutomaticNames(bool? generated, string name, bool followsUrl)
+    {
+        var history = new FakeRequestHistoryService();
+        history.Items.Add(new RequestHistoryItemDto
+        {
+            Id = "h",
+            RequestSnapshot = new() { Name = name, Method = "GET", Url = "https://example.test/json", IsNameGenerated = generated }
+        });
+        var cases = new FakeRequestCaseService();
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestCaseService: cases, requestHistoryService: history);
+        await project.InitializeAsync();
+        await project.Shell.ShowRequestHistoryCommand.ExecuteAsync(null);
+        await project.LoadHistoryRequestAsync(Assert.Single(project.RequestHistory));
+        project.ActiveWorkspaceTab!.RequestUrl = "https://qa.test/json";
+        project.Workflow.SaveQuickRequestAsInterfaceCommand.Execute(null);
+        var tab = project.ActiveWorkspaceTab!;
+        tab.SelectedMethod = "POST";
+        tab.RequestUrl = "https://qa.test/anything/v2";
+        var expected = followsUrl ? "POST https://qa.test/anything/v2" : name;
+        Assert.Equal(expected, tab.ResolveRequestName());
+        await project.Workflow.SaveCurrentEditorAsync();
+        Assert.Equal(expected, Assert.Single(cases.Cases).Name);
+        tab.RequestUrl += "/changed";
+        Assert.Equal(expected, tab.ResolveRequestName());
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]

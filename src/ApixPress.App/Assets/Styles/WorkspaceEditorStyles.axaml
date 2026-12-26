@@ -908,6 +908,8 @@
   </Style>
 
   <Style Selector="AutoCompleteBox.HeaderNameInput /template/ Popup#PART_Popup">
+    <!-- 关闭候选时把同一次按下交给目标输入框，避免后续输入仍写入名称。 -->
+    <Setter Property="OverlayDismissEventPassThrough" Value="True" />
     <Setter Property="Placement" Value="BottomEdgeAlignedLeft" />
   </Style>
 

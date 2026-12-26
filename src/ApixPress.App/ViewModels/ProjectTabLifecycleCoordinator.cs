@@ -142,7 +142,10 @@ internal sealed class ProjectTabLifecycleCoordinator
             targetTab.ConfigureAsQuickRequest();
         }
 
-        targetTab.ApplySnapshot(snapshot);
+        // 旧历史没有来源标记，只对与原始建议名完全一致的记录恢复自动命名。
+        var useGeneratedName = snapshot.IsNameGenerated
+            ?? string.Equals(snapshot.Name, $"{snapshot.Method} {snapshot.Url.Trim()}", StringComparison.Ordinal);
+        targetTab.ApplySnapshot(snapshot, useGeneratedName);
         if (detail.ResponseSnapshot is not null)
         {
             targetTab.ResponseSection.ApplyResult(Azrng.Core.Results.ResultModel<ResponseSnapshotDto>.Success(detail.ResponseSnapshot), snapshot, detail.Timestamp);

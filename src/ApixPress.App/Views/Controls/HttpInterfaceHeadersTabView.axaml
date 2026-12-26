@@ -41,7 +41,7 @@
 
         <Grid Grid.Row="1">
           
-            <ListBox x:Name="HeaderList" Classes="ParameterGridList" IsVisible="{Binding ConfigTab.HasHeaders}" ItemsSource="{Binding ConfigTab.Headers}">
+            <ListBox x:Name="HeaderList" Classes="ParameterGridList" KeyboardNavigation.TabNavigation="Continue" IsVisible="{Binding ConfigTab.HasHeaders}" ItemsSource="{Binding ConfigTab.Headers}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:RequestParameterItemViewModel">
                   <Border Classes="ParameterRow HttpConfigTableRow">

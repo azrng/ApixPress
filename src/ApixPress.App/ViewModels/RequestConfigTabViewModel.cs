@@ -136,8 +136,10 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     private int _urlQueryCount;
     public string UrlQueryText { get; private set; } = string.Empty;
     public bool HasUrlQuery => _urlQueryCount > 0;
-    public bool HasQueryParameters => HasUrlQuery || QueryParameters.Count > 0;
-    public string QueryParameterCountText => (_urlQueryCount + QueryParameters.Count).ToString();
+    internal bool HasQueryApiKey => AuthPanel is { IsApiKey: true, Location: 1 };
+    private int QueryParameterCount => _urlQueryCount + QueryParameters.Count + (HasQueryApiKey ? 1 : 0);
+    public bool HasQueryParameters => QueryParameterCount > 0;
+    public string QueryParameterCountText => QueryParameterCount.ToString();
 
     internal void UpdateUrlQuery(string url)
     {
@@ -652,6 +654,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     protected override void DisposeManaged()
     {
+        if (AuthPanel is not null) AuthPanel.PropertyChanged -= OnAuthPropertyChanged;
         QueryParameters.CollectionChanged -= OnQueryParametersCollectionChanged;
         PathParameters.CollectionChanged -= OnPathParametersCollectionChanged;
         Headers.CollectionChanged -= OnHeadersCollectionChanged;
@@ -825,7 +828,21 @@ public partial class RequestConfigTabViewModel : ViewModelBase
         OnPropertyChanged(nameof(ConfigPanelMaxHeight));
     }
 
-    partial void OnAuthPanelChanged(RequestAuthPanelViewModel? value) => RefreshAuthorizationSource();
+    partial void OnAuthPanelChanged(RequestAuthPanelViewModel? oldValue, RequestAuthPanelViewModel? newValue)
+    {
+        if (oldValue is not null) oldValue.PropertyChanged -= OnAuthPropertyChanged;
+        if (newValue is not null) newValue.PropertyChanged += OnAuthPropertyChanged;
+        RefreshAuthorizationSource();
+        NotifyQueryState();
+    }
+
+    private void OnAuthPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(RequestAuthPanelViewModel.SelectedMode) or nameof(RequestAuthPanelViewModel.Location))
+            NotifyQueryState();
+        else if (HasQueryApiKey && e.PropertyName is nameof(RequestAuthPanelViewModel.ApiKeyName) or nameof(RequestAuthPanelViewModel.Credential))
+            OnPropertyChanged(nameof(HasQueryApiKey));
+    }
 
     private void OnHeaderChanged(object? sender, PropertyChangedEventArgs e)
     {

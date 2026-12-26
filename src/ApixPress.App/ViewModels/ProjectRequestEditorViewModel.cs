@@ -771,6 +771,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
             {
                 Method = workspace.SelectedMethod,
                 Url = workspace.RequestUrl,
+                Auth = workspace.ConfigTab.HasQueryApiKey ? workspace.ConfigTab.AuthPanel?.BuildSnapshot() : null,
                 QueryParameters = workspace.ConfigTab.QueryParameters.Select(item => new RequestKeyValueDto
                 {
                     Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled, ReplaceExisting = item.ReplaceExisting
@@ -781,7 +782,21 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
                 }).ToList()
             };
             var finalUrl = RequestExecutionService.BuildUrl(snapshot, baseUrl, variables);
-            return $"发送预览：{snapshot.Method.ToUpperInvariant()} {finalUrl}";
+            var source = string.Empty;
+            if (snapshot.Auth is not null && workspace.ConfigTab.AuthPanel is { } auth)
+            {
+                // 与发送共用键名校验、冲突判断和编码规则，预览只追加掩码。
+                var resolved = RequestAuthResolver.Resolve(snapshot, new RequestAuthExecutionContext
+                {
+                    TemporaryCredential = auth.HasTemporaryCredential ? auth.Credential : string.Empty
+                }, variables, finalUrl);
+                if (resolved is { Details.Location: "query" })
+                {
+                    finalUrl = RequestAuthResolver.AppendQuery(finalUrl, resolved.Details.Name, resolved.MaskedValue);
+                    source = "（来自 Auth · API Key）";
+                }
+            }
+            return $"发送预览：{snapshot.Method.ToUpperInvariant()} {finalUrl}{source}";
         }
         catch (Exception exception)
         {

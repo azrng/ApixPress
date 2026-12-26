@@ -166,12 +166,7 @@ public partial class ProjectWorkspaceTabsViewModel : ViewModelBase
 
     public RequestWorkspaceTabViewModel? FindWorkspaceTabForSource(RequestCaseDto source)
     {
-        return WorkspaceTabs.FirstOrDefault(item =>
-            string.Equals(source.EntryType, ProjectTabRequestEntryTypes.QuickRequest, StringComparison.OrdinalIgnoreCase)
-                ? string.Equals(item.EditingQuickRequestId, source.Id, StringComparison.OrdinalIgnoreCase)
-                : string.Equals(source.EntryType, ProjectTabRequestEntryTypes.HttpInterface, StringComparison.OrdinalIgnoreCase)
-                    ? string.Equals(item.EditingInterfaceId, source.Id, StringComparison.OrdinalIgnoreCase)
-                    : string.Equals(item.EditingCaseId, source.Id, StringComparison.OrdinalIgnoreCase));
+        return WorkspaceTabs.FirstOrDefault(item => item.IsSameSavedRequest(source));
     }
 
     public void ActivateWorkspaceTab(RequestWorkspaceTabViewModel tab)

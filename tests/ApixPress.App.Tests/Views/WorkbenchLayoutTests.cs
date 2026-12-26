@@ -4,6 +4,18 @@ namespace ApixPress.App.Tests.Views;
 
 public sealed class WorkbenchLayoutTests
 {
+    [Theory]
+    [InlineData("ProjectWorkspaceToolbarView.axaml", "MenuDisplayName")]
+    [InlineData("EnvironmentManagerView.axaml", "Name")]
+    public void EnvironmentChoices_ShouldShowCompleteNames(string view, string property)
+    {
+        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", view));
+        var label = document.Descendants().Single(element => element.Name.LocalName == "TextBlock"
+            && element.Attribute("Text")?.Value == $"{{Binding {property}}}");
+        Assert.Equal("Wrap", label.Attribute("TextWrapping")?.Value);
+        Assert.Null(label.Attribute("TextTrimming"));
+    }
+
     [Fact]
     public void MainWindow_ProjectWorkspaceHost_ShouldCacheWorkspaceViewPerTab()
     {
@@ -330,10 +342,15 @@ public sealed class WorkbenchLayoutTests
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "Button"
             && element.Attribute(xName)?.Value == "AddHeaderButton");
         Assert.Contains(document.Descendants(), element => element.Name.LocalName == "ListBox"
-            && element.Attribute(xName)?.Value == "HeaderList");
+            && element.Attribute(xName)?.Value == "HeaderList"
+            && element.Attribute("KeyboardNavigation.TabNavigation")?.Value == "Continue");
 
         // Semi 内部 TextBox 拿不到外层 Classes：必须经 ClassHelper 透传表格输入样式，外观与同行其他单元格一致
         var styles = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Assets", "Styles", "WorkspaceEditorStyles.axaml"));
+        var popup = styles.Descendants().Single(element =>
+            element.Attribute("Selector")?.Value == "AutoCompleteBox.HeaderNameInput /template/ Popup#PART_Popup");
+        Assert.Contains(popup.Elements(), setter => setter.Attribute("Property")?.Value == "OverlayDismissEventPassThrough"
+            && setter.Attribute("Value")?.Value == "True");
         var passthrough = styles.Descendants().Single(element => element.Name.LocalName == "Style"
             && element.Attribute("Selector")?.Value == "AutoCompleteBox.HeaderNameInput /template/ TextBox#PART_TextBox");
         Assert.Contains(passthrough.Elements(), setter => setter.Attribute("Property")?.Value == "iri:ClassHelper.Classes"

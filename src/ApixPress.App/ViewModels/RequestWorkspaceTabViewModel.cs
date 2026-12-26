@@ -15,6 +15,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     private bool _hasUnsavedChanges;
     private bool _dirtyStateUpdatePending;
     private bool _tabHeaderUpdatePending;
+    private string? _caseParentName;
 
     private static class WorkspaceEntryTypes
     {
@@ -291,6 +292,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
                     break;
             }
 
+            _caseParentName = parentInterface?.Name;
             ApplySnapshotCore(source.RequestSnapshot, keepTemporaryCredential: isSameRequest);
             if (source.EntryType == "http-case" && parentInterface is not null && string.IsNullOrWhiteSpace(ConfigTab.RequestName))
             {
@@ -302,7 +304,8 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         IsDetailReady = source.HasLoadedDetail;
     }
 
-    private bool IsSameSavedRequest(RequestCaseDto source)
+    // 子用例和父接口共享接口 ID，查找标签与回填详情都要匹配实际编辑对象。
+    internal bool IsSameSavedRequest(RequestCaseDto source)
     {
         return source.EntryType switch
         {
@@ -317,10 +320,14 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         };
     }
 
-    public void ApplySnapshot(RequestSnapshotDto snapshot)
+    public void ApplySnapshot(RequestSnapshotDto snapshot, bool useGeneratedName = false)
     {
         IsDetailReady = true;
-        RunWithBulkStateMutation(() => ApplySnapshotCore(snapshot));
+        RunWithBulkStateMutation(() =>
+        {
+            ApplySnapshotCore(snapshot);
+            if (useGeneratedName) ConfigTab.RequestName = string.Empty;
+        });
         MarkCleanState();
     }
 
@@ -519,9 +526,22 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         MarkDirtyFromUserEdit();
     }
 
+    partial void OnEditingCaseIdChanged(string value)
+    {
+        _caseParentName = null;
+        RequestTabHeaderUpdate();
+    }
+
+    internal void UpdateCaseParentName(string? name)
+    {
+        // 用例快照里的接口名称可能是旧名，不能用标题刷新覆盖编辑器草稿。
+        _caseParentName = name;
+        RequestTabHeaderUpdate();
+    }
+
     partial void OnHttpCaseNameChanged(string value)
     {
-        OnPropertyChanged(nameof(TabDescription));
+        RequestTabHeaderUpdate();
         IsCloseDiscardPending = false;
         MarkDirtyFromUserEdit();
     }
@@ -571,8 +591,9 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     {
         SelectedMethod = string.IsNullOrWhiteSpace(snapshot.Method) ? "GET" : snapshot.Method;
         RequestUrl = snapshot.Url;
-        ConfigTab.ApplySnapshot(snapshot);
+        // 默认页签依赖 Query 参数数量，先恢复认证，避免沿用前一个请求的 API Key。
         ConfigTab.AuthPanel?.ApplySnapshot(snapshot.Auth, IsHttpInterfaceTab, keepTemporaryCredential);
+        ConfigTab.ApplySnapshot(snapshot);
         ConfigTab.SynchronizePathParametersFromUrl(snapshot.Url);
     }
 
@@ -622,6 +643,9 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
 
     private string ResolveHttpInterfaceTabHeader()
     {
+        if (!string.IsNullOrWhiteSpace(EditingCaseId) && !string.IsNullOrWhiteSpace(HttpCaseName))
+            return $"{HttpCaseName.Trim()} · {_caseParentName ?? ResolveRequestName()}";
+
         if (!string.IsNullOrWhiteSpace(ConfigTab.RequestName))
         {
             return ConfigTab.RequestName.Trim();

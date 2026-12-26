@@ -190,7 +190,8 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         {
             var snapshot = workspaceTab.BuildSnapshot();
             var environment = BuildExecutionEnvironment();
-            // 历史快照补记发送时环境上下文，供"继续请求/重发"回切环境；不影响发送语义
+            // 历史快照保留名称来源和发送时环境，供继续请求和重发时恢复。
+            snapshot.IsNameGenerated = string.IsNullOrWhiteSpace(workspaceTab.ConfigTab.RequestName);
             snapshot.EnvironmentId = environment.Id;
             snapshot.EnvironmentName = environment.Name;
             var authPanel = workspaceTab.ConfigTab.AuthPanel;
@@ -389,7 +390,9 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
 
         var interfaceTab = _workspace.ReuseActiveLandingOrCreateWorkspace();
         interfaceTab.ConfigureAsHttpInterface();
-        interfaceTab.ApplySnapshot(quickRequest.BuildSnapshot(quickRequest.ResolveRequestName()));
+        // 自动名称跟随新标签的方法与地址，只有显式名称才作为固定名称带入。
+        interfaceTab.ApplySnapshot(quickRequest.BuildSnapshot(),
+            useGeneratedName: string.IsNullOrWhiteSpace(quickRequest.ConfigTab.RequestName));
         interfaceTab.ConfigTab.RequestDescription = quickRequest.ConfigTab.RequestDescription;
         _workspace.ActivateWorkspaceTab(interfaceTab);
         _hostContext.Messenger.Send(new StatusMessageRequest("已将快捷请求转为 HTTP 接口，请保存后写入接口目录。"));
@@ -600,6 +603,8 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         }
 
         workspaceTab.EditingInterfaceId = result.Data.Id;
+        if (string.IsNullOrWhiteSpace(workspaceTab.ConfigTab.RequestName))
+            workspaceTab.ConfigTab.RequestName = result.Data.Name;
         workspaceTab.SourceEndpointId = result.Data.RequestSnapshot.EndpointId;
         if (reloadAfterSave)
         {
