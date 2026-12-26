@@ -1,5 +1,6 @@
 using ApixPress.App.ViewModels;
 using ApixPress.App.Views.Controls;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
@@ -9,6 +10,43 @@ namespace ApixPress.App.Tests.ViewModels;
 
 public sealed partial class ProjectTabViewModelTests
 {
+    private static void AssertHistoryPanelsFitAvailableHeight()
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        var item = new RequestHistoryItemViewModel
+        {
+            Id = "history", Method = "POST", Url = "https://example.test/orders", Timestamp = DateTime.UtcNow
+        };
+        item.ApplyDetail(new()
+        {
+            RequestSnapshot = new() { BodyContent = "{\"id\":1}" },
+            ResponseSnapshot = new() { StatusCode = 200, Content = "ok" }
+        });
+        project.HistoryPanel.SelectedHistoryItem = item;
+        var history = new RequestHistoryDetailView { DataContext = project };
+        var window = new Window { Content = history };
+        try
+        {
+            var request = Assert.Single(history.GetLogicalDescendants().OfType<Border>(), b => b.Classes.Contains("HistoryRequestDetailCard"));
+            var response = Assert.Single(history.GetLogicalDescendants().OfType<Border>(), b => b.Classes.Contains("ResponsePanelCard"));
+            var tabs = Assert.Single(history.GetLogicalDescendants().OfType<TabControl>(), t => t.Classes.Contains("HistoryRequestDetailTabs"));
+            tabs.SelectedIndex = 3;
+            foreach (var height in new[] { 670, 940 })
+            {
+                var size = new Size(900, height);
+                history.Measure(size);
+                history.Arrange(new Rect(size));
+                Assert.True(request.Bounds.Height > 0 && response.Bounds.Height > 0);
+                Assert.True(request.Bounds.Bottom <= response.Bounds.Top);
+                Assert.True(response.Bounds.Bottom <= height);
+            }
+        }
+        finally
+        {
+            window.Close();
+        }
+    }
+
     private static void AssertAdditionalPageBackgroundFollowsSharedSettings()
     {
         using var settings = new BackgroundSettingsViewModel(() => Task.FromResult<string?>(null));

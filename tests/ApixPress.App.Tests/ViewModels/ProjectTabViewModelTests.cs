@@ -1216,6 +1216,7 @@ public sealed partial class ProjectTabViewModelTests
         BackgroundTransparencyScope.SetIsEnabled(backgroundScope, true);
         Assert.All(requestTabs, tab => Assert.Contains("BackgroundImageEnabled", tab.Classes));
         AssertAdditionalPageBackgroundFollowsSharedSettings();
+        AssertHistoryPanelsFitAvailableHeight();
     }
 
     private static void EnsureAvaloniaInitialized()
@@ -2011,6 +2012,7 @@ public sealed partial class ProjectTabViewModelTests
         viewModel.Editor.RequestUrl = "https://demo.local/orders";
 
         Assert.Equal("等待调试后生成响应示例", viewModel.Editor.CurrentHttpDocumentResponseSummary);
+        Assert.False(viewModel.Editor.HasHttpDocumentBodyPreview);
         Assert.Equal("{ }", viewModel.Editor.CurrentHttpDocumentBodyPreview);
 
         viewModel.ResponseSection.ApplyResult(
@@ -2032,7 +2034,14 @@ public sealed partial class ProjectTabViewModelTests
             viewModel.ActiveWorkspaceTab!.BuildSnapshot());
 
         Assert.Equal("成功 (200)", viewModel.Editor.CurrentHttpDocumentResponseSummary);
+        Assert.True(viewModel.Editor.HasHttpDocumentBodyPreview);
         Assert.Contains("\"ok\": true", viewModel.Editor.CurrentHttpDocumentBodyPreview);
+
+        viewModel.ResponseSection.ApplyResult(
+            ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto { StatusCode = 204 }),
+            viewModel.ActiveWorkspaceTab.BuildSnapshot());
+        Assert.False(viewModel.Editor.HasHttpDocumentBodyPreview);
+        Assert.Equal("{ }", viewModel.Editor.CurrentHttpDocumentBodyPreview);
     }
 
     [Fact]

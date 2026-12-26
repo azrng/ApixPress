@@ -172,8 +172,12 @@
               </Border>
               <Border Classes="HttpConfigEmptyState"
                       IsVisible="{Binding !Editor.HasHttpDocumentBodyPreview}">
-                <TextBlock Classes="CaptionText"
-                           Text="尚未调试，发送请求后生成响应示例。" />
+                <Grid>
+                  <TextBlock Classes="CaptionText" IsVisible="{Binding !ResponseSection.HasResponse}"
+                             Text="尚未调试，发送请求后生成响应示例。" />
+                  <TextBlock Classes="CaptionText" IsVisible="{Binding ResponseSection.HasResponse}"
+                             Text="本次响应没有可预览的正文。" />
+                </Grid>
               </Border>
             </StackPanel>
           </Border>

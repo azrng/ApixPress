@@ -38,22 +38,26 @@ public sealed class ProjectHttpDocumentFormatterTests
         Assert.Contains("`$(echo bad) ``cmd`` `$token", ps);
     }
 
-    [Fact]
-    public void GeneratedSnippets_ShouldResolvePathParametersAndKeepQueryAndFragment()
+    [Theory]
+    [InlineData("https://api.example.com")]
+    [InlineData("")]
+    public void GeneratedSnippets_ShouldResolvePathParametersAndKeepQueryAndFragment(string baseUrl)
     {
         var config = CreateConfig(BodyModes.None, vm =>
         {
             vm.PathParameters.Add(new RequestParameterItemViewModel { Name = "teamId", Value = "group/a b" });
             vm.QueryParameters.Add(new RequestParameterItemViewModel { Name = "expand", Value = "profile" });
+            vm.QueryParameters.Add(new RequestParameterItemViewModel { Name = "skip", Value = "off", IsEnabled = false });
         });
 
-        var curl = ProjectHttpDocumentFormatter.BuildCurlSnippet(
-            "GET",
-            "/teams/:teamId?existing=1#details",
-            "https://api.example.com",
-            config);
-
-        Assert.Contains("https://api.example.com/teams/group%2Fa%20b?existing=1&expand=profile#details", curl);
+        const string path = "/teams/:teamId?existing=1#details";
+        var expected = baseUrl + "/teams/group%2Fa%20b?existing=1&expand=profile#details";
+        var preview = ProjectHttpDocumentFormatter.BuildUrl(path, baseUrl, config.PathParameters, config.QueryParameters);
+        Assert.Equal(baseUrl.Length == 0 ? "未配置 BaseUrl " + expected : expected, preview);
+        Assert.Equal($"curl --request GET \"{expected}\"", ProjectHttpDocumentFormatter.BuildCurlSnippet("GET", path, baseUrl, config));
+        Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildWgetSnippet("GET", path, baseUrl, config));
+        Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildPowerShellSnippet("GET", path, baseUrl, config));
+        Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet("GET", path, baseUrl, config));
     }
 
     [Fact]

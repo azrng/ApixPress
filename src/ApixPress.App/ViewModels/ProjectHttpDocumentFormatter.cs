@@ -21,21 +21,28 @@ public static class ProjectHttpDocumentFormatter
         IEnumerable<RequestParameterItemViewModel> pathParameters,
         IEnumerable<RequestParameterItemViewModel> queryParameters)
     {
+        return BuildUrlCore(requestUrl, currentBaseUrl, pathParameters, queryParameters, showBaseUrlHint: true);
+    }
+
+    private static string BuildUrlCore(
+        string requestUrl,
+        string currentBaseUrl,
+        IEnumerable<RequestParameterItemViewModel> pathParameters,
+        IEnumerable<RequestParameterItemViewModel> queryParameters,
+        bool showBaseUrlHint)
+    {
         var path = requestUrl.Trim();
         string resolvedUrl;
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            resolvedUrl = string.IsNullOrWhiteSpace(currentBaseUrl)
-                ? "未配置 BaseUrl / 未填写路径"
-                : $"{currentBaseUrl.TrimEnd('/')}/";
-        }
-        else if (Uri.TryCreate(path, UriKind.Absolute, out _))
+        if (Uri.TryCreate(path, UriKind.Absolute, out _))
         {
             resolvedUrl = path;
         }
         else if (string.IsNullOrWhiteSpace(currentBaseUrl))
         {
-            resolvedUrl = $"未配置 BaseUrl {path}";
+            // 缺少前置地址时，代码示例仍要替换路径参数并保留启用的查询项。
+            resolvedUrl = showBaseUrlHint
+                ? $"未配置 BaseUrl {(path.Length == 0 ? "/ 未填写路径" : path)}"
+                : path;
         }
         else
         {
@@ -386,9 +393,7 @@ public static class ProjectHttpDocumentFormatter
         string currentBaseUrl,
         RequestConfigTabViewModel configTab)
     {
-        var url = BuildUrl(requestUrl, currentBaseUrl, configTab.PathParameters, configTab.QueryParameters);
-        if (url.StartsWith("未配置", StringComparison.OrdinalIgnoreCase))
-            url = requestUrl.Trim();
+        var url = BuildUrlCore(requestUrl, currentBaseUrl, configTab.PathParameters, configTab.QueryParameters, showBaseUrlHint: false);
         var auth = configTab.AuthPanel?.BuildSnapshot();
         return auth is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 }
             ? RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, "API_KEY")

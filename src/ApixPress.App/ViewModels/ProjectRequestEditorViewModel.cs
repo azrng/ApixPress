@@ -132,7 +132,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     public string CurrentHttpDocumentBodyPreview => _currentHttpDocumentBodyPreview;
 
     /// <summary>是否已有真实响应正文可作响应示例；未调试时展示空态占位</summary>
-    public bool HasHttpDocumentBodyPreview { get; private set; }
+    public bool HasHttpDocumentBodyPreview => _hasHttpDocumentBodyPreview;
     public string CurrentHttpDocumentCurlSnippet => _currentHttpDocumentCurlSnippet;
     public bool CanGenerateRequestCode => _canGenerateRequestCode;
     public string CurrentRequestCodeTitle => RequestCodeTitle;
