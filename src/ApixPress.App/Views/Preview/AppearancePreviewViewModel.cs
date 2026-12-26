@@ -107,11 +107,11 @@ internal sealed partial class AppearancePreviewViewModel : ObservableObject
         var auth = tab.ConfigTab.AuthPanel!;
         tab.ConfigTab.SelectedTabIndex = RequestConfigTabViewModel.AuthTabIndex;
         auth.ValidationMessage = string.Empty;
-        auth.ShowCredential = false;
         if (scenario.Mode is { } mode)
         {
             var refreshCurrentMode = mode == RequestAuthPanelViewModel.Inherit && auth.IsInherited;
             auth.SelectedMode = mode;
+            auth.ResetCredentialVisibility();
             auth.Credential = scenario.Credential;
             if (mode == RequestAuthPanelViewModel.ApiKey)
             {

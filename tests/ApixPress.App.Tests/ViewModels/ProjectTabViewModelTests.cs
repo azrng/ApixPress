@@ -1854,6 +1854,35 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal(ProjectWorkspaceContentMode.InterfaceRoot, viewModel.Shell.CurrentContentMode);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RequestAuth_ShouldRevealOnlyBearerByDefaultAndKeepItHiddenOnSave(bool isHttpInterface)
+    {
+        var panel = new RequestAuthPanelViewModel(
+            new FakeProjectHttpSettingsService(), "project-1", () => Task.CompletedTask, isHttpInterface);
+
+        panel.SelectedMode = RequestAuthPanelViewModel.Bearer;
+        Assert.True(panel.ShowCredential);
+        panel.Credential = "temporary-token";
+        panel.ShowCredential = false;
+        var snapshot = panel.BuildSnapshot();
+        Assert.Null(snapshot.CredentialVariable);
+        panel.ApplySnapshot(snapshot, isHttpInterface, keepTemporaryCredential: true);
+        Assert.False(panel.ShowCredential);
+        Assert.Equal("temporary-token", panel.Credential);
+
+        panel.ApplySnapshot(new RequestAuthDto { Mode = RequestAuthDto.Bearer, CredentialVariable = "access_token" }, isHttpInterface);
+        Assert.True(panel.ShowCredential);
+        Assert.Equal("{{access_token}}", panel.Credential);
+
+        panel.SelectedMode = RequestAuthPanelViewModel.Basic;
+        Assert.False(panel.ShowCredential);
+        panel.ShowCredential = true;
+        panel.SelectedMode = RequestAuthPanelViewModel.ApiKey;
+        Assert.False(panel.ShowCredential);
+    }
+
     [Fact]
     public async Task SendRequestCommand_ShouldLoadSavedRootAuthWithoutOpeningRootTab()
     {

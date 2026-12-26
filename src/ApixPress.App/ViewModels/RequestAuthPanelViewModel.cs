@@ -99,9 +99,11 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
         }
     }
 
+    internal void ResetCredentialVisibility() => ShowCredential = SelectedMode == Bearer;
+
     partial void OnSelectedModeChanged(int value)
     {
-        ShowCredential = false;
+        ResetCredentialVisibility();
         ValidationMessage = string.Empty;
         if (_loadingSnapshot)
             return;
@@ -139,7 +141,9 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
             Location = auth?.ApiKeyLocation switch { "query" => 1, "cookie" => 2, _ => 0 };
             Credential = auth?.CredentialVariable is { Length: > 0 } name ? $"{{{{{name}}}}}"
                 : SelectedMode == previousMode ? temporary : string.Empty;
-            ShowCredential = false;
+            // 保存当前请求后回填时，保留用户手动隐藏 Token 的选择。
+            if (!keepTemporaryCredential || SelectedMode != Bearer)
+                ResetCredentialVisibility();
             _unsupportedAuth = SelectedMode < 0 ? auth : null;
             ValidationMessage = _unsupportedAuth is null ? string.Empty : "此请求使用了当前版本不支持的认证方式，请重新选择。";
             OnPropertyChanged(nameof(Credential));
