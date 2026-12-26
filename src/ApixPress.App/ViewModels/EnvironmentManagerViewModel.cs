@@ -34,9 +34,6 @@ internal sealed partial class EnvironmentManagerViewModel : ObservableObject, ID
     private ProjectEnvironmentItemViewModel? editingEnvironment;
 
     [ObservableProperty]
-    private bool showValues;
-
-    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowEmptyState))]
     private bool isLoading = true;
 
@@ -51,7 +48,6 @@ internal sealed partial class EnvironmentManagerViewModel : ObservableObject, ID
 
     partial void OnEditingEnvironmentChanged(ProjectEnvironmentItemViewModel? value)
     {
-        ShowValues = false;
         NameError = string.Empty;
         Status = string.Empty;
     }
@@ -74,7 +70,6 @@ internal sealed partial class EnvironmentManagerViewModel : ObservableObject, ID
         if (EditingEnvironment is null || !Panel.Environments.Contains(EditingEnvironment))
             EditingEnvironment = Panel.SelectedEnvironment ?? Panel.Environments.FirstOrDefault();
 
-        ShowValues = false;
         IsLoading = false;
     }
 

@@ -503,6 +503,17 @@ public sealed class WorkbenchLayoutTests
     }
 
     [Fact]
+    public void EnvironmentManager_ShowsVariableValuesWithoutVisibilityToggle()
+    {
+        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "EnvironmentManagerView.axaml"));
+        var value = Assert.Single(document.Descendants(), element => element.Name.LocalName == "TextBox"
+            && element.Attribute("Text")?.Value == "{Binding Value}");
+        Assert.Null(value.Attribute("PasswordChar"));
+        Assert.Null(value.Attribute("RevealPassword"));
+        Assert.DoesNotContain(document.Descendants(), element => element.Attribute("Content")?.Value == "显示变量值");
+    }
+
+    [Fact]
     public void EnvironmentManager_SeparatesEditingSelectionFromRequestEnvironment()
     {
         var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "EnvironmentManagerView.axaml"));
