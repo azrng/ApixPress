@@ -67,6 +67,35 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Fact]
+    public async Task CountHints_ShouldTrackReplacementDisabledRowsAndQueryAuth()
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        await project.InitializeAsync();
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        editor.RequestUrl = "/orders?%6Dode=full#details";
+        var config = project.ConfigTab;
+        var mode = new RequestParameterItemViewModel { Name = "mode", Value = "lite", ReplaceExisting = true };
+        config.QueryParameters.Add(mode);
+        Assert.Equal("已配置 2，生效 1", editor.QueryCountHint);
+        mode.ReplaceExisting = false;
+        Assert.Equal("已配置 2，生效 2", editor.QueryCountHint);
+        mode.IsEnabled = false;
+        Assert.Equal("已配置 2，生效 1", editor.QueryCountHint);
+        config.Headers.Add(new() { Name = "X-Tag", IsEnabled = false });
+        config.Headers.Add(new() { Name = " " });
+        Assert.Equal("已配置 2，生效 0（不含自动请求头）", editor.HeaderCountHint);
+        config.Headers[0].IsEnabled = true;
+        Assert.StartsWith("已配置 2，生效 1", editor.HeaderCountHint);
+        var auth = config.AuthPanel!;
+        auth.SelectedMode = RequestAuthPanelViewModel.ApiKey;
+        auth.ApiKeyName = "key";
+        auth.Credential = "temporary";
+        auth.Location = 1;
+        Assert.Equal("已配置 3，生效 2", editor.QueryCountHint);
+    }
+
+    [Fact]
     public async Task QueryPreview_ShouldTrackAuthLocationAndUseOnlyMaskedKey()
     {
         using var project = CreateViewModel(new FakeApiWorkspaceService());
@@ -79,7 +108,8 @@ public sealed partial class ProjectTabViewModelTests
         auth.ApiKeyName = "api key";
         auth.Credential = "temporary-value";
         auth.Location = 1;
-        Assert.Contains("?api%20key=%2A%2A%2A#end", project.Editor.ResolvedRequestPreviewText);
+        Assert.Contains("?api%20key=%2A%2A%2A", project.Editor.ResolvedRequestPreviewText);
+        Assert.DoesNotContain("#end", project.Editor.ResolvedRequestPreviewText);
         Assert.Contains("Auth", project.Editor.ResolvedRequestPreviewText);
         Assert.DoesNotContain(auth.Credential, project.Editor.ResolvedRequestPreviewText);
         Assert.False(tab.ConfigTab.ShowQueryParametersEmptyState);

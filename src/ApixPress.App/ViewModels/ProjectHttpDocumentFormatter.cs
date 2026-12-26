@@ -32,46 +32,81 @@ public static class ProjectHttpDocumentFormatter
         string currentBaseUrl,
         IEnumerable<RequestParameterItemViewModel> pathParameters,
         IEnumerable<RequestParameterItemViewModel> queryParameters,
-        bool showBaseUrlHint)
+        bool showBaseUrlHint,
+        IReadOnlyDictionary<string, string>? variables = null, string? credentialVariable = null)
     {
-        var path = requestUrl.Trim();
-        string resolvedUrl;
-        var absolute = Uri.TryCreate(path, UriKind.Absolute, out _);
-        if (!absolute && EnvironmentBaseUrl.GetTemplateError(currentBaseUrl) is { Length: > 0 } error)
-            throw new InvalidOperationException(error);
-
-        if (absolute || EnvironmentBaseUrl.StartsWithBaseUrl(path))
+        // 先展开再判断地址类型，避免给环境变量中的完整 URL 再拼一个主机。
+        string Expand(string input, bool allowBaseUrl = true)
         {
-            resolvedUrl = path;
-        }
-        else if (string.IsNullOrWhiteSpace(currentBaseUrl))
-        {
-            // 缺少前置地址时，代码示例仍要替换路径参数并保留启用的查询项。
-            resolvedUrl = showBaseUrlHint
-                ? $"未配置 BaseUrl {(path.Length == 0 ? "/ 未填写路径" : path)}"
-                : path;
-        }
-        else
-        {
-            resolvedUrl = $"{currentBaseUrl.TrimEnd('/')}/{path.TrimStart('/')}";
+            return RequestExecutionService.VariableRegex().Replace(input, match =>
+            {
+                var key = match.Groups[1].Value;
+                if (allowBaseUrl && key.Equals("baseUrl", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(currentBaseUrl))
+                    return ResolvePrefix();
+                if (variables is null || !variables.TryGetValue(key, out var value))
+                    throw new InvalidOperationException($"当前环境缺少变量 {key}，请补充后再生成示例。");
+                if (RequestExecutionService.IsCredentialName(key) || key.Equals(credentialVariable, StringComparison.OrdinalIgnoreCase))
+                    return "CREDENTIAL";
+                return value;
+            });
         }
 
-        resolvedUrl = RequestPathParameterTemplate.ReplaceValues(
-            resolvedUrl,
-            pathParameters.Select(item => (item.Name, (string?)item.Value)));
+        string ResolvePrefix()
+        {
+            var prefix = Expand(currentBaseUrl, allowBaseUrl: false);
+            if (EnvironmentBaseUrl.GetAddressError(prefix) is { Length: > 0 } error)
+                throw new InvalidOperationException(error);
+            return prefix;
+        }
 
-        return RequestExecutionService.MergeQuery(resolvedUrl, queryParameters
+        var path = RequestExecutionService.WithoutFragment(Expand(RequestExecutionService.WithoutFragment(requestUrl.Trim())));
+        var url = RequestPathParameterTemplate.ReplaceValues(path,
+            pathParameters.Select(item => (item.Name, (string?)(RequestExecutionService.IsCredentialName(item.Name)
+                ? "CREDENTIAL" : item.Value))), value => Expand(value));
+        if (!Uri.TryCreate(url, UriKind.Absolute, out _))
+        {
+            if (!string.IsNullOrWhiteSpace(currentBaseUrl))
+                url = $"{ResolvePrefix().TrimEnd('/')}/{url.TrimStart('/')}";
+            else if (showBaseUrlHint)
+                url = $"未配置 BaseUrl {(url.Length == 0 ? "/ 未填写路径" : url)}";
+        }
+
+        // Query 表格只在合并时编码一次，URL 自带项保留原始编码。
+        url = RequestExecutionService.MergeQuery(url, queryParameters
             .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
-            .Select(item => (item.Name, item.Value, item.ReplaceExisting)));
+            .Select(item => (item.Name, Expand(item.Value), item.ReplaceExisting)));
+        return MaskUrlCredentials(url);
+    }
+
+    private static string MaskUrlCredentials(string url)
+    {
+        // 完整地址变量也可能自带用户信息、令牌和重复参数，不能直接将展开值写入示例。
+        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.UserInfo.Length > 0)
+        {
+            var start = url.IndexOf("://", StringComparison.Ordinal) + 3;
+            url = url[..start] + "CREDENTIAL" + url[url.IndexOf('@', start)..];
+        }
+        var queryStart = url.IndexOf('?');
+        if (queryStart < 0) return url;
+        var pairs = url[(queryStart + 1)..].Split('&');
+        for (var i = 0; i < pairs.Length; i++)
+        {
+            var separator = pairs[i].IndexOf('=');
+            if (separator > 0 && RequestExecutionService.IsCredentialName(System.Net.WebUtility.UrlDecode(pairs[i][..separator])))
+                pairs[i] = pairs[i][..(separator + 1)] + "CREDENTIAL";
+        }
+        return url[..(queryStart + 1)] + string.Join('&', pairs);
     }
 
     public static string BuildCurlSnippet(
         string method,
         string requestUrl,
         string currentBaseUrl,
-        RequestConfigTabViewModel configTab)
+        RequestConfigTabViewModel configTab,
+        IReadOnlyDictionary<string, string>? variables = null)
     {
-        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab);
+        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab, variables);
 
         return BuildCurl(method, resolvedUrl, configTab, ResolveSnippetHeaders(configTab));
     }
@@ -136,7 +171,7 @@ public static class ProjectHttpDocumentFormatter
     {
         var headers = actual.Headers.Where(header =>
             !string.Equals(header.Name, "Content-Length", StringComparison.OrdinalIgnoreCase));
-        var builder = StartCurlSnippet(actual.Method, actual.Url, headers.Select(header => (header.Name, header.Value)));
+        var builder = StartCurlSnippet(actual.Method, RequestExecutionService.WithoutFragment(actual.Url), headers.Select(header => (header.Name, header.Value)));
         var truncated = actual.IsBodyTruncated ?? actual.BodyText.Length >= RequestExecutionService.ActualRequestBodyPreviewCharacterLimit;
         needsBodyFile = actual.HasBody && (truncated || bodyMode is BodyModes.Binary or BodyModes.FormData
             || string.Equals(actual.BodyContentType, "multipart/form-data", StringComparison.OrdinalIgnoreCase));
@@ -165,9 +200,10 @@ public static class ProjectHttpDocumentFormatter
         string method,
         string requestUrl,
         string currentBaseUrl,
-        RequestConfigTabViewModel configTab)
+        RequestConfigTabViewModel configTab,
+        IReadOnlyDictionary<string, string>? variables = null)
     {
-        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab);
+        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab, variables);
         var builder = new StringBuilder();
         builder.Append("wget --method=")
             .Append(method)
@@ -223,21 +259,26 @@ public static class ProjectHttpDocumentFormatter
         string method,
         string requestUrl,
         string currentBaseUrl,
-        RequestConfigTabViewModel configTab)
+        RequestConfigTabViewModel configTab,
+        IReadOnlyDictionary<string, string>? variables = null)
     {
-        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab);
+        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab, variables);
         var headers = ResolveSnippetHeaders(configTab);
         var builder = new StringBuilder();
 
         if (headers.Count > 0)
         {
             builder.AppendLine("$headers = @{");
-            foreach (var header in headers)
+            // PowerShell 哈希表键忽略大小写，按 HTTP 头的分隔规则合并同名行。
+            foreach (var group in headers.GroupBy(header => header.Name.Trim(), StringComparer.OrdinalIgnoreCase))
             {
+                var separator = group.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ? "; "
+                    : group.Key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase) ? " " : ", ";
+                var value = string.Join(separator, group.Select(header => header.Value.Trim()));
                 builder.Append("    \"")
-                    .Append(EscapePowerShellDoubleQuotedValue(header.Name.Trim()))
+                    .Append(EscapePowerShellDoubleQuotedValue(group.Key))
                     .Append("\" = \"")
-                    .Append(EscapePowerShellDoubleQuotedValue((header.Value ?? string.Empty).Trim()))
+                    .Append(EscapePowerShellDoubleQuotedValue(value))
                     .AppendLine("\"");
             }
 
@@ -316,9 +357,10 @@ public static class ProjectHttpDocumentFormatter
         string method,
         string requestUrl,
         string currentBaseUrl,
-        RequestConfigTabViewModel configTab)
+        RequestConfigTabViewModel configTab,
+        IReadOnlyDictionary<string, string>? variables = null)
     {
-        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab);
+        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab, variables);
         var builder = new StringBuilder();
         builder.AppendLine("using System.Collections.Generic;");
         builder.AppendLine("using System.IO;");
@@ -390,10 +432,11 @@ public static class ProjectHttpDocumentFormatter
     }
 
     internal static HttpDocumentRequest BuildDocumentRequest(string method, string requestUrl,
-        string currentBaseUrl, RequestConfigTabViewModel config)
+        string currentBaseUrl, RequestConfigTabViewModel config, IReadOnlyDictionary<string, string>? variables = null)
     {
         // 先按实发顺序合并，表格从合并结果读取，保留 URL 重复项及被替换项的实际顺序。
-        var url = BuildUrlCore(requestUrl, currentBaseUrl, config.PathParameters, config.QueryParameters, showBaseUrlHint: false);
+        var url = BuildUrlCore(requestUrl, currentBaseUrl, config.PathParameters, config.QueryParameters, showBaseUrlHint: false,
+            variables, config.AuthPanel?.BuildSnapshot()?.CredentialVariable);
         var query = new List<RequestKeyValueDto>();
         var address = url.Split('#', 2)[0];
         var start = address.IndexOf('?');
@@ -430,10 +473,12 @@ public static class ProjectHttpDocumentFormatter
     private static string ResolveSnippetUrl(
         string requestUrl,
         string currentBaseUrl,
-        RequestConfigTabViewModel configTab)
+        RequestConfigTabViewModel configTab,
+        IReadOnlyDictionary<string, string>? variables)
     {
-        var url = BuildUrlCore(requestUrl, currentBaseUrl, configTab.PathParameters, configTab.QueryParameters, showBaseUrlHint: false);
         var auth = configTab.AuthPanel?.BuildSnapshot();
+        var url = BuildUrlCore(requestUrl, currentBaseUrl, configTab.PathParameters, configTab.QueryParameters, showBaseUrlHint: false,
+            variables, auth?.CredentialVariable);
         if (auth is not { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 })
             return url;
 

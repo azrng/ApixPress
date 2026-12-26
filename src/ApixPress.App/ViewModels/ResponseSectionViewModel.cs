@@ -2,6 +2,7 @@
 using System.Text.Encodings.Web;
 using System.Diagnostics;
 using ApixPress.App.Helpers;
+using ApixPress.App.Services.Implementations;
 using ApixPress.App.Services.Interfaces;
 using CommunityToolkit.Mvvm.Input;
 using ApixPress.App.Models.DTOs;
@@ -286,7 +287,8 @@ public partial class ResponseSectionViewModel : ViewModelBase
         _completedActualRequest = result.Data?.ActualRequest;
         _completedBodyMode = request.BodyMode;
         // 恢复历史时沿用记录时间，当前编辑器里的新地址不能替换历史实际目标。
-        var address = string.IsNullOrWhiteSpace(_completedActualRequest?.Url) ? request.Url : _completedActualRequest.Url;
+        var address = string.IsNullOrWhiteSpace(_completedActualRequest?.Url) ? request.Url
+            : RequestExecutionService.WithoutFragment(_completedActualRequest.Url);
         _previousResponse = $"{recordedAt.ToLocalTime():MM-dd HH:mm:ss} · {address}";
         _headersBeforeReading = null;
         IsLoading = false;
@@ -718,7 +720,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
         }
 
         ActualRequestMethod = actualRequest.Method;
-        ActualRequestUrl = actualRequest.Url;
+        ActualRequestUrl = RequestExecutionService.WithoutFragment(actualRequest.Url);
         ActualRequestAuth = actualRequest.AppliedAuth is { } auth
             ? $"{(auth.Source == "interfaceRoot" ? "接口根认证" : "请求级认证")} · {auth.Location switch { "query" => "Query", "cookie" => "Cookie", _ => "Header" }} · {auth.Name}"
             : string.Empty;

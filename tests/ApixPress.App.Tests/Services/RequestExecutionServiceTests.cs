@@ -210,7 +210,7 @@ public sealed class RequestExecutionServiceTests
     [Theory]
     [InlineData("https://api.example.com/users/{userId}?fields=id#details")]
     [InlineData("https://api.example.com/users/:userId?fields=id#details")]
-    public void BuildUrl_ShouldEncodePathParameterAndPreserveUrlSuffix(string requestUrl)
+    public void BuildUrl_ShouldEncodePathParameterAndKeepQueryWithoutFragment(string requestUrl)
     {
         var request = new RequestSnapshotDto
         {
@@ -224,7 +224,7 @@ public sealed class RequestExecutionServiceTests
 
         var url = RequestExecutionService.BuildUrl(request, "https://api.example.com", new Dictionary<string, string>());
 
-        Assert.Equal("https://api.example.com/users/group%2Fa%20b?fields=id#details", url);
+        Assert.Equal("https://api.example.com/users/group%2Fa%20b?fields=id", url);
     }
 
     [Fact]

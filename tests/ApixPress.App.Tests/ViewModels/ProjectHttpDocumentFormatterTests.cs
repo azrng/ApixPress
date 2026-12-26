@@ -61,7 +61,7 @@ public sealed class ProjectHttpDocumentFormatterTests
     [Theory]
     [InlineData("https://api.example.com")]
     [InlineData("")]
-    public void GeneratedSnippets_ShouldResolvePathParametersAndKeepQueryAndFragment(string baseUrl)
+    public void GeneratedSnippets_ShouldResolvePathParametersAndKeepQueryWithoutFragment(string baseUrl)
     {
         var config = CreateConfig(BodyModes.None, vm =>
         {
@@ -71,13 +71,75 @@ public sealed class ProjectHttpDocumentFormatterTests
         });
 
         const string path = "/teams/:teamId?existing=1#details";
-        var expected = baseUrl + "/teams/group%2Fa%20b?existing=1&expand=profile#details";
+        var expected = baseUrl + "/teams/group%2Fa%20b?existing=1&expand=profile";
         var preview = ProjectHttpDocumentFormatter.BuildUrl(path, baseUrl, config.PathParameters, config.QueryParameters);
         Assert.Equal(baseUrl.Length == 0 ? "未配置 BaseUrl " + expected : expected, preview);
         Assert.Equal($"curl --request GET \"{expected}\"", ProjectHttpDocumentFormatter.BuildCurlSnippet("GET", path, baseUrl, config));
         Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildWgetSnippet("GET", path, baseUrl, config));
         Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildPowerShellSnippet("GET", path, baseUrl, config));
         Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet("GET", path, baseUrl, config));
+    }
+
+    [Theory]
+    [InlineData("{{service}}/orders/{id}", "https://qa.test/orders/")]
+    [InlineData("{{baseUrl}}/orders/{id}", "https://dev.test/api/orders/")]
+    [InlineData("https://qa.test/orders/{id}", "https://qa.test/orders/")]
+    [InlineData("/orders/{id}", "https://dev.test/api/orders/")]
+    public void Examples_ShouldResolveTargetAndEncodeTableValuesOnce(string template, string expectedPrefix)
+    {
+        using var config = CreateConfig(BodyModes.None);
+        config.PathParameters.Add(new() { Name = "id", Value = "{{segment}}" });
+        config.QueryParameters.Add(new() { Name = "region", Value = "{{region}}", ReplaceExisting = true });
+        config.QueryParameters.Add(new() { Name = "region", Value = "x+y" });
+        config.QueryParameters.Add(new() { Name = "off", Value = "{{absent}}", IsEnabled = false });
+        var variables = new Dictionary<string, string>
+        {
+            ["service"] = "https://qa.test", ["origin"] = "https://dev.test",
+            ["segment"] = "a/b", ["region"] = "a + b#2"
+        };
+        var url = template + "?region=old&keep=%23tag#ignored";
+        const string prefix = "{{origin}}/api";
+        var expected = expectedPrefix + "a%2Fb?keep=%23tag&region=a%20%2B%20b%232&region=x%2By";
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("POST", url, prefix, config, variables);
+        Assert.Equal(expected, document.Url);
+        Assert.Equal(["#tag", "a + b#2", "x+y"], document.Query.Select(row => row.Value));
+        Assert.Contains(expected, document.Curl);
+        Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildCurlSnippet("POST", url, prefix, config, variables));
+        Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildWgetSnippet("POST", url, prefix, config, variables));
+        Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", url, prefix, config, variables));
+        Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet("POST", url, prefix, config, variables));
+    }
+
+    [Fact]
+    public void Examples_ShouldKeepCredentialsOutOfResolvedUrlAndDocumentTable()
+    {
+        using var config = CreateConfig(BodyModes.None);
+        config.QueryParameters.Add(new() { Name = "key", Value = "{{access_token}}" });
+        config.QueryParameters.Add(new() { Name = "apiKey", Value = "{{alias}}" });
+        var variables = new Dictionary<string, string>
+        {
+            ["service"] = "https://user:private-pass@qa.test/a?%74oken=private-value",
+            ["access_token"] = "private-token", ["alias"] = "private-key"
+        };
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("GET", "{{service}}", "https://dev.test", config, variables);
+        Assert.Contains("@qa.test/a", document.Url);
+        Assert.DoesNotContain("private", document.Curl);
+        Assert.Equal(3, document.Query.Count);
+        Assert.All(document.Query, row => Assert.Equal("CREDENTIAL", row.Value));
+        Assert.DoesNotContain("private", ProjectHttpDocumentFormatter.BuildCurlSnippet("GET", "{{service}}", "", config, variables));
+    }
+
+    [Fact]
+    public void PowerShell_ShouldCombineRepeatedHeadersInInputOrderIgnoringCase()
+    {
+        using var config = CreateConfig(BodyModes.None);
+        config.Headers.Add(new() { Name = "X-Tag", Value = "red" });
+        config.Headers.Add(new() { Name = "x-tag", Value = "skip", IsEnabled = false });
+        config.Headers.Add(new() { Name = "x-TAG", Value = "blue" });
+        var ps = ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", "/refund", "https://dev.test", config);
+        Assert.Contains("\"X-Tag\" = \"red, blue\"", ps);
+        Assert.DoesNotContain("skip", ps);
+        Assert.Single(ps.Split('\n'), line => line.Contains("X-Tag", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

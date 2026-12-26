@@ -577,6 +577,13 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
 
     private sealed class InvalidEnvironmentUrlException(string message) : InvalidOperationException(message);
 
+    // HTTP 请求目标不包含片段。只截断原始分隔符，保留参数值中的 %23。
+    internal static string WithoutFragment(string url)
+    {
+        var index = url.IndexOf('#');
+        return index < 0 ? url : url[..index];
+    }
+
     public static string BuildUrl(RequestSnapshotDto request, string baseUrl, IReadOnlyDictionary<string, string> variables)
     {
         var effectiveVariables = new Dictionary<string, string>(variables, StringComparer.OrdinalIgnoreCase);
@@ -585,7 +592,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             effectiveVariables["baseUrl"] = baseUrl;
         }
 
-        var url = ReplaceVariables(request.Url, effectiveVariables);
+        var url = WithoutFragment(ReplaceVariables(request.Url, effectiveVariables));
         url = RequestPathParameterTemplate.ReplaceValues(
             url,
             request.PathParameters.Select(item => (item.Name, (string?)item.Value)),
@@ -856,7 +863,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
 
 
     [GeneratedRegex("\\{\\{\\s*([\\w.-]+)\\s*\\}\\}")]
-    private static partial Regex VariableRegex();
+    internal static partial Regex VariableRegex();
 
     internal readonly record struct ResponseContentPreviewResult(
         string Content,

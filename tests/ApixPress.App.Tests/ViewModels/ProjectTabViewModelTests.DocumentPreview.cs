@@ -87,8 +87,38 @@ public sealed partial class ProjectTabViewModelTests
         Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
         await editor.CopyRequestCodeCommand.ExecuteAsync(null);
         var curl = Assert.Single(clipboard.CopiedTexts);
-        Assert.Contains("?api_key=API_KEY#", curl);
+        Assert.Contains("?api_key=API_KEY", curl);
+        Assert.DoesNotContain("#", curl);
         Assert.DoesNotContain(auth.Credential, curl);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MissingExampleVariable_ShouldClearOldCommandsAndDisableCopy(bool missingHost)
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService(),
+            dialogService: new ViewModelSharedTestDoubles.FakeDialogService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        editor.RequestUrl = "https://example.test/valid";
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.CloseRequestCodeDialogCommand.Execute(null);
+        if (missingHost)
+            editor.RequestUrl = "{{absent}}/orders";
+        else
+            project.ConfigTab.QueryParameters.Add(new() { Name = "region", Value = "{{absent}}" });
+        editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+        Assert.Contains("缺少变量 absent", editor.CurrentHttpDocumentCurlSnippet);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        foreach (var cmd in new[] { editor.RequestCodeCurlCommand, editor.RequestCodeWgetCommand,
+                     editor.RequestCodeCSharpCommand, editor.RequestCodePowerShellCommand })
+        {
+            Assert.Contains("缺少变量 absent", cmd);
+            Assert.DoesNotContain("/valid", cmd);
+        }
     }
 
     [Fact]
@@ -97,7 +127,7 @@ public sealed partial class ProjectTabViewModelTests
         using var project = CreateViewModel(new FakeApiWorkspaceService());
         project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
         var tab = project.ActiveWorkspaceTab!;
-        tab.RequestUrl = "/items?region={{region}}";
+        tab.RequestUrl = "/items?region={{region}}#details";
         tab.ConfigTab.AuthPanel!.SelectedMode = RequestAuthPanelViewModel.None;
         var request = tab.BuildSnapshot();
         request.EnvironmentId = "same";
@@ -112,11 +142,15 @@ public sealed partial class ProjectTabViewModelTests
             ResponseSnapshot = new()
             {
                 StatusCode = 200, Content = "dev",
-                ActualRequest = new() { Method = request.Method, Url = "https://dev.test/items?region=east" }
+                ActualRequest = new() { Method = request.Method, Url = "https://dev.test/items?region=east#details" }
             }
         };
         var response = tab.ResponseSection;
         response.RestoreHistory(history, null);
+        Assert.Equal("https://dev.test/items?region=east", response.ActualRequestUrl);
+        Assert.DoesNotContain("#details", response.ResponseNoticeText);
+        Assert.DoesNotContain("#details", response.BuildResponseCurl(out _));
+        Assert.EndsWith("#details", history.ResponseSnapshot.ActualRequest.Url);
         Assert.True(response.CompletedRequest!.Matches(tab, current));
         Assert.False(response.CompletedRequest.Matches(tab, Environment("https://qa.test", "east")));
         Assert.False(response.CompletedRequest.Matches(tab, Environment("https://dev.test", "west")));
@@ -273,7 +307,7 @@ public sealed partial class ProjectTabViewModelTests
         editor.RequestUrl += "?tag=a&q=old&tag=b&%71=duplicate#end";
         config.QueryParameters.Add(new() { Name = "q", Value = "new", ReplaceExisting = true });
         Assert.Equal(["a", "b", "new", "***"], editor.DocumentQuery.Select(row => row.Value));
-        Assert.EndsWith("?tag=a&tag=b&q=new&api_key=%2A%2A%2A#end", editor.CurrentHttpDocumentUrl);
+        Assert.EndsWith("?tag=a&tag=b&q=new&api_key=%2A%2A%2A", editor.CurrentHttpDocumentUrl);
         Assert.Contains(editor.CurrentHttpDocumentUrl, editor.CurrentHttpDocumentCurlSnippet);
         auth.Location = 0;
         Assert.Equal("***", Assert.Single(editor.DocumentHeaders).Value);

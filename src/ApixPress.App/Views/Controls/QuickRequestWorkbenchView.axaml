@@ -53,7 +53,9 @@
             </TabItem.Header>
           </TabItem>
 
-          <TabItem>
+          <TabItem x:Name="QueryTab" ToolTip.Placement="Bottom"
+                   ToolTip.Tip="{Binding Editor.QueryCountHint}"
+                   AutomationProperties.HelpText="{Binding Editor.QueryCountHint}">
             <TabItem.Header>
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
                 <TextBlock Text="Query" />
@@ -65,7 +67,9 @@
 
           <TabItem Header="Body" />
 
-          <TabItem>
+          <TabItem x:Name="HeadersTab" ToolTip.Placement="Bottom"
+                   ToolTip.Tip="{Binding Editor.HeaderCountHint}"
+                   AutomationProperties.HelpText="{Binding Editor.HeaderCountHint}">
             <TabItem.Header>
               <StackPanel Orientation="Horizontal" Spacing="{StaticResource Space.1}">
                 <TextBlock Text="Headers" />

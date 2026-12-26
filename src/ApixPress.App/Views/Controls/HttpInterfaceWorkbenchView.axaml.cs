@@ -23,6 +23,7 @@ public partial class HttpInterfaceWorkbenchView : UserControl
         InitializeComponent();
         Helpers.WorkbenchSplitterReset.Attach(WorkbenchSplitter, 0);
         ResponseSearchInteraction.Attach(this, ResponseSearchInput);
+        RequestCountToolTip.Attach(QueryTab, HeadersTab);
         DataContextChanged += OnDataContextChanged;
         AttachedToVisualTree += (_, _) =>
         {

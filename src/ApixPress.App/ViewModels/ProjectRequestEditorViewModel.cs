@@ -2,7 +2,6 @@
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
-using ApixPress.App.Helpers;
 using ApixPress.App.Messages;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Implementations;
@@ -47,6 +46,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     private string _currentEditorBaseUrlCaption = string.Empty;
     private bool _hasResolvedRequestPreview;
     private string _resolvedRequestPreviewText = string.Empty;
+    private string _queryCountHint = string.Empty;
+    private string _headerCountHint = string.Empty;
     private IReadOnlyList<RequestKeyValueDto> _documentQuery = [];
     private IReadOnlyList<RequestKeyValueDto> _documentHeaders = [];
     private bool _hasMatchingDocumentResponse;
@@ -130,6 +131,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     public string CurrentEditorBaseUrlCaption => _currentEditorBaseUrlCaption;
     public bool HasResolvedRequestPreview => _hasResolvedRequestPreview;
     public string ResolvedRequestPreviewText => _resolvedRequestPreviewText;
+    public string QueryCountHint => _queryCountHint;
+    public string HeaderCountHint => _headerCountHint;
     public IReadOnlyList<RequestKeyValueDto> DocumentQuery => _documentQuery;
     public IReadOnlyList<RequestKeyValueDto> DocumentHeaders => _documentHeaders;
     public bool HasMatchingDocumentResponse => _hasMatchingDocumentResponse;
@@ -644,32 +647,19 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     [NotifyCanExecuteChangedFor(nameof(CopyRequestCodeCommand))]
     private bool canCopyRequestCode = true;
 
-    private void ValidateRequestTemplates()
+    private IReadOnlyDictionary<string, string> GetExampleVariables()
     {
-        // 代码保留变量占位符，额外检查展开后才出现的同名键，不把变量值带进示例。
-        var checkQuery = ConfigTab.HasQueryApiKey && (RequestUrl.Contains("{{") || CurrentHttpInterfaceBaseUrl.Contains("{{"));
-        var auth = ConfigTab.AuthPanel?.BuildSnapshot();
-        var checkCookie = auth is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "cookie" };
-        var checkPrefix = CurrentHttpInterfaceBaseUrl.Contains("{{") && !Uri.TryCreate(RequestUrl, UriKind.Absolute, out _);
-        if (!checkQuery && !checkCookie && !checkPrefix)
-            return;
-
         var variables = new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
-        var baseUrl = RequestExecutionService.ReplaceVariables(CurrentHttpInterfaceBaseUrl, variables);
-        if (baseUrl.Length > 0) variables["baseUrl"] = baseUrl;
-        if (checkPrefix && EnvironmentBaseUrl.GetTemplateError(baseUrl) is { Length: > 0 } error)
-            throw new InvalidOperationException(error);
-        if (checkCookie)
+        if (ConfigTab.AuthPanel?.BuildSnapshot() is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "cookie" } auth)
         {
+            // Cookie 只展开用于冲突检查，示例中的请求头保留原始模板。
+            var baseUrl = RequestExecutionService.ReplaceVariables(CurrentHttpInterfaceBaseUrl, variables);
+            if (baseUrl.Length > 0) variables["baseUrl"] = baseUrl;
             var headers = ConfigTab.Headers.Where(item => item.IsEnabled)
                 .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value });
             RequestAuthResolver.EnsureHeaderKeysAvailable(auth, headers, variables);
-            return;
         }
-        if (!checkQuery) return;
-        var url = RequestExecutionService.ReplaceVariables(RequestUrl, variables);
-        var merged = ProjectHttpDocumentFormatter.BuildUrl(url, baseUrl, ConfigTab.PathParameters, ConfigTab.QueryParameters);
-        RequestAuthResolver.EnsureQueryKeyAvailable(merged, ConfigTab.AuthPanel!.ApiKeyName.Trim());
+        return variables;
     }
 
     private void RefreshRequestCodeDialogContent()
@@ -678,11 +668,11 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         RequestCodeCopiedHint = string.Empty;
         try
         {
-            ValidateRequestTemplates();
-            RequestCodeCurlCommand = ProjectHttpDocumentFormatter.BuildCurlSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
-            RequestCodeWgetCommand = ProjectHttpDocumentFormatter.BuildWgetSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
-            RequestCodePowerShellCommand = ProjectHttpDocumentFormatter.BuildPowerShellSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
-            RequestCodeCSharpCommand = ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
+            var variables = GetExampleVariables();
+            RequestCodeCurlCommand = ProjectHttpDocumentFormatter.BuildCurlSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
+            RequestCodeWgetCommand = ProjectHttpDocumentFormatter.BuildWgetSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
+            RequestCodePowerShellCommand = ProjectHttpDocumentFormatter.BuildPowerShellSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
+            RequestCodeCSharpCommand = ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
             CanCopyRequestCode = true;
         }
         catch (Exception exception)
@@ -730,8 +720,9 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         RequestCodeCopiedHint = string.Empty;
     }
 
-    private string BuildResolvedRequestPreviewText()
+    private string BuildResolvedRequestPreviewText(out int? queryCount)
     {
+        queryCount = null;
         var workspace = ActiveWorkspaceTab;
         if (workspace is null || workspace.IsLandingTab || string.IsNullOrWhiteSpace(workspace.RequestUrl))
         {
@@ -787,6 +778,9 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
                     source = "（来自 Auth · API Key）";
                 }
             }
+            // 复用合并后的地址，计入 URL 自带项、同名替换以及认证追加的参数。
+            var start = finalUrl.IndexOf('?');
+            queryCount = start < 0 ? 0 : finalUrl[(start + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries).Length;
             return $"发送预览：{snapshot.Method.ToUpperInvariant()} {finalUrl}{source}";
         }
         catch (Exception exception)
@@ -824,7 +818,13 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         RefreshHttpSaveState(workspace);
         SetComputedProperty(ref _currentEditorBaseUrlCaption, ResolveCurrentEditorBaseUrlCaption(), nameof(CurrentEditorBaseUrlCaption));
 
-        var resolvedRequestPreviewText = BuildResolvedRequestPreviewText();
+        var resolvedRequestPreviewText = BuildResolvedRequestPreviewText(out var queryCount);
+        var queryHint = queryCount.HasValue ? $"已配置 {configTab.QueryParameterCountText}，生效 {queryCount}"
+            : $"已配置 {configTab.QueryParameterCountText}，请先补全请求配置以确认生效数量";
+        SetComputedProperty(ref _queryCountHint, queryHint, nameof(QueryCountHint));
+        var headerCount = configTab.Headers.Count(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name));
+        SetComputedProperty(ref _headerCountHint, $"已配置 {configTab.HeaderCountText}，生效 {headerCount}（不含自动请求头）",
+            nameof(HeaderCountHint));
         SetComputedProperty(ref _resolvedRequestPreviewText, resolvedRequestPreviewText, nameof(ResolvedRequestPreviewText));
         SetComputedProperty(ref _hasResolvedRequestPreview, !string.IsNullOrWhiteSpace(resolvedRequestPreviewText), nameof(HasResolvedRequestPreview));
 
@@ -886,7 +886,15 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
 
     private string ResolveCurrentEditorBaseUrlCaption()
     {
-        if (ProjectRequestWorkflowViewModel.HasAbsoluteHttpUrl(RequestUrl))
+        var url = RequestUrl;
+        if (url.Contains("{{"))
+        {
+            var variables = new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
+            if (!string.IsNullOrEmpty(CurrentHttpInterfaceBaseUrl))
+                variables["baseUrl"] = RequestExecutionService.ReplaceVariables(CurrentHttpInterfaceBaseUrl, variables);
+            url = RequestExecutionService.ReplaceVariables(url, variables);
+        }
+        if (ProjectRequestWorkflowViewModel.HasAbsoluteHttpUrl(url))
             return "完整地址";
 
         if (_isHttpInterfaceEditor)
@@ -903,8 +911,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     {
         try
         {
-            ValidateRequestTemplates();
-            return ProjectHttpDocumentFormatter.BuildDocumentRequest(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
+            var variables = GetExampleVariables();
+            return ProjectHttpDocumentFormatter.BuildDocumentRequest(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
         }
         catch (Exception exception)
         {

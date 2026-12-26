@@ -12,6 +12,7 @@ public partial class QuickRequestWorkbenchView : UserControl
         InitializeComponent();
         Helpers.WorkbenchSplitterReset.Attach(WorkbenchSplitter, 0);
         ResponseSearchInteraction.Attach(this, ResponseSearchInput);
+        RequestCountToolTip.Attach(QueryTab, HeadersTab);
 
         RequestTabs.SelectionChanged += OnRequestTabSelectionChanged;
         ResponseTabs.SelectionChanged += OnResponseTabSelectionChanged;

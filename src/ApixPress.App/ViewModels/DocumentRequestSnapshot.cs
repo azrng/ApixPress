@@ -76,7 +76,8 @@ internal sealed record DocumentRequestSnapshot(
         var baseUrl = RequestExecutionService.ReplaceVariables(environment?.BaseUrl ?? string.Empty, variables);
         try
         {
-            return RequestExecutionService.BuildUrl(Request, baseUrl, variables) == actual.Url;
+            return RequestExecutionService.BuildUrl(Request, baseUrl, variables)
+                == RequestExecutionService.WithoutFragment(actual.Url);
         }
         catch (InvalidOperationException)
         {

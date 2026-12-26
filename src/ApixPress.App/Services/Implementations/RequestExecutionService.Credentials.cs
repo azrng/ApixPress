@@ -18,7 +18,7 @@ public sealed partial class RequestExecutionService
             : Origin(target) + target.AbsolutePath;
     }
 
-    private static bool IsCredentialName(string name) =>
+    internal static bool IsCredentialName(string name) =>
         name.Trim().Replace("-", "").Replace("_", "").Replace(".", "").ToLowerInvariant() is
             "authorization" or "proxyauthorization" or "cookie" or "setcookie" or "sessionid"
             or "token" or "accesstoken" or "refreshtoken" or "idtoken" or "authtoken" or "xauthtoken"
