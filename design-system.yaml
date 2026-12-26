@@ -387,6 +387,15 @@ layout:
       close_target_size: 24
       list_row_height: 36
       unsaved_brush: "Brush.Status.Warning.Text"
+    interface_tree:
+      row_min_height: 32
+      method_width: 50
+      method_margin_right: 8
+      drag_handle_width: 14
+      guide_inset: 10
+      guide_opacity: 0.22
+      title_font: "Font.Size.Body"
+      folder_weight: "SemiBold"
     http_request:
       method_selector_min_width: 84
       method_menu_width: 116

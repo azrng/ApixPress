@@ -7,6 +7,12 @@
   <x:Double x:Key="Size.Http.WaitingIcon">36</x:Double>
   <x:Double x:Key="Size.Http.MethodSelector.MinWidth">84</x:Double>
   <x:Double x:Key="Size.Http.MethodMenu.Width">116</x:Double>
+  <x:Double x:Key="Size.InterfaceTree.MethodWidth">50</x:Double>
+  <Thickness x:Key="Pad.InterfaceTree.Method">0,0,8,0</Thickness>
+  <Thickness x:Key="Pad.InterfaceTree.DragHandle">0,0,14,0</Thickness>
+  <Thickness x:Key="Pad.InterfaceTree.Subtitle">18,0,14,0</Thickness>
+  <Thickness x:Key="Pad.InterfaceTree.Guide">10,0,0,0</Thickness>
+  <x:Double x:Key="Opacity.InterfaceTree.Guide">0.22</x:Double>
   <x:Double x:Key="Size.Http.HeaderSuggestions.MinWidth">160</x:Double>
   <x:Double x:Key="Size.Http.HeaderSuggestions.MaxHeight">228</x:Double>
   <x:Double x:Key="Size.Home.Empty.MaxWidth">560</x:Double>

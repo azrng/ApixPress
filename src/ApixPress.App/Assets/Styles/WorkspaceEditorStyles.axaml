@@ -419,12 +419,24 @@
   </Style>
 
   <Style Selector="Grid.WorkspaceTreeRow">
-    <Setter Property="MinHeight" Value="28" />
+    <Setter Property="MinHeight" Value="{StaticResource Space.7}" />
     <Setter Property="HorizontalAlignment" Value="Stretch" />
-  </Style>
-  <!-- 行背景常驻可命中：空目录 IsClickable=false 时右键菜单（挂在行 Grid 上）仍能弹出 -->
-  <Style Selector="Grid.WorkspaceTreeRow">
+    <!-- 空目录的行背景保持可命中，便于打开右键菜单。 -->
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="TextBlock.InterfaceTreeTitle">
+    <Setter Property="FontSize" Value="{StaticResource Font.Size.Body}" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+
+  <Style Selector="TextBlock.InterfaceTreeTitle.Folder">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style Selector="Border.InterfaceTreeGuide.Nested">
+    <Setter Property="Background" Value="{StaticResource Brush.Text.Primary}" />
+    <Setter Property="Opacity" Value="{StaticResource Opacity.InterfaceTree.Guide}" />
   </Style>
 
   <!-- 接口树拖拽手柄：仅悬停行时显现，平时透明占位（不抽走文本宽度） -->
@@ -476,6 +488,7 @@
 
   <Style Selector="ToggleButton.WorkspaceTreeChevron">
     <Setter Property="Background" Value="Transparent" />
+    <Setter Property="MinHeight" Value="0" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="Padding" Value="0" />
     <Setter Property="Width" Value="18" />

@@ -82,10 +82,10 @@ public partial class ExplorerItemViewModel : ViewModelBase
 
     public string ChildrenCountSuffix => HasChildrenCount ? $" ({Children.Count})" : string.Empty;
 
-    // 目录/接口标题由树构建器统一附带 "(n)" 计数；接口名称若已带方法前缀，侧栏只保留一份
+    // 侧栏中的方法和目录计数各有独立列。
     public string SidebarDisplayText => ShowMethodBadge
         ? RemoveMethodPrefix(DisplayTitle, MethodBadgeText)
-        : DisplayTitle;
+        : FolderName ?? DisplayTitle;
 
     public bool ShowMethodBadge => string.Equals(NodeType, "http-interface", StringComparison.OrdinalIgnoreCase)
         || IsRequestCaseNode;
@@ -150,14 +150,34 @@ public partial class ExplorerItemViewModel : ViewModelBase
     /// <summary>目录节点的完整路径（如 "a/b"），根级目录为单段名称。</summary>
     public string FolderFullPath { get; set; } = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SidebarDisplayText))]
+    private string? folderName;
+
+    [ObservableProperty]
+    private int folderInterfaceCount;
+
     /// <summary>目录层级：1 为一级目录，2 为二级目录；非目录节点为 0。</summary>
     public int FolderDepth { get; set; }
 
     /// <summary>扁平列表展示层级：根级为 0，子级递增；由扁平化逻辑在行入列时写入。</summary>
-    public int DisplayDepth { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowIndentMargin), nameof(IsNestedRow))]
+    private int displayDepth;
 
-    /// <summary>扁平列表行缩进（接口列表用 ListBox+VirtualizingStackPanel 替代 TreeView 后的层级视觉）。</summary>
-    public Thickness RowIndentMargin => new(DisplayDepth * 14, 0, 0, 0);
+    public bool IsNestedRow => DisplayDepth > 0;
+
+    public Thickness RowIndentMargin
+    {
+        get
+        {
+            // 一级目录的接口与根接口共用方法列，用例始终比所属接口多缩进一级。
+            var depth = DisplayDepth;
+            if (IsHttpInterfaceNode && depth > 0 || IsRequestCaseNode && depth > 1)
+                depth--;
+            return new Thickness(depth * 14, 0, 0, 0);
+        }
+    }
 
     public bool IsFolderNode => string.Equals(NodeType, "folder", StringComparison.OrdinalIgnoreCase);
 
@@ -221,6 +241,8 @@ public partial class ExplorerItemViewModel : ViewModelBase
         CreateSubfolderCommand = source.CreateSubfolderCommand;
         CreateInterfaceInFolderCommand = source.CreateInterfaceInFolderCommand;
         FolderFullPath = source.FolderFullPath;
+        FolderName = source.FolderName;
+        FolderInterfaceCount = source.FolderInterfaceCount;
         FolderDepth = source.FolderDepth;
         SourceCase = source.SourceCase;
         SourceCaseItem = source.SourceCaseItem;
@@ -346,6 +368,7 @@ public partial class ExplorerItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsRequestCaseNode));
         OnPropertyChanged(nameof(IsFolderNode));
         OnPropertyChanged(nameof(IsHttpInterfaceNode));
+        OnPropertyChanged(nameof(RowIndentMargin));
         OnPropertyChanged(nameof(IsDraggableInterfaceNode));
         OnPropertyChanged(nameof(IsInterfaceDropTarget));
         OnPropertyChanged(nameof(IsDraggableFolderNode));

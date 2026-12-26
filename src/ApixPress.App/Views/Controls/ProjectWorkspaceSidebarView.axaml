@@ -175,6 +175,7 @@
                                 </ContextMenu>
                               </Grid.ContextMenu>
                               <Button Classes="WorkspaceTreeNodeButton" Click="OnInterfaceRowClick"
+                                      MinHeight="{StaticResource Space.7}"
                                       HorizontalContentAlignment="Stretch"
                                       AutomationProperties.Name="{Binding SidebarDisplayText}"
                                       IsHitTestVisible="{Binding IsClickable}"
@@ -182,6 +183,7 @@
                                       CommandParameter="{Binding}">
                                 <StackPanel Spacing="1" Margin="{Binding RowIndentMargin}">
                                   <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto"
+                                        Margin="{StaticResource Pad.InterfaceTree.DragHandle}"
                                         ColumnSpacing="2">
                                     <!-- 展开箭头常驻占位：延迟加载子级的节点也显示（不再受 TreeViewItem :empty 规则影响） -->
                                     <Border Grid.Column="0"
@@ -212,17 +214,31 @@
                                           Classes="WorkspaceTreeFolderGlyph"
                                           Data="M1.5,4.5 L5.8,4.5 L7.4,6 H14.5 V12.5 Q14.5,13 14,13 H2 Q1.5,13 1.5,12.5 Z"
                                           IsVisible="{Binding IsFolderNode}" />
-                                     <TextBlock Grid.Column="2"
-                                                Margin="{StaticResource Pad.RightHalf}"
-                                                Text="{Binding MethodBadgeText}"
-                                                IsVisible="{Binding ShowMethodBadge}"
-                                                iri:ClassHelper.Classes="{Binding MethodBadgeClass}" />
+                                    <TextBlock Grid.Column="2"
+                                               Width="{StaticResource Size.InterfaceTree.MethodWidth}"
+                                               Margin="{StaticResource Pad.InterfaceTree.Method}"
+                                               FontWeight="SemiBold"
+                                               TextAlignment="Left"
+                                               Text="{Binding MethodBadgeText}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding MethodBadgeText}"
+                                               IsVisible="{Binding ShowMethodBadge}"
+                                               iri:ClassHelper.Classes="{Binding MethodBadgeClass}" />
                                     <TextBlock Grid.Column="3"
+                                               Classes="InterfaceTreeTitle"
+                                               Classes.Folder="{Binding IsFolderNode}"
                                                Text="{Binding SidebarDisplayText}"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis"
                                                TextWrapping="NoWrap"
                                                ToolTip.Tip="{Binding SidebarDisplayText}" />
+                                    <TextBlock Grid.Column="4" Classes="InterfaceTreeFolderCount"
+                                               IsVisible="{Binding IsFolderNode}"
+                                               Text="{Binding FolderInterfaceCount}"
+                                               FontSize="{StaticResource Font.Size.Caption}"
+                                               FontWeight="Normal"
+                                               Foreground="{StaticResource Brush.Text.Secondary}"
+                                               VerticalAlignment="Center" />
                                     <Button Grid.Column="4"
                                             Classes="WorkspaceTreeCaseChip"
                                             IsVisible="{Binding HasCases}"
@@ -231,7 +247,8 @@
                                             Click="OnOpenUseCasesClick"
                                             Focusable="False" />
                                   </Grid>
-                                  <TextBlock Classes="CaptionText WorkspaceTreeSubtitleText"
+                                  <TextBlock Classes="CaptionText" FontWeight="Normal"
+                                             Margin="{StaticResource Pad.InterfaceTree.Subtitle}"
                                              Text="{Binding Subtitle}"
                                              IsVisible="{Binding HasSubtitle}"
                                              TextTrimming="CharacterEllipsis"
@@ -239,6 +256,11 @@
                                              ToolTip.Tip="{Binding Subtitle}" />
                                 </StackPanel>
                               </Button>
+                              <Border Classes="InterfaceTreeGuide" Width="1"
+                                      Classes.Nested="{Binding IsNestedRow}"
+                                      IsVisible="{Binding !HasChildren}"
+                                      HorizontalAlignment="Left" IsHitTestVisible="False"
+                                      Margin="{StaticResource Pad.InterfaceTree.Guide}" />
                               <Border Classes="InterfaceSelectionMark" Width="{StaticResource Space.1}" Margin="0,4"
                                       CornerRadius="{StaticResource Radius.Sm}"
                                       HorizontalAlignment="Left" IsHitTestVisible="False"

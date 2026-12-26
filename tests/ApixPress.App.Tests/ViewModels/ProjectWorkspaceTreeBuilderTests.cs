@@ -110,6 +110,30 @@ public sealed class ProjectWorkspaceTreeBuilderTests
     }
 
     [Fact]
+    public void FolderSidebar_ShouldSeparateNameAndDescendantCountWithoutLoadingChildren()
+    {
+        var path = "归档 (2026)";
+        var root = ProjectWorkspaceTreeBuilder.BuildInterfaceRoot(
+            [
+                CreateItem(CreateCase("http-interface", "订单", path)),
+                CreateItem(CreateCase("http-interface", "明细", path + "/子目录", id: "detail")),
+                CreateItem(CreateCase("http-case", "成功", path + "/子目录", parentId: "detail"))
+            ], CreateCommands());
+
+        var folder = Assert.Single(root.Children);
+        Assert.Equal(path, folder.SidebarDisplayText);
+        Assert.Equal("归档 (2026) (2)", folder.Title);
+        Assert.Equal(2, folder.FolderInterfaceCount);
+        Assert.False(folder.AreChildrenLoaded);
+
+        var empty = ProjectWorkspaceTreeBuilder.BuildInterfaceRoot(
+            [CreateItem(CreateCase("folder", path, ""))], CreateCommands());
+        folder.SyncFrom(Assert.Single(empty.Children));
+        Assert.Equal(path, folder.SidebarDisplayText);
+        Assert.Equal(0, folder.FolderInterfaceCount);
+    }
+
+    [Fact]
     public void Build_ShouldAttachRequestCasesAsCollapsedInterfaceChildrenAndKeepCaseCount()
     {
         // 请求用例作为接口下一级节点，接口默认收缩并保留计数芯片作为快速入口。

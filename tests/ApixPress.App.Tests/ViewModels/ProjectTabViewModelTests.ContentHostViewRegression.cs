@@ -48,6 +48,26 @@ public sealed partial class ProjectTabViewModelTests
             CheckSelection(second);
             project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
             CheckSelection(null);
+
+            var nested = new ExplorerItemViewModel
+            {
+                NodeType = "http-interface", Title = "归档详情", DisplayDepth = 1,
+                SourceCase = new() { Id = "detail", RequestSnapshot = new() { Method = "DELETE" } }
+            };
+            var folder = new ExplorerItemViewModel { NodeType = "folder", FolderName = "归档", FolderInterfaceCount = 1 };
+            folder.Children.Add(nested);
+            rows.ReplaceWith([folder, nested, first]);
+            window.UpdateLayout();
+            var labels = list.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("InterfaceTreeTitle")).ToArray();
+            var rootTitle = Assert.Single(labels, t => t.DataContext == first);
+            var nestedTitle = Assert.Single(labels, t => t.DataContext == nested);
+            Assert.Equal(rootTitle.TranslatePoint(default, list)!.Value.X, nestedTitle.TranslatePoint(default, list)!.Value.X);
+            Assert.Equal(FontWeight.Normal, nestedTitle.FontWeight);
+            Assert.Equal(FontWeight.SemiBold, Assert.Single(labels, t => t.DataContext == folder).FontWeight);
+            var count = Assert.Single(list.GetVisualDescendants().OfType<TextBlock>(),
+                t => t.Classes.Contains("InterfaceTreeFolderCount") && t.IsVisible);
+            Assert.Equal("1", count.Text);
+            Assert.All(list.GetVisualDescendants().OfType<ListBoxItem>(), row => Assert.Equal(32, row.Bounds.Height));
         }
         finally
         {

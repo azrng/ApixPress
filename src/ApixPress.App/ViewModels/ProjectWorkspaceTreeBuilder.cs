@@ -121,8 +121,7 @@ public static class ProjectWorkspaceTreeBuilder
             }
         }
 
-        // 标题计数需在目录节点构建前就位，节点创建时会读取 spec.Title
-        ApplyFolderTitleCounts(rootFolderSpecs.Values, folderCounts);
+        ApplyFolderCounts(rootFolderSpecs.Values, folderCounts);
 
         foreach (var folderSpec in rootFolderSpecs.Values
                      .OrderBy(item => item.SourceCase is null || item.SortOrder == 0 ? 1 : 0)
@@ -195,15 +194,12 @@ public static class ProjectWorkspaceTreeBuilder
         };
     }
 
-    /// <summary>按二级截断后的路径，把目录内接口数量追加到目录标题（如 "WeatherForecast (6)"）。</summary>
-    private static void ApplyFolderTitleCounts(IEnumerable<FolderNodeSpec> specs, IReadOnlyDictionary<string, int> folderCounts)
+    private static void ApplyFolderCounts(IEnumerable<FolderNodeSpec> specs, IReadOnlyDictionary<string, int> folderCounts)
     {
         foreach (var spec in specs)
         {
-            spec.Title = folderCounts.TryGetValue(spec.Path, out var count) && count > 0
-                ? $"{ResolveFolderTitle(spec.Path)} ({count})"
-                : ResolveFolderTitle(spec.Path);
-            ApplyFolderTitleCounts(spec.Children.Values, folderCounts);
+            spec.InterfaceCount = folderCounts.GetValueOrDefault(spec.Path);
+            ApplyFolderCounts(spec.Children.Values, folderCounts);
         }
     }
 
@@ -240,7 +236,10 @@ public static class ProjectWorkspaceTreeBuilder
         var node = new ExplorerItemViewModel
         {
             NodeKey = $"folder:{spec.Path}",
-            Title = spec.Title,
+            // 其他视图保留含数量的标题，侧栏分列显示原名和数量，避免误删名称自带的括号。
+            Title = spec.InterfaceCount > 0 ? $"{spec.Title} ({spec.InterfaceCount})" : spec.Title,
+            FolderName = spec.Title,
+            FolderInterfaceCount = spec.InterfaceCount,
             Subtitle = string.Empty,
             IsGroup = true,
             NodeType = "folder",
@@ -383,7 +382,8 @@ public static class ProjectWorkspaceTreeBuilder
 
         public string Path { get; }
 
-        public string Title { get; set; }
+        public string Title { get; }
+        public int InterfaceCount { get; set; }
 
         /// <summary>目录层级：1 为一级目录，2 为二级目录；0 表示尚未定级，由接口路径合并时补齐。</summary>
         public int Depth { get; set; }
