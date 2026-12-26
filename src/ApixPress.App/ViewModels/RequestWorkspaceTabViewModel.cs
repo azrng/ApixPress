@@ -84,10 +84,14 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     public bool HasSavedQuickRequest => !string.IsNullOrWhiteSpace(EditingQuickRequestId);
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveInterfaceTreeItemId))]
     private string editingInterfaceId = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveInterfaceTreeItemId))]
     private string editingCaseId = string.Empty;
+
+    public string ActiveInterfaceTreeItemId => string.IsNullOrEmpty(EditingCaseId) ? EditingInterfaceId : EditingCaseId;
 
     /// <summary>当前绑定的快捷请求上次保存时的名称。</summary>
     [ObservableProperty]

@@ -77,9 +77,24 @@ public partial class ProjectWorkspaceSidebarView : UserControl
 
     private void OnInterfaceRowClick(object? sender, RoutedEventArgs e)
     {
-        if (e.Source == sender && DataContext is ProjectTabViewModel { Tools: { } tools }
-            && sender is Control { DataContext: ExplorerItemViewModel node })
-            tools.Select(node);
+        if (e.Source != sender || sender is not Control { DataContext: ExplorerItemViewModel node }) return;
+        if (node.CanLoad) InterfaceRows.SelectedItem = node;
+        (DataContext as ProjectTabViewModel)?.Tools?.Select(node);
+    }
+
+    private void OnInterfaceContainerPrepared(object? sender, ContainerPreparedEventArgs e)
+    {
+        // 搜索或折叠目录会移除选中行，行重新出现时当前接口 ID 可能并未变化。
+        if (InterfaceRows.SelectedIndex >= 0 || e.Container is not ListBoxItem row
+            || row.DataContext is not ExplorerItemViewModel { SourceCase: { } source })
+            return;
+
+        var id = (DataContext as ProjectTabViewModel)?.ActiveWorkspaceTab?.ActiveInterfaceTreeItemId;
+        if (string.IsNullOrEmpty(id) || !string.Equals(source.Id, id, StringComparison.OrdinalIgnoreCase)) return;
+
+        // 虚拟化容器此时尚未加入已实现行集合，列表与当前行需同步选中。
+        InterfaceRows.SelectedIndex = e.Index;
+        row.IsSelected = true;
     }
 
     private void ObserveHistory(RequestHistoryPanelViewModel? panel)

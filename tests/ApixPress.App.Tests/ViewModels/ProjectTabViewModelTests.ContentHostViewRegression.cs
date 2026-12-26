@@ -4,12 +4,73 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
+using Avalonia.VisualTree;
 using Xunit;
 
 namespace ApixPress.App.Tests.ViewModels;
 
 public sealed partial class ProjectTabViewModelTests
 {
+    private static void AssertInterfaceSelectionFollowsEditor()
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var sidebar = new ProjectWorkspaceSidebarView { DataContext = project };
+        // 虚拟列表要获得真实视口才创建行容器，测试窗口不抢焦点。
+        var window = new Window
+        {
+            Content = sidebar, Width = 280, Height = 700,
+            ShowInTaskbar = false, ShowActivated = false, Opacity = 0,
+            WindowStartupLocation = WindowStartupLocation.Manual, Position = new PixelPoint(-10000, -10000)
+        };
+        var list = sidebar.InterfaceRows;
+        var rows = project.Catalog.InterfaceFlatRows;
+        var first = new ExplorerItemViewModel
+        {
+            NodeType = "http-interface", SourceCase = new() { Id = "one", EntryType = "http-interface" }
+        };
+        var second = new ExplorerItemViewModel
+        {
+            NodeType = "http-case", SourceCase = new() { Id = "two", EntryType = "http-case", ParentId = "one" }
+        };
+        try
+        {
+            rows.ReplaceWith([first, second]);
+            window.Show();
+            var tab = Assert.IsType<RequestWorkspaceTabViewModel>(project.ActiveWorkspaceTab);
+            tab.ApplySavedRequest(first.SourceCase);
+            CheckSelection(first);
+            rows.ReplaceWith([]);
+            CheckSelection(null);
+            rows.ReplaceWith([first, second]);
+            CheckSelection(first);
+            tab.ApplySavedRequest(second.SourceCase);
+            CheckSelection(second);
+            project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+            CheckSelection(null);
+        }
+        finally
+        {
+            window.Close();
+        }
+
+        void CheckSelection(ExplorerItemViewModel? expected)
+        {
+            window.UpdateLayout();
+            Assert.Same(expected, list.SelectedItem);
+            var containers = list.GetVisualDescendants().OfType<ListBoxItem>().ToArray();
+            Assert.Equal(rows.Count, containers.Length);
+            foreach (var row in containers)
+            {
+                var selected = ReferenceEquals(row.DataContext, expected);
+                var mark = Assert.Single(row.GetVisualDescendants().OfType<Border>(), b => b.Classes.Contains("InterfaceSelectionMark"));
+                Assert.Equal(selected, row.IsSelected);
+                Assert.Equal(selected, mark.IsVisible);
+                Assert.Equal(selected, Assert.IsAssignableFrom<ISolidColorBrush>(row.Background).Color.A > 0);
+            }
+        }
+    }
+
     private static void AssertHistoryPanelsFitAvailableHeight()
     {
         using var project = CreateViewModel(new FakeApiWorkspaceService());

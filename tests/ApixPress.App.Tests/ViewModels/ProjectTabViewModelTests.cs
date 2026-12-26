@@ -1216,6 +1216,7 @@ public sealed partial class ProjectTabViewModelTests
         BackgroundTransparencyScope.SetIsEnabled(backgroundScope, true);
         Assert.All(requestTabs, tab => Assert.Contains("BackgroundImageEnabled", tab.Classes));
         AssertAdditionalPageBackgroundFollowsSharedSettings();
+        AssertInterfaceSelectionFollowsEditor();
         AssertHistoryPanelsFitAvailableHeight();
     }
 

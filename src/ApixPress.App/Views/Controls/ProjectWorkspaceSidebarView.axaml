@@ -130,10 +130,13 @@
                       </Panel>
                       <!-- ListBox+VirtualizingStackPanel 替代 TreeView：Avalonia TreeView 子层级无法虚拟化，
                            151+ 行首展需全部实例化；扁平可见行由 Catalog.InterfaceFlatRows 派生，缩进用 RowIndentMargin 表达 -->
-                      <ListBox Grid.Row="1"
+                      <ListBox x:Name="InterfaceRows" Grid.Row="1"
                                Classes="InterfaceFlatTree"
+                               ContainerPrepared="OnInterfaceContainerPrepared"
                                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                               ItemsSource="{Binding VisibleInterfaces}">
+                               ItemsSource="{Binding VisibleInterfaces}"
+                               SelectedValueBinding="{Binding SourceCase.Id, DataType=vm:ExplorerItemViewModel}"
+                               SelectedValue="{Binding Workspace.ActiveWorkspaceTab.ActiveInterfaceTreeItemId, Mode=OneWay}">
                         <ListBox.ItemsPanel>
                           <ItemsPanelTemplate>
                             <VirtualizingStackPanel />
@@ -142,7 +145,6 @@
                         <ListBox.ItemTemplate>
                           <DataTemplate x:DataType="vm:ExplorerItemViewModel">
                             <Grid Classes="WorkspaceTreeRow"
-                                  Margin="{Binding RowIndentMargin}"
                                   input:DragDrop.AllowDrop="True"
                                   input:DragDrop.DragOver="OnInterfaceTreeRowDragOver"
                                   input:DragDrop.DragLeave="OnInterfaceTreeRowDragLeave"
@@ -178,7 +180,7 @@
                                       IsHitTestVisible="{Binding IsClickable}"
                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LoadSavedRequestCommand}"
                                       CommandParameter="{Binding}">
-                                <StackPanel Spacing="1">
+                                <StackPanel Spacing="1" Margin="{Binding RowIndentMargin}">
                                   <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto"
                                         ColumnSpacing="2">
                                     <!-- 展开箭头常驻占位：延迟加载子级的节点也显示（不再受 TreeViewItem :empty 规则影响） -->
@@ -237,6 +239,11 @@
                                              ToolTip.Tip="{Binding Subtitle}" />
                                 </StackPanel>
                               </Button>
+                              <Border Classes="InterfaceSelectionMark" Width="{StaticResource Space.1}" Margin="0,4"
+                                      CornerRadius="{StaticResource Radius.Sm}"
+                                      HorizontalAlignment="Left" IsHitTestVisible="False"
+                                      Background="{StaticResource Brush.Selection.Primary}"
+                                      IsVisible="{Binding $parent[ListBoxItem].IsSelected}" />
                               <!-- 插入位置指示线（投放上半/下半区时显示） -->
                               <Border Classes="WorkspaceTreeDropLine" />
                               <!-- 拖拽手柄：悬停行时显现，按住可移动接口/调整同级顺序 -->

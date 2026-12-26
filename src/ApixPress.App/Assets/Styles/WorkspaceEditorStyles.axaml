@@ -360,7 +360,7 @@
     <Setter Property="Margin" Value="0,2,0,0" />
   </Style>
 
-  <!-- 接口扁平列表：虚拟化由 VirtualizingStackPanel 提供，ListBoxItem 容器完全透明，行视觉交给 WorkspaceTreeNodeButton -->
+  <!-- 接口扁平列表由 VirtualizingStackPanel 虚拟化，选中底色直接绘制在行容器上。 -->
   <Style Selector="ListBox.InterfaceFlatTree">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
@@ -392,6 +392,11 @@
 
   <Style Selector="ListBox.InterfaceFlatTree ListBoxItem:selected:pointerover">
     <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ListBox#InterfaceRows ListBoxItem:selected">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
+    <Setter Property="CornerRadius" Value="{StaticResource Radius.Sm}" />
   </Style>
 
   <Style Selector="ListBox.InterfaceFlatTree Button.WorkspaceTreeNodeButton">
