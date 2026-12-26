@@ -3,7 +3,7 @@ doc_id: DOC-INDEX
 doc_type: index
 module: project
 status: draft
-last_updated: 2026-10-14
+last_updated: 2026-12-26
 ---
 
 # 文档索引
@@ -29,4 +29,5 @@ last_updated: 2026-10-14
 - WebDAV 云同步契约草案：[`contracts/sync/webdav-sync.md`](contracts/sync/webdav-sync.md)
 - 界面基线：沉淀型页面（正式工程内实现），HTML 原型已于 2026-12-10 废弃，见 [`design/index.md`](design/index.md) 登记
 - 请求用例交付优化评审：[`用例交付优化任务清单.md`](用例交付优化任务清单.md)
+- [桌面交互审计问题清单](桌面交互审计问题清单.md)（2026-12-26，含请求、认证、环境、用例交付和 UI 的复现步骤与截图）
 - 兼容入口：需求侧 `doc/requirement.md` 已迁移删除（见 REQ-001）；设计侧兼容入口已归档至 [`design/archive/design-doc-v1.md`](design/archive/design-doc-v1.md)
