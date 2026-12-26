@@ -6,12 +6,16 @@ namespace ApixPress.App.Tests;
 
 public sealed class TestSqliteConnectionFactory : IDbConnectionFactory, IDisposable
 {
+    // 初始化会清理数据库同目录的同步快照，每个测试库必须独占目录。
+    private readonly DirectoryInfo _dataDirectory = Directory.CreateTempSubdirectory("ApixPress-tests-");
     private readonly string _databasePath;
     private bool _disposed;
 
+    public string DataDirectory => _dataDirectory.FullName;
+
     public TestSqliteConnectionFactory()
     {
-        _databasePath = Path.Combine(Path.GetTempPath(), $"ApixPress-tests-{Guid.NewGuid():N}.db");
+        _databasePath = Path.Combine(DataDirectory, "ApixPress.db");
     }
 
     public IDbConnection CreateConnection()
@@ -42,9 +46,6 @@ public sealed class TestSqliteConnectionFactory : IDbConnectionFactory, IDisposa
         }
 
         _disposed = true;
-        if (File.Exists(_databasePath))
-        {
-            File.Delete(_databasePath);
-        }
+        _dataDirectory.Delete(recursive: true);
     }
 }

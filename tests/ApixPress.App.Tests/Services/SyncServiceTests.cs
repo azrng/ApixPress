@@ -60,7 +60,7 @@ public sealed class SyncServiceTests : IAsyncLifetime, IDisposable
         Assert.True(_webDav.Files.ContainsKey(name));
 
         // 上传物可解密且不含历史（快照范围：IncludeHistory=false 时副本已裁剪）
-        var containerPath = Path.Combine(Path.GetTempPath(), $"apix-test-{Guid.NewGuid():N}.ape");
+        var containerPath = Path.Combine(_connectionFactory.DataDirectory, "download.ape");
         File.WriteAllBytes(containerPath, _webDav.Files[name]);
         try
         {
@@ -77,8 +77,20 @@ public sealed class SyncServiceTests : IAsyncLifetime, IDisposable
         }
 
         // 本机不留快照明文/密文临时文件
-        var dataRoot = Path.GetDirectoryName(ResolveDatabasePath())!;
-        Assert.Empty(Directory.GetFiles(dataRoot, "sync-snapshot-*"));
+        Assert.Empty(Directory.GetFiles(_connectionFactory.DataDirectory, "sync-snapshot-*"));
+    }
+
+    [Fact]
+    public async Task Upload_WhenNameConflicts_ShouldRetryAndLeaveNoTempFiles()
+    {
+        _webDav.ConflictOnNextPut = true;
+
+        var result = await _service.UploadAsync(Request(), CancellationToken.None);
+
+        Assert.True(result.IsSuccess, result.Message);
+        Assert.False(_webDav.ConflictOnNextPut);
+        Assert.Single(_webDav.Files);
+        Assert.Empty(Directory.GetFiles(_connectionFactory.DataDirectory, "sync-snapshot-*"));
     }
 
     [Fact]
@@ -89,7 +101,7 @@ public sealed class SyncServiceTests : IAsyncLifetime, IDisposable
         var result = await _service.UploadAsync(Request(includeHistory: true), CancellationToken.None);
 
         Assert.True(result.IsSuccess, result.Message);
-        var containerPath = Path.Combine(Path.GetTempPath(), $"apix-test-{Guid.NewGuid():N}.ape");
+        var containerPath = Path.Combine(_connectionFactory.DataDirectory, "download.ape");
         File.WriteAllBytes(containerPath, _webDav.Files[result.Data!.Name]);
         try
         {
@@ -160,8 +172,8 @@ public sealed class SyncServiceTests : IAsyncLifetime, IDisposable
         Assert.False(result.IsSuccess);
         Assert.Equal("sync_decrypt_failed", result.Code);
         Assert.Equal(before, File.ReadAllBytes(databasePath));
-        var dataRoot = Path.GetDirectoryName(databasePath)!;
-        Assert.Empty(Directory.GetFiles(dataRoot, "restore-*"));
+        Assert.Empty(Directory.GetFiles(_connectionFactory.DataDirectory, "restore-*"));
+        Assert.Empty(Directory.GetFiles(_connectionFactory.DataDirectory, "sync-snapshot-*"));
     }
 
     [Fact]
@@ -215,6 +227,7 @@ public sealed class SyncServiceTests : IAsyncLifetime, IDisposable
     private sealed class InMemoryWebDav
     {
         public Dictionary<string, byte[]> Files { get; } = [];
+        public bool ConflictOnNextPut { get; set; }
 
         private bool DirectoryExists => Files.Count > 0;
 
@@ -251,15 +264,17 @@ public sealed class SyncServiceTests : IAsyncLifetime, IDisposable
             var fileName = Uri.UnescapeDataString(url[(url.LastIndexOf('/') + 1)..]);
             if (method == HttpMethod.Put)
             {
+                // 模拟真实请求释放上传内容，即使重名时不读取请求体也要关闭文件。
+                using var upload = content!;
                 // 与生产一致：If-None-Match:* 已存在 → 412 重名冲突（同秒回退点撞名场景）
-                if (headers.ContainsKey("If-None-Match") && Files.ContainsKey(fileName))
+                if (headers.ContainsKey("If-None-Match") && (ConflictOnNextPut || Files.ContainsKey(fileName)))
                 {
+                    ConflictOnNextPut = false;
                     return Task.FromResult(new WebDavResponse(HttpStatusCode.PreconditionFailed, null, null, null));
                 }
 
-                using var stream = content!.ReadAsStream();
                 using var buffer = new MemoryStream();
-                stream.CopyTo(buffer);
+                upload.ReadAsStream().CopyTo(buffer);
                 Files[fileName] = buffer.ToArray();
                 return Task.FromResult(new WebDavResponse(HttpStatusCode.Created, null, null, null));
             }

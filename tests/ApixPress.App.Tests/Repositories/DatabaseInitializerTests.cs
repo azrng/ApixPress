@@ -6,6 +6,23 @@ namespace ApixPress.App.Tests.Repositories;
 public sealed class DatabaseInitializerTests
 {
     [Fact]
+    public void Initialize_ShouldOnlyCleanSyncSnapshotsInItsOwnDataDirectory()
+    {
+        using var current = new TestSqliteConnectionFactory();
+        using var other = new TestSqliteConnectionFactory();
+        const string name = "sync-snapshot-20261226-120000.ape";
+        var stale = Path.Combine(current.DataDirectory, name);
+        var active = Path.Combine(other.DataDirectory, name);
+        File.WriteAllText(stale, "stale");
+        File.WriteAllText(active, "active");
+
+        new DatabaseInitializer(current).Initialize();
+
+        Assert.False(File.Exists(stale));
+        Assert.Equal("active", File.ReadAllText(active));
+    }
+
+    [Fact]
     public void Initialize_ShouldApplyInitialMigrationWithoutCreatingProjectForEmptyDatabase()
     {
         using var factory = new TestSqliteConnectionFactory();
