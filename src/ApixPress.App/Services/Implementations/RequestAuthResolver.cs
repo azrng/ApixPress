@@ -60,8 +60,8 @@ internal static partial class RequestAuthResolver
         return Create(RequestAuthDto.Basic, source, "header", "Authorization", $"Basic {value}", "Basic ***");
     }
 
-    private static OutgoingRequestAuth ApiKey(RequestAuthDto config,
-        RequestAuthExecutionContext? authentication, IReadOnlyDictionary<string, string> variables, string url)
+    // 示例与实发共用位置、键名和冲突校验。生成示例不需要真实凭据。
+    internal static (string Location, string Name) ResolveApiKeyTarget(RequestAuthDto config, string url)
     {
         var location = config.ApiKeyLocation ?? "header";
         var name = config.ApiKeyName?.Trim() ?? string.Empty;
@@ -73,6 +73,13 @@ internal static partial class RequestAuthResolver
         else if (location is not ("header" or "cookie"))
             throw new RequestAuthValidationException("请选择有效的 API Key 位置。", focusApiKeyName: true);
 
+        return (location, name);
+    }
+
+    private static OutgoingRequestAuth ApiKey(RequestAuthDto config,
+        RequestAuthExecutionContext? authentication, IReadOnlyDictionary<string, string> variables, string url)
+    {
+        var (location, name) = ResolveApiKeyTarget(config, url);
         var credential = ResolveCredential(config, authentication, variables, "键值");
         if (credential.Any(char.IsControl) || (location == "cookie" && !CookieValue().IsMatch(credential)))
             throw new RequestAuthValidationException("API Key 键值包含当前位置不支持的字符。");

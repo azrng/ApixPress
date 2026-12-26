@@ -9,7 +9,8 @@
              x:Class="ApixPress.App.Views.Controls.HttpDocumentWorkspaceView"
              x:DataType="vm:ProjectTabViewModel"
              mc:Ignorable="d">
-  <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+  <ScrollViewer x:Name="DocumentScroll"
+                HorizontalScrollBarVisibility="Disabled"
                 VerticalScrollBarVisibility="Auto"
                 IsVisible="{Binding Editor.ShowHttpDocumentPreviewContent}">
     <StackPanel Spacing="{StaticResource Space.3}"

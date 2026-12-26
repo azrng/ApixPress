@@ -16,9 +16,7 @@ internal sealed record DocumentRequestSnapshot(
     public bool Matches(RequestWorkspaceTabViewModel tab, ProjectEnvironmentDto? currentEnvironment)
     {
         var config = tab.ConfigTab;
-        // 片段仅用于本地定位。只忽略原始 # 及其后内容，编码的 %23 仍是发送数据。
         if (Request.Method != tab.SelectedMethod
-            || RequestExecutionService.WithoutFragment(Request.Url) != RequestExecutionService.WithoutFragment(tab.RequestUrl)
             || Request.BodyMode != config.SelectedBodyMode
             || Request.EnvironmentId != (currentEnvironment?.Id ?? string.Empty))
             return false;
@@ -39,15 +37,46 @@ internal sealed record DocumentRequestSnapshot(
 
         // 只比较影响发送的内容。接口改名、参数说明等元数据不应使响应失效。
         var current = tab.BuildSnapshot();
-        return Request.BodyContent == current.BodyContent
+        return (Request.BodyMode == BodyModes.None || Request.BodyContent == current.BodyContent)
             && Request.Auth?.Mode == current.Auth?.Mode
             && Request.Auth?.CredentialVariable == current.Auth?.CredentialVariable
             && Request.Auth?.BasicUsername == current.Auth?.BasicUsername
             && Request.Auth?.ApiKeyName == current.Auth?.ApiKeyName
             && Request.Auth?.ApiKeyLocation == current.Auth?.ApiKeyLocation
+            && MatchesEffectiveRequest(current, currentEnvironment);
+    }
+
+    private bool MatchesEffectiveRequest(RequestSnapshotDto current, ProjectEnvironmentDto? environment)
+    {
+        // 常见的只读刷新无需重复展开。编辑时必须比较最终合并的 URL，不能只比较地址栏原文。
+        var sameAddress = RequestExecutionService.WithoutFragment(Request.Url) == RequestExecutionService.WithoutFragment(current.Url)
             && Fields(Request.PathParameters).SequenceEqual(Fields(current.PathParameters))
-            && Fields(Request.QueryParameters).SequenceEqual(Fields(current.QueryParameters))
-            && Fields(Request.Headers).SequenceEqual(Fields(current.Headers));
+            && Fields(Request.QueryParameters).SequenceEqual(Fields(current.QueryParameters));
+        var sameHeaders = Fields(Request.Headers).SequenceEqual(Fields(current.Headers));
+        if (sameAddress && sameHeaders) return true;
+
+        var variables = RequestExecutionService.ResolveVariables(environment, out var baseUrl);
+        if (!sameAddress)
+        {
+            try
+            {
+                if (RequestExecutionService.BuildUrl(Request, baseUrl, variables)
+                    != RequestExecutionService.BuildUrl(current, baseUrl, variables))
+                    return false;
+            }
+            catch (InvalidOperationException)
+            {
+                // 地址或路径参数暂时无效，不能沿用旧结果或保留重试入口。
+                return false;
+            }
+        }
+        if (sameHeaders) return true;
+
+        var hasContent = RequestExecutionService.HasRequestContent(Request.BodyMode, Request.BodyContent, Request.FormFields);
+        IEnumerable<(string, string)> Headers(RequestSnapshotDto snapshot) =>
+            RequestExecutionService.ResolveHeaders(snapshot.Headers, snapshot.BodyMode, hasContent,
+                (_, value) => RequestExecutionService.ReplaceVariables(value, variables));
+        return Headers(Request).SequenceEqual(Headers(current));
     }
 
     private bool MatchesHistory(RequestWorkspaceTabViewModel tab, ProjectEnvironmentDto? environment)
@@ -72,10 +101,7 @@ internal sealed record DocumentRequestSnapshot(
             && (auth.InheritedAuthUpdatedAt is null || auth.InheritedMode is not null))
             return false;
 
-        var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (key, value) in Variables(environment))
-            variables[key] = value;
-        var baseUrl = RequestExecutionService.ReplaceVariables(environment?.BaseUrl ?? string.Empty, variables);
+        var variables = RequestExecutionService.ResolveVariables(environment, out var baseUrl);
         try
         {
             return RequestExecutionService.BuildUrl(Request, baseUrl, variables)

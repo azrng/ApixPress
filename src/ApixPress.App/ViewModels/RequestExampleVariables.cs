@@ -25,6 +25,7 @@ internal sealed partial class RequestExampleVariables(
 
     public string Prefix()
     {
+        if (string.IsNullOrWhiteSpace(baseUrl)) return string.Empty;
         var prefix = Expand(baseUrl, "前置 URL", allowBaseUrl: false);
         if (EnvironmentBaseUrl.GetAddressError(prefix) is { Length: > 0 } error)
             Report(error);
@@ -41,7 +42,10 @@ internal sealed partial class RequestExampleVariables(
                 return Prefix();
             if (RequestExecutionService.IsCredentialName(key) || key.Equals(Auth?.CredentialVariable, StringComparison.OrdinalIgnoreCase)
                 || auth is { IsInherited: true } && auth.InheritedCredentialVariables.Contains(key, StringComparer.OrdinalIgnoreCase))
-                return "CREDENTIAL";
+            {
+                // 单独核对目标时，凭据占位符不能被误判为可拼接 BaseUrl 的相对路径。
+                return deferMissing && input.Length == match.Length ? match.Value : "CREDENTIAL";
+            }
             if (values is not null && values.TryGetValue(key, out var value))
                 return value;
             if (!deferMissing)

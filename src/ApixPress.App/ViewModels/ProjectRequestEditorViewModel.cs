@@ -746,12 +746,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
             return "发送预览不可用：请求地址包含换行，请确认粘贴内容是否只包含 URL。";
         }
 
-        var variables = new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
-        var baseUrl = RequestExecutionService.ReplaceVariables(_workspaceContext.GetCurrentBaseUrl(), variables);
-        if (!string.IsNullOrWhiteSpace(baseUrl))
-        {
-            variables["baseUrl"] = baseUrl;
-        }
+        var variables = RequestExecutionService.ResolveVariables(_workspaceContext.GetEnvironment(), out var baseUrl);
 
         try
         {
@@ -761,14 +756,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
                 Method = workspace.SelectedMethod,
                 Url = workspace.RequestUrl,
                 Auth = workspace.ConfigTab.HasQueryApiKey ? workspace.ConfigTab.AuthPanel?.BuildSnapshot() : null,
-                QueryParameters = workspace.ConfigTab.QueryParameters.Select(item => new RequestKeyValueDto
-                {
-                    Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled, ReplaceExisting = item.ReplaceExisting
-                }).ToList(),
-                PathParameters = workspace.ConfigTab.PathParameters.Select(item => new RequestKeyValueDto
-                {
-                    Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled
-                }).ToList()
+                QueryParameters = workspace.ConfigTab.QueryParameters.Select(RequestConfigTabViewModel.ToKeyValue).ToList(),
+                PathParameters = workspace.ConfigTab.PathParameters.Select(RequestConfigTabViewModel.ToKeyValue).ToList()
             };
             var finalUrl = RequestExecutionService.BuildUrl(snapshot, baseUrl, variables);
             var source = string.Empty;
@@ -867,7 +856,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         SetComputedProperty(ref _hasDocumentExampleError, document?.Error.Length > 0, nameof(HasDocumentExampleError));
         SetComputedProperty(ref _showHttpDocumentRequestEmpty, !hasHttpDocumentRequestDetails && !_hasDocumentExampleError, nameof(ShowHttpDocumentRequestEmpty));
         SetComputedProperty(ref _currentHttpDocumentBodyModeText, hasBody
-            ? (configTab.SelectedBodyModeOption?.DisplayName ?? configTab.SelectedBodyMode)
+            ? (configTab.SelectedBodyModeOption?.DisplayName ?? "未知类型")
             : "无", nameof(CurrentHttpDocumentBodyModeText));
         SetComputedProperty(ref _currentHttpDocumentUrl, document?.Url ?? string.Empty, nameof(CurrentHttpDocumentUrl));
 
@@ -914,10 +903,11 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         var url = RequestUrl;
         if (url.Contains("{{"))
         {
-            var variables = new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
-            if (!string.IsNullOrEmpty(CurrentHttpInterfaceBaseUrl))
-                variables["baseUrl"] = RequestExecutionService.ReplaceVariables(CurrentHttpInterfaceBaseUrl, variables);
-            url = RequestExecutionService.ReplaceVariables(url, variables);
+            var variables = RequestExecutionService.ResolveVariables(_workspaceContext.GetEnvironment(), out _);
+            string Expand(string text) => RequestExecutionService.ReplaceVariables(text, variables);
+            if (RequestExecutionService.TargetVariableError(url.Trim(), Expand) is not null)
+                return "地址无效";
+            url = Expand(url);
         }
         if (ProjectRequestWorkflowViewModel.HasAbsoluteHttpUrl(url))
             return "完整地址";

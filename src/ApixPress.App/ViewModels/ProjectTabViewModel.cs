@@ -189,8 +189,8 @@ public partial class ProjectTabViewModel : ViewModelBase,
     [ObservableProperty]
     private string statusMessage = "项目工作区已就绪。";
 
-    [ObservableProperty]
-    private bool isInterfaceRootWorkspaceActive;
+    // 工作区通知可能批量处理，关闭标签后应立即按当前标签确定可见页面。
+    public bool IsInterfaceRootWorkspaceActive => ActiveWorkspaceTab?.IsInterfaceRootTab == true;
 
     [ObservableProperty]
     private bool responseValidationEnabled = true;
@@ -334,7 +334,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
         switch (message.Target)
         {
             case NavigationTarget.InterfaceRootWorkspace:
-                IsInterfaceRootWorkspaceActive = true;
+                NotifyInterfaceRootWorkspace();
                 break;
             case NavigationTarget.LandingWorkspaceTab:
                 Workspace.EnsureLandingWorkspaceTab();
@@ -411,7 +411,6 @@ public partial class ProjectTabViewModel : ViewModelBase,
 
         if (changes.HasFlag(WorkspaceStateChangeFlags.EditorState))
         {
-            SyncInterfaceRootWorkspaceStateWithActiveTab();
             OnPropertyChanged(nameof(ConfigTab));
             OnPropertyChanged(nameof(ResponseSection));
             Shell.NotifyWorkspaceStateChanged();
@@ -431,7 +430,7 @@ public partial class ProjectTabViewModel : ViewModelBase,
 
         if (changes.HasFlag(WorkspaceStateChangeFlags.ActiveTabChanged))
         {
-            SyncInterfaceRootWorkspaceStateWithActiveTab();
+            NotifyInterfaceRootWorkspace();
             OnPropertyChanged(nameof(ActiveWorkspaceTab));
             // 切换标签属于结构变化：编辑器必须立即换内容，不依赖后续 EditorState 的防抖刷新
             Editor.NotifyStateChanged();
@@ -443,14 +442,10 @@ public partial class ProjectTabViewModel : ViewModelBase,
         }
     }
 
-    partial void OnIsInterfaceRootWorkspaceActiveChanged(bool value)
+    private void NotifyInterfaceRootWorkspace()
     {
+        OnPropertyChanged(nameof(IsInterfaceRootWorkspaceActive));
         Shell.NotifyWorkspaceStateChanged();
-    }
-
-    private void SyncInterfaceRootWorkspaceStateWithActiveTab()
-    {
-        IsInterfaceRootWorkspaceActive = ActiveWorkspaceTab?.IsInterfaceRootTab == true;
     }
 
     public async Task ShowInterfaceRootWorkspaceAsync()

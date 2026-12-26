@@ -85,13 +85,14 @@ internal static class CurlPasteParser
     private static RequestKeyValueDto ReadHeader(string value)
     {
         var separator = value.IndexOf(':');
-        var name = separator < 0 ? string.Empty : value[..separator].Trim();
+        var empty = separator < 0 && value.EndsWith(';');
+        var name = empty ? value[..^1].Trim() : separator < 0 ? string.Empty : value[..separator].Trim();
         if (name.Length == 0 || name.Any(c => !char.IsAsciiLetterOrDigit(c) && !"!#$%&'*+-.^`_|~".Contains(c))
             || value.Contains('\r') || value.Contains('\n'))
             throw new FormatException("请求头须采用「名称: 值」格式，每项占一行。");
 
-        var headerValue = value[(separator + 1)..].Trim();
-        if (headerValue.Length == 0)
+        var headerValue = empty ? string.Empty : value[(separator + 1)..].Trim();
+        if (!empty && headerValue.Length == 0)
             throw new FormatException($"工作台暂不支持用空值移除请求头 {name}。");
         return new RequestKeyValueDto { Name = name, Value = headerValue, IsEnabled = true };
     }

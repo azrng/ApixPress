@@ -234,6 +234,55 @@ public sealed class ProjectHttpDocumentFormatterTests
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void TextVariable_ShouldKeepContentWhenExpandedValueIsEmpty(string value)
+    {
+        using var config = CreateConfig(BodyModes.RawText);
+        config.RequestBody = "{{message}}";
+        var variables = new Dictionary<string, string> { ["message"] = value };
+        var snippets = ProjectHttpDocumentFormatter.BuildSnippets("POST", "/orders", "https://qa.test", config, variables);
+        var doc = ProjectHttpDocumentFormatter.BuildDocumentRequest("POST", "/orders", "https://qa.test", config, variables);
+        Assert.True(doc.HasBody);
+        Assert.Contains("text/plain; charset=utf-8", snippets.Curl);
+        Assert.Contains($"--data-raw \"{value}\"", snippets.Curl);
+        Assert.Contains($"--body-data=\"{value}\"", snippets.Wget);
+        Assert.Contains($"-Body \"{value}\"", snippets.PowerShell);
+        Assert.Contains($"new StringContent(\"{value}\"", snippets.CSharp);
+    }
+
+    [Theory]
+    [InlineData("", null, "X-Note;", "")]
+    [InlineData("ok", null, "X-Note: ok", "ok")]
+    [InlineData("", "second", "X-Note: , second", ", second")]
+    public void Curl_ShouldPreserveEmptyAndRepeatedHeadersAcrossAllSources(
+        string first, string? second, string header, string value)
+    {
+        using var config = CreateConfig(BodyModes.None);
+        config.Headers.Add(new() { Name = "X-Note", Value = first });
+        config.Headers.Add(new() { Name = "X-Off", Value = "", IsEnabled = false });
+        if (second is not null) config.Headers.Add(new() { Name = "x-note", Value = second });
+        const string url = "https://qa.test/orders";
+        var actual = new ActualRequestSnapshotDto { Method = "GET", Url = url, Headers = [new() { Name = "X-Note", Value = first }] };
+        if (second is not null) actual.Headers.Add(new() { Name = "x-note", Value = second });
+        foreach (var cmd in new[]
+        {
+            ProjectHttpDocumentFormatter.BuildCurlSnippet("GET", url, "", config),
+            ProjectHttpDocumentFormatter.BuildDocumentRequest("GET", url, "", config).Curl,
+            ProjectHttpDocumentFormatter.BuildActualCurlSnippet(actual, BodyModes.None, out _)
+        })
+        {
+            Assert.Contains($"--header \"{header}\"", cmd);
+            Assert.DoesNotContain("X-Off", cmd);
+            var row = Assert.Single(CurlPasteParser.Parse(cmd).Snapshot.Headers);
+            Assert.Equal("X-Note", row.Name);
+            Assert.Equal(value, row.Value);
+            Assert.True(row.IsEnabled);
+        }
+        Assert.Throws<FormatException>(() => CurlPasteParser.Parse($"curl -H 'X-Note:' {url}"));
+    }
+
+    [Theory]
     [InlineData("window=[1-3]")]
     [InlineData("window=%5B1-3%5D")]
     [InlineData("tag[]=a&tag[]=b")]

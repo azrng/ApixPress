@@ -505,8 +505,7 @@ internal sealed class ProjectTabComposition : DisposableObject
 
     public void ClearInterfaceRootWorkspace()
     {
-        // Handled by ProjectTabViewModel.Receive(WorkspaceStateChangedMessage) with EditorState flag,
-        // which sets IsInterfaceRootWorkspaceActive = false directly.
+        // 根目录可见性由当前标签决定，无需另行清空。
     }
 
     protected override void DisposeManaged()

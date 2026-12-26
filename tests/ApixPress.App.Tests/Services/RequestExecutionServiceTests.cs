@@ -339,6 +339,54 @@ public sealed class RequestExecutionServiceTests
     }
 
     [Theory]
+    [InlineData("{{serviceUrl}}/orders", "serviceUrl")]
+    [InlineData("{{access_token}}/orders", "access_token")]
+    [InlineData(" {{ disabled }}/orders", "disabled")]
+    [InlineData("{{empty}}/orders", "empty")]
+    [InlineData("{{alias}}/orders", "alias")]
+    [InlineData("https://{{host}}/orders", "host")]
+    [InlineData("{{scheme}}://qa.test:{{port}}/orders", "port")]
+    [InlineData("{{bad key}}/orders", "变量")]
+    public async Task MissingTarget_ShouldBlockPostAndAllExamplesBeforeUsingBaseUrl(string address, string missing)
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
+        var environment = new ProjectEnvironmentDto
+        {
+            BaseUrl = "https://dev.test/api",
+            ExecutionVariables =
+            [
+                new() { Key = "disabled", Value = "https://qa.test", IsEnabled = false },
+                new() { Key = "empty", Value = "  " },
+                new() { Key = "scheme", Value = "https" },
+                new() { Key = "alias", Value = "{{missing}}" }
+            ]
+        };
+        var result = await service.SendAsync(new() { Method = "POST", Url = address }, environment, CancellationToken.None);
+        Assert.Equal("request_url_invalid", result.Code);
+        Assert.Contains(missing, result.Message);
+        Assert.Null(handler.LastRequest);
+        Assert.Null(result.Data);
+        using var config = new RequestConfigTabViewModel();
+        var variables = RequestExecutionService.ResolveVariables(environment, out var prefix);
+        var doc = ProjectHttpDocumentFormatter.BuildDocumentRequest("POST", address, prefix, config, variables);
+        Assert.Contains(missing, doc.Error);
+        Assert.DoesNotContain("dev.test", doc.Url);
+        Assert.Throws<InvalidOperationException>(() =>
+            ProjectHttpDocumentFormatter.BuildSnippets("POST", address, prefix, config, variables));
+    }
+
+    [Fact]
+    public void TargetValidation_ShouldKeepRelativePathsAndLiteralParameters()
+    {
+        var request = new RequestSnapshotDto { Url = "/orders/{{literal}}?tag={{optional}}" };
+        Assert.Equal("https://dev.test/orders/{{literal}}?tag={{optional}}",
+            RequestExecutionService.BuildUrl(request, "https://dev.test", new Dictionary<string, string>()));
+    }
+
+    [Theory]
     [InlineData("http://127.0.0.2:518200/anything/orders")]
     [InlineData("HTTPS://bad..host/orders")]
     [InlineData("https://")]

@@ -487,6 +487,73 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Theory]
+    [InlineData(0, "invalid key")]
+    [InlineData(1, "")]
+    [InlineData(2, "invalid;key")]
+    public async Task InvalidApiKeyTarget_ShouldBlockExamplesWithoutNeedingTheCredential(int location, string key)
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService(),
+            dialogService: new ViewModelSharedTestDoubles.FakeDialogService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        editor.RequestUrl = "https://dev.test/orders";
+        var auth = project.ConfigTab.AuthPanel!;
+        auth.SelectedMode = RequestAuthPanelViewModel.ApiKey;
+        auth.Location = location;
+        auth.ApiKeyName = key;
+        editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+        Assert.Contains("API Key 键名", editor.CurrentHttpDocumentCurlSnippet);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.CloseRequestCodeDialogCommand.Execute(null);
+    }
+
+    [Theory]
+    [InlineData("disable")]
+    [InlineData("append")]
+    [InlineData("value")]
+    [InlineData("order")]
+    [InlineData("header")]
+    public void Response_ShouldCompareMergedQueryAndEffectiveHeaders(string change)
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var tab = project.ActiveWorkspaceTab!;
+        var config = tab.ConfigTab;
+        tab.RequestUrl = "https://dev.test/reports?mode=compact&tag=a&tag=b";
+        config.AuthPanel!.SelectedMode = RequestAuthPanelViewModel.None;
+        config.SelectedBodyMode = BodyModes.RawJson;
+        config.RequestBody = "{}";
+        config.QueryParameters.Add(new() { Name = "mode", Value = "lite", ReplaceExisting = true });
+        config.Headers.Add(new() { Name = "Content-Type", Value = "ignored" });
+        config.Headers.Add(new() { Name = "content-type", Value = "application/custom" });
+        var response = tab.ResponseSection;
+        response.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(
+            new() { StatusCode = 200, Content = "ok" }), tab.BuildSnapshot());
+
+        tab.RequestUrl = "https://dev.test/reports?mode=full&tag=a&tag=b";
+        config.Headers[0].Value = "still ignored";
+        project.Editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+        Assert.True(response.HasResponse);
+        Assert.True(project.Editor.HasMatchingDocumentResponse);
+        Assert.Contains("mode=lite", project.Editor.CurrentHttpDocumentUrl);
+        Assert.Contains("mode=full", tab.BuildSnapshot().Url);
+
+        var row = config.QueryParameters.Single();
+        switch (change)
+        {
+            case "disable": row.IsEnabled = false; break;
+            case "append": row.ReplaceExisting = false; break;
+            case "value": row.Value = "compact"; break;
+            case "order": tab.RequestUrl = "https://dev.test/reports?mode=full&tag=b&tag=a"; break;
+            case "header": config.Headers[1].Value = "text/plain"; break;
+        }
+        project.Editor.NotifyStateChanged();
+        Assert.False(response.HasResponse);
+        Assert.False(project.Editor.HasMatchingDocumentResponse);
+    }
+
+    [Theory]
     [InlineData("method")]
     [InlineData("address")]
     [InlineData("body")]

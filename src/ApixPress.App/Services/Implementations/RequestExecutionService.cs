@@ -94,16 +94,8 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             var shellSettings = shellSettingsResult.Data ?? new AppShellSettingsDto();
             var savedVariables = environment.ExecutionVariables is null
                 ? await _environmentVariableService.GetActiveDictionaryAsync(environment.Id, cancellationToken)
-                : environment.ExecutionVariables
-                    .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Key))
-                    .GroupBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(group => group.Key, group => group.Last().Value, StringComparer.OrdinalIgnoreCase);
-            var activeVariables = new Dictionary<string, string>(savedVariables, StringComparer.OrdinalIgnoreCase);
-            var resolvedBaseUrl = ReplaceVariables(environment.BaseUrl, activeVariables);
-            if (!string.IsNullOrWhiteSpace(resolvedBaseUrl))
-            {
-                activeVariables["baseUrl"] = resolvedBaseUrl;
-            }
+                : null;
+            var activeVariables = ResolveVariables(environment, out var resolvedBaseUrl, savedVariables);
 
             string finalUrl;
             try
@@ -147,29 +139,13 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
 
             message.Content = BuildHttpContent(request, activeVariables);
 
-            foreach (var header in request.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+            foreach (var (name, value) in ResolveHeaders(request.Headers, request.BodyMode, message.Content is not null,
+                         (_, value) => ReplaceVariables(value, activeVariables)))
             {
-                var value = ReplaceVariables(header.Value, activeVariables);
-                // Content-Type 必须覆盖而非追加：TryAddWithoutValidation 会向内容头追加第二条值，
-                // 线上变成重复头（值被逗号拼接），服务端解析媒体类型失败直接拒收（如 IdentityServer 400 invalid_request）。
-                // multipart 的 boundary 只在 body 模式生成的自动值里，显式头没有 boundary，覆盖会破坏分片，故忽略；
-                // 无请求体时内容头没有承载对象，同样忽略。
-                if (string.Equals(header.Name, "Content-Type", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (message.Content is not null
-                        && request.BodyMode != BodyModes.FormData
-                        && !string.IsNullOrWhiteSpace(value))
-                    {
-                        message.Content.Headers.Remove("Content-Type");
-                        message.Content.Headers.TryAddWithoutValidation("Content-Type", value);
-                    }
-                    continue;
-                }
-                if (!message.Headers.TryAddWithoutValidation(header.Name, value))
-                {
-                    // 无请求体时内容头无处承载；无效头也不能因此生成空请求体。
-                    message.Content?.Headers.TryAddWithoutValidation(header.Name, value);
-                }
+                if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                    message.Content!.Headers.Remove("Content-Type");
+                if (!message.Headers.TryAddWithoutValidation(name, value))
+                    message.Content?.Headers.TryAddWithoutValidation(name, value);
             }
 
             // 显式缓存策略优先，禁用的头不会阻止自动值。
@@ -338,18 +314,52 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         };
     }
 
+    // 三处共用启用行与覆盖规则。只处理最后一个有效 Content-Type，multipart 的分隔符由框架生成。
+    internal static IEnumerable<(string Name, string Value)> ResolveHeaders(IEnumerable<RequestKeyValueDto> rows,
+        string mode, bool hasContent, Func<string, string, string> expand)
+    {
+        var contentTypes = new List<RequestKeyValueDto>();
+        foreach (var row in rows)
+        {
+            if (!row.IsEnabled || string.IsNullOrWhiteSpace(row.Name)) continue;
+            var name = row.Name.Trim();
+            if (name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                contentTypes.Add(row);
+            else
+                yield return (name, expand(name, row.Value));
+        }
+        if (!hasContent || mode == BodyModes.FormData) yield break;
+        for (var index = contentTypes.Count - 1; index >= 0; index--)
+        {
+            var name = contentTypes[index].Name.Trim();
+            var value = expand(name, contentTypes[index].Value);
+            if (string.IsNullOrWhiteSpace(value)) continue;
+            yield return (name, value);
+            yield break;
+        }
+        if (mode is BodyModes.RawJson or BodyModes.RawXml or BodyModes.RawText)
+            yield return ("Content-Type", $"{TextMediaType(mode)}; charset=utf-8");
+    }
+
+    internal static string TextMediaType(string mode) => mode switch
+    {
+        BodyModes.RawJson => "application/json",
+        BodyModes.RawXml => "application/xml",
+        _ => "text/plain"
+    };
+
+    internal static bool HasRequestContent(string mode, string body, IEnumerable<FormFieldDto> fields) =>
+        mode != BodyModes.None && (!string.IsNullOrWhiteSpace(body)
+            || mode is BodyModes.FormData or BodyModes.FormUrlEncoded && ActiveFormFields(mode, fields).Any());
+
+    // multipart 允许文件且保留字段名，URL 编码表单只发文本。文档、快照和发送都按同一顺序筛选。
+    internal static IEnumerable<FormFieldDto> ActiveFormFields(string mode, IEnumerable<FormFieldDto> fields) =>
+        fields.Where(field => field.IsEnabled && !string.IsNullOrWhiteSpace(field.Name)
+            && (field.FieldType != FormFieldTypes.File || mode == BodyModes.FormData && field.Files.Count > 0));
+
     private static HttpContent? BuildHttpContent(RequestSnapshotDto request, IReadOnlyDictionary<string, string> activeVariables)
     {
-        if (request.BodyMode == BodyModes.None)
-        {
-            return null;
-        }
-
-        // FormData 允许 BodyContent 为空但 FormFields 携带有效字段（手填快照/旧数据修复场景），不静默丢请求体
-        var hasSendableFormFields = request.BodyMode is BodyModes.FormData or BodyModes.FormUrlEncoded
-            && request.FormFields.Any(field => field.IsEnabled && !string.IsNullOrWhiteSpace(field.Name)
-                && (request.BodyMode != BodyModes.FormUrlEncoded || field.FieldType != FormFieldTypes.File));
-        if (string.IsNullOrWhiteSpace(request.BodyContent) && !hasSendableFormFields)
+        if (!HasRequestContent(request.BodyMode, request.BodyContent, request.FormFields))
         {
             return null;
         }
@@ -365,13 +375,10 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
 
         return request.BodyMode switch
         {
-            BodyModes.RawJson => new StringContent(bodyContent, Encoding.UTF8, "application/json"),
-            BodyModes.RawXml => new StringContent(bodyContent, Encoding.UTF8, "application/xml"),
-            BodyModes.RawText => new StringContent(bodyContent, Encoding.UTF8, "text/plain"),
             BodyModes.FormUrlEncoded => BuildFormUrlEncodedContent(request, bodyContent, activeVariables),
             BodyModes.FormData => BuildFormDataContent(request, bodyContent, activeVariables),
             BodyModes.Binary => BuildBinaryFileContent(bodyContent),
-            _ => new StringContent(bodyContent, Encoding.UTF8, "text/plain")
+            _ => new StringContent(bodyContent, Encoding.UTF8, TextMediaType(request.BodyMode))
         };
     }
 
@@ -393,8 +400,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         RequestSnapshotDto request, string encodedBodyContent, IReadOnlyDictionary<string, string> activeVariables)
     {
         var fields = request.FormFields.Count > 0
-            ? request.FormFields.Where(field => field.IsEnabled && field.FieldType != FormFieldTypes.File
-                && !string.IsNullOrWhiteSpace(field.Name))
+            ? ActiveFormFields(request.BodyMode, request.FormFields)
                 .Select(field => new KeyValuePair<string, string>(field.Name, field.Value))
             : ParseKeyValuePairs(encodedBodyContent);
         return fields.Select(field => new KeyValuePair<string, string>(
@@ -417,7 +423,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         var content = new MultipartFormDataContent();
         var hasPart = false;
         var textBodyBytes = 0L;
-        foreach (var field in fields.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+        foreach (var field in ActiveFormFields(request.BodyMode, fields))
         {
             if (field.FieldType == FormFieldTypes.File)
             {
@@ -545,8 +551,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
     {
         if (request.BodyMode == BodyModes.FormData && request.FormFields.Count > 0)
         {
-            var lines = request.FormFields
-                .Where(field => field.IsEnabled && !string.IsNullOrWhiteSpace(field.Name))
+            var lines = ActiveFormFields(request.BodyMode, request.FormFields)
                 .Select(field => field.FieldType == FormFieldTypes.File
                     ? $"{field.Name}={string.Join(", ", field.Files.Select(file => file.Name))}（文件）"
                     : $"{field.Name}={ResolveFormValue(field.Value, activeVariables)}");
@@ -600,6 +605,19 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         return index < 0 ? url : url[..index];
     }
 
+    internal static Dictionary<string, string> ResolveVariables(ProjectEnvironmentDto? environment, out string baseUrl,
+        IEnumerable<KeyValuePair<string, string>>? savedVariables = null)
+    {
+        var variables = new Dictionary<string, string>(savedVariables ?? [], StringComparer.OrdinalIgnoreCase);
+        foreach (var item in environment?.ExecutionVariables ?? [])
+            if (item.IsEnabled && !string.IsNullOrWhiteSpace(item.Key))
+                variables[item.Key] = item.Value;
+        baseUrl = ReplaceVariables(environment?.BaseUrl ?? string.Empty, variables);
+        if (!string.IsNullOrWhiteSpace(baseUrl))
+            variables["baseUrl"] = baseUrl;
+        return variables;
+    }
+
     public static string BuildUrl(RequestSnapshotDto request, string baseUrl, IReadOnlyDictionary<string, string> variables)
     {
         var effectiveVariables = new Dictionary<string, string>(variables, StringComparer.OrdinalIgnoreCase);
@@ -608,43 +626,85 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             effectiveVariables["baseUrl"] = baseUrl;
         }
 
-        var url = WithoutFragment(ReplaceVariables(request.Url, effectiveVariables));
-        url = RequestPathParameterTemplate.ReplaceValues(
-            url,
+        return ResolveUrl(request.Url, () => baseUrl,
+            value => ReplaceVariables(value, effectiveVariables),
             request.PathParameters.Select(item => (item.Name, (string?)item.Value)),
-            value => ReplaceVariables(value, effectiveVariables));
+            value => ReplaceVariables(value, effectiveVariables),
+            request.QueryParameters.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
+                .Select(item => (item.Name, ReplaceVariables(item.Value, effectiveVariables), item.ReplaceExisting)));
+    }
 
+    // 发送、预览、响应比对与示例共享地址解析顺序。示例的展开函数只提供可展示的值，
+    // 遇到错误时收集原因并保留原配置，实发则在创建网络请求之前中止。
+    internal static string ResolveUrl(string template, Func<string> resolvePrefix, Func<string, string> expand,
+        IEnumerable<(string Name, string? Value)> path, Func<string, string> expandPath,
+        IEnumerable<(string Name, string Value, bool ReplaceExisting)> query, Action<string>? reportError = null)
+    {
+        template = WithoutFragment(template.Trim());
+        var targetError = TargetVariableError(template, expand);
+        if (targetError is not null)
+        {
+            if (reportError is null) throw new InvalidOperationException(targetError);
+            reportError(targetError);
+            // 未知目标不能拼接环境地址，即使只是在生成文档。
+            return MergeQuery(template, query);
+        }
+
+        var usesPrefix = EnvironmentBaseUrl.StartsWithBaseUrl(template);
+        var url = RequestPathParameterTemplate.ReplaceValues(WithoutFragment(expand(template)), path, expandPath, reportError);
         var absolute = Uri.TryCreate(url, UriKind.Absolute, out _);
         var relative = !absolute && !HasHttpScheme(url);
-        if (relative || EnvironmentBaseUrl.StartsWithBaseUrl(request.Url))
+        if (relative || usesPrefix)
         {
-            if (string.IsNullOrWhiteSpace(baseUrl))
+            var prefix = resolvePrefix();
+            if (string.IsNullOrWhiteSpace(prefix))
             {
-                throw new InvalidEnvironmentUrlException("当前环境未配置 BaseUrl，请在环境管理中填写前置 URL 后发送相对路径请求。");
+                if (reportError is null)
+                    throw new InvalidEnvironmentUrlException("当前环境未配置 BaseUrl，请在环境管理中填写前置 URL 后发送相对路径请求。");
             }
-
-            if (EnvironmentBaseUrl.GetAddressError(baseUrl) is { Length: > 0 } error)
-                throw new InvalidEnvironmentUrlException(error);
+            else
+            {
+                if (EnvironmentBaseUrl.GetAddressError(prefix) is { Length: > 0 } error)
+                {
+                    if (reportError is null) throw new InvalidEnvironmentUrlException(error);
+                    reportError(error);
+                }
+                if (relative && !usesPrefix)
+                    url = $"{prefix.TrimEnd('/')}/{url.TrimStart('/')}";
+            }
         }
-
-        if (relative)
+        if (!absolute && !relative)
         {
-            url = $"{baseUrl.TrimEnd('/')}/{url.TrimStart('/')}";
+            if (reportError is null) throw new InvalidOperationException(InvalidHttpUrlMessage);
+            reportError(InvalidHttpUrlMessage);
         }
-        else if (!absolute)
-        {
-            throw new InvalidOperationException(InvalidHttpUrlMessage);
-        }
+        return MergeQuery(url, query);
+    }
 
-        var explicitParameters = request.QueryParameters
-            .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)).ToList();
-        if (explicitParameters.Count == 0)
-        {
-            return url;
-        }
+    internal static string? TargetVariableError(string template, Func<string, string> expand)
+    {
+        // 只检查可能决定目标的起始变量和显式主机、端口中的变量。路径和 Query 仍可包含字面模板。
+        if (!template.Contains("{{", StringComparison.Ordinal) || EnvironmentBaseUrl.StartsWithBaseUrl(template))
+            return null;
 
-        return MergeQuery(url, explicitParameters.Select(item =>
-            (item.Name, ReplaceVariables(item.Value, effectiveVariables), item.ReplaceExisting)));
+        var leading = template.StartsWith("{{", StringComparison.Ordinal);
+        if (!leading && !HasHttpScheme(template)) return null;
+        var scheme = template.IndexOf("://", StringComparison.Ordinal);
+        var start = scheme >= 0 && !template.AsSpan(0, scheme).ContainsAny('/', '?') ? scheme + 3 : 0;
+        var suffix = template.AsSpan(start).IndexOfAny('/', '?');
+        var target = suffix < 0 ? template : template[..(start + suffix)];
+        // 用户信息不决定主机。只校验协议和 @ 后的主机、端口。
+        var userInfo = target.LastIndexOf('@');
+        if (start > 0 && userInfo >= start)
+            target = target[..start] + target[(userInfo + 1)..];
+        foreach (Match match in VariableRegex().Matches(target))
+        {
+            var value = expand(match.Value);
+            if (string.IsNullOrWhiteSpace(value) || value.Contains("{{", StringComparison.Ordinal))
+                return $"请求地址 缺少变量 {match.Groups[1].Value}。";
+        }
+        return VariableRegex().Replace(target, "").Contains("{{", StringComparison.Ordinal)
+            ? "请求地址的目标变量格式无效，请检查变量名和双花括号。" : null;
     }
 
     internal static string MergeQuery(string url, IEnumerable<(string Name, string Value, bool ReplaceExisting)> parameters)

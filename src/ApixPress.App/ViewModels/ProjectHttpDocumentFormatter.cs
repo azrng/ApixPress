@@ -46,25 +46,14 @@ public static class ProjectHttpDocumentFormatter
         IEnumerable<RequestParameterItemViewModel> queryParameters,
         RequestExampleVariables variables)
     {
-        // 先展开再判断地址类型，避免给环境变量中的完整 URL 再拼一个主机。
-        var template = RequestExecutionService.WithoutFragment(requestUrl.Trim());
-        var path = RequestExecutionService.WithoutFragment(variables.Expand(template, "请求地址", deferMissing: true));
-        var url = RequestPathParameterTemplate.ReplaceValues(path,
+        var url = RequestExecutionService.ResolveUrl(requestUrl, variables.Prefix,
+            value => variables.Expand(value, "请求地址", deferMissing: true),
             pathParameters.Select(item => (item.Name, (string?)(!string.IsNullOrWhiteSpace(item.Value)
                 && RequestExecutionService.IsCredentialName(item.Name) ? "CREDENTIAL" : item.Value))),
-            value => variables.Expand(value, "路径参数"), variables.Report);
-        if (!Uri.TryCreate(url, UriKind.Absolute, out _))
-        {
-            if (RequestExecutionService.HasHttpScheme(url))
-                variables.Report(RequestExecutionService.InvalidHttpUrlMessage);
-            else if (!string.IsNullOrWhiteSpace(currentBaseUrl))
-                url = $"{variables.Prefix().TrimEnd('/')}/{url.TrimStart('/')}";
-        }
-
-        // Query 表格只在合并时编码一次，URL 自带项保留原始编码。
-        url = RequestExecutionService.MergeQuery(url, queryParameters
-            .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
-            .Select(item => (item.Name, variables.Expand(item.Value, $"Query {item.Name}"), item.ReplaceExisting)));
+            value => variables.Expand(value, "路径参数"),
+            queryParameters.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
+                .Select(item => (item.Name, variables.Expand(item.Value, $"Query {item.Name}"), item.ReplaceExisting)),
+            variables.Report);
         variables.CheckMergedUrl(url);
         return EncodeUrlSpaces(MaskUrlCredentials(url));
     }
@@ -161,7 +150,7 @@ public static class ProjectHttpDocumentFormatter
         }
 
         var bodyContent = ResolveBodyContent(example);
-        if (!string.IsNullOrWhiteSpace(bodyContent))
+        if (example.HasBody)
         {
             builder.Append(" \\\n  --data-raw \"")
                 .Append(EscapeShellDoubleQuotedValue(bodyContent))
@@ -188,6 +177,17 @@ public static class ProjectHttpDocumentFormatter
         return builder.ToString();
     }
 
+    // HttpClient 发送前会合并同名字段。保留顺序和空项，避免重放时「空值 + 非空值」变成不同的字段列表。
+    private static IEnumerable<(string Name, string Value)> CombineHeaders(IEnumerable<(string Name, string Value)> headers)
+    {
+        foreach (var group in headers.GroupBy(header => header.Name.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            var separator = group.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ? "; "
+                : group.Key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase) ? " " : ", ";
+            yield return (group.Key, string.Join(separator, group.Select(header => header.Value)));
+        }
+    }
+
     private static StringBuilder StartCurlSnippet(string method, string url, IEnumerable<(string Name, string Value)> headers)
     {
         var builder = new StringBuilder("curl --request ");
@@ -195,10 +195,15 @@ public static class ProjectHttpDocumentFormatter
         else builder.Append('"').Append(EscapeShellDoubleQuotedValue(method)).Append('"');
         // 引号只阻止 Shell 展开，curl 自己仍会把方括号范围和花括号列表拆成多次请求。
         builder.Append(" --globoff \"").Append(EscapeShellDoubleQuotedValue(url)).Append('"');
-        foreach (var (name, value) in headers)
+        foreach (var (name, value) in CombineHeaders(headers))
         {
-            builder.Append(" \\\n  --header \"").Append(EscapeShellDoubleQuotedValue(name))
-                .Append(": ").Append(EscapeShellDoubleQuotedValue(value)).Append('"');
+            builder.Append(" \\\n  --header \"").Append(EscapeShellDoubleQuotedValue(name));
+            // curl 的「名称:」会移除请求头，「名称;」才会发送存在且值为空的字段。
+            if (string.IsNullOrWhiteSpace(value))
+                builder.Append(';');
+            else
+                builder.Append(": ").Append(EscapeShellDoubleQuotedValue(value));
+            builder.Append('"');
         }
         return builder;
     }
@@ -250,7 +255,7 @@ public static class ProjectHttpDocumentFormatter
         else
         {
             var bodyContent = ResolveBodyContent(example);
-            if (!string.IsNullOrWhiteSpace(bodyContent))
+            if (example.HasBody)
             {
                 builder.Append(" \\\n  --body-data=\"")
                     .Append(EscapeShellDoubleQuotedValue(bodyContent))
@@ -284,13 +289,10 @@ public static class ProjectHttpDocumentFormatter
         {
             builder.AppendLine("$headers = @{");
             // PowerShell 哈希表键忽略大小写，按 HTTP 头的分隔规则合并同名行。
-            foreach (var group in headers.GroupBy(header => header.Name.Trim(), StringComparer.OrdinalIgnoreCase))
+            foreach (var (name, value) in CombineHeaders(headers.Select(header => (header.Name, header.Value.Trim()))))
             {
-                var separator = group.Key.Equals("Cookie", StringComparison.OrdinalIgnoreCase) ? "; "
-                    : group.Key.Equals("User-Agent", StringComparison.OrdinalIgnoreCase) ? " " : ", ";
-                var value = string.Join(separator, group.Select(header => header.Value.Trim()));
                 builder.Append("    \"")
-                    .Append(EscapePowerShellDoubleQuotedValue(group.Key))
+                    .Append(EscapePowerShellDoubleQuotedValue(name))
                     .Append("\" = \"")
                     .Append(EscapePowerShellDoubleQuotedValue(value))
                     .AppendLine("\"");
@@ -328,7 +330,7 @@ public static class ProjectHttpDocumentFormatter
         }
 
         var bodyContent = ResolveBodyContent(example);
-        if (!string.IsNullOrWhiteSpace(bodyContent))
+        if (example.HasBody)
         {
             builder.Append(" `\n  -Body \"")
                 .Append(EscapePowerShellDoubleQuotedValue(bodyContent))
@@ -490,12 +492,8 @@ public static class ProjectHttpDocumentFormatter
         return new HttpDocumentRequest(displayUrl, query, example.Headers, curl, example.HasBody, example.Error);
     }
 
-    private sealed record ExampleField(string Name, string Value, string FieldType, IReadOnlyList<FormFieldFileViewModel> Files);
     private sealed record Example(string Url, List<RequestKeyValueDto> Headers, string BodyMode, string RequestBody,
-        List<ExampleField> FormFields, bool QueryAuthApplied, string Error)
-    {
-        public bool HasBody => FormFields.Count > 0 || !string.IsNullOrWhiteSpace(RequestBody);
-    }
+        List<FormFieldDto> FormFields, bool HasBody, bool QueryAuthApplied, string Error);
 
     private static Example ResolveExample(string requestUrl, string currentBaseUrl, RequestConfigTabViewModel config,
         IReadOnlyDictionary<string, string>? variables, bool document = false)
@@ -503,13 +501,16 @@ public static class ProjectHttpDocumentFormatter
         var context = new RequestExampleVariables(variables, currentBaseUrl, config.AuthPanel);
         var url = BuildUrlCore(requestUrl, currentBaseUrl, config.PathParameters, config.QueryParameters, context);
         var queryAuthApplied = false;
-        if (context.Auth is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 } auth)
+        if (context.Auth is { Mode: RequestAuthDto.ApiKey } auth)
         {
             try
             {
-                RequestAuthResolver.EnsureQueryKeyAvailable(url, auth.ApiKeyName);
-                url = RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, document ? "***" : "API_KEY");
-                queryAuthApplied = true;
+                var (location, name) = RequestAuthResolver.ResolveApiKeyTarget(auth, url);
+                if (location == "query")
+                {
+                    url = RequestAuthResolver.AppendQuery(url, name, document ? "***" : "API_KEY");
+                    queryAuthApplied = true;
+                }
             }
             catch (RequestAuthValidationException error)
             {
@@ -524,48 +525,38 @@ public static class ProjectHttpDocumentFormatter
             BodyModes.Binary => config.RequestBody,
             _ => string.Empty
         };
-        var fields = new List<ExampleField>();
+        var fields = new List<FormFieldDto>();
         if (mode is BodyModes.FormData or BodyModes.FormUrlEncoded)
         {
-            foreach (var field in config.FormFields.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+            var configured = config.FormFields.Select(RequestConfigTabViewModel.ToFormFieldDto);
+            foreach (var field in RequestExecutionService.ActiveFormFields(mode, configured))
             {
-                // multipart 字段名及文件路径按实发保留，只有 URL 编码表单需要展开字段名。
-                if (field.IsFileField && (mode != BodyModes.FormData || field.Files.Count == 0)) continue;
                 var name = mode == BodyModes.FormUrlEncoded ? context.Expand(field.Name, "表单字段名") : field.Name;
-                var value = field.IsFileField ? string.Empty : RequestExecutionService.IsCredentialName(name)
+                var value = field.FieldType == FormFieldTypes.File ? string.Empty : RequestExecutionService.IsCredentialName(name)
                     ? "CREDENTIAL" : context.Expand(field.Value, $"表单 {field.Name}");
-                fields.Add(new ExampleField(name, value, field.FieldType, field.Files));
+                fields.Add(new() { Name = name, Value = value, FieldType = field.FieldType, Files = field.Files });
             }
         }
 
-        var headers = ResolveSnippetHeaders(config, context, body, document);
+        // 文本模板即使展开为空，实发仍有零字节正文及媒体类型。表单不读取其他模式保留的草稿。
+        var source = mode is BodyModes.FormData or BodyModes.FormUrlEncoded ? string.Empty : config.RequestBody;
+        var hasBody = RequestExecutionService.HasRequestContent(mode, source, fields);
+        var headers = ResolveSnippetHeaders(config, context, hasBody, document);
         if (!document)
             context.ThrowIfInvalid();
-        return new Example(url, headers, mode, body, fields, queryAuthApplied, context.Error);
+        return new Example(url, headers, mode, body, fields, hasBody, queryAuthApplied, context.Error);
     }
 
     private static List<RequestKeyValueDto> ResolveSnippetHeaders(RequestConfigTabViewModel configTab,
-        RequestExampleVariables context, string body, bool document)
+        RequestExampleVariables context, bool hasContent, bool document)
     {
         var panel = configTab.AuthPanel;
         var auth = context.Auth;
         var manual = configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name));
-        var headers = manual.Where(item => !string.Equals(item.Name.Trim(), "Content-Type", StringComparison.OrdinalIgnoreCase))
-            .Select(item => new RequestKeyValueDto { Name = item.Name, Value = context.Header(item.Name, item.Value) }).ToList();
-
-        // 只展开最终会发送的 Content-Type，前面的同名行已被覆盖，multipart 会自动带上分隔符。
         var modeName = configTab.SelectedBodyMode;
-        var raw = modeName is BodyModes.RawJson or BodyModes.RawXml or BodyModes.RawText;
-        if ((raw && !string.IsNullOrWhiteSpace(body)) || modeName is BodyModes.Binary or BodyModes.FormUrlEncoded)
-        {
-            var contentType = manual.Reverse().Where(item => item.Name.Trim().Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
-                .Select(item => new RequestKeyValueDto { Name = item.Name, Value = context.Expand(item.Value, "Header Content-Type") })
-                .FirstOrDefault(item => !string.IsNullOrWhiteSpace(item.Value));
-            if (contentType is not null)
-                headers.Add(contentType);
-            else if (raw)
-                headers.Add(new RequestKeyValueDto { Name = "Content-Type", Value = $"{TextMediaType(modeName)}; charset=utf-8" });
-        }
+        var headers = RequestExecutionService.ResolveHeaders(manual.Select(RequestConfigTabViewModel.ToKeyValue),
+                modeName, hasContent, context.Header)
+            .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value }).ToList();
 
         try
         {
@@ -611,13 +602,6 @@ public static class ProjectHttpDocumentFormatter
         }
         return headers;
     }
-
-    private static string TextMediaType(string mode) => mode switch
-    {
-        BodyModes.RawJson => "application/json",
-        BodyModes.RawXml => "application/xml",
-        _ => "text/plain"
-    };
 
     private static string EscapeShellDoubleQuotedValue(string value)
     {
@@ -705,12 +689,12 @@ public static class ProjectHttpDocumentFormatter
         }
 
         var bodyContent = ResolveBodyContent(example);
-        if (string.IsNullOrWhiteSpace(bodyContent))
+        if (!example.HasBody)
         {
             return;
         }
 
-        var mediaType = TextMediaType(example.BodyMode);
+        var mediaType = RequestExecutionService.TextMediaType(example.BodyMode);
 
         builder.Append("request.Content = new StringContent(\"")
             .Append(EscapeCSharpString(bodyContent))

@@ -12,6 +12,7 @@ using FakeProjectWorkspaceService = ApixPress.App.Tests.ViewModels.ViewModelShar
 using FakeRequestExecutionService = ApixPress.App.Tests.ViewModels.ViewModelSharedTestDoubles.FakeRequestExecutionService;
 using FakeRequestHistoryService = ApixPress.App.Tests.ViewModels.ViewModelSharedTestDoubles.FakeRequestHistoryService;
 using FakeSystemDataService = ApixPress.App.Tests.ViewModels.ViewModelSharedTestDoubles.FakeSystemDataService;
+using ApixPress.App.Messages;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.ViewModels;
 using ApixPress.App.Views.Controls;
@@ -1797,6 +1798,32 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal(1, projectHttpSettingsService.SaveCallCount);
         Assert.Equal(ProjectHttpAuthSettingsDto.ModeBearer, projectHttpSettingsService.CurrentSettings.AuthMode);
         Assert.Equal("{{apiKey}}", projectHttpSettingsService.CurrentSettings.BearerToken);
+    }
+
+    [Fact]
+    public async Task ClosingInterfaceDuringNotification_ShouldImmediatelyExposeTheActiveRoot()
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        await project.InitializeAsync();
+        var root = project.Workspace.EnsureInterfaceRootWorkspaceTab();
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var tab = project.ActiveWorkspaceTab;
+        Assert.True(tab!.IsHttpInterfaceTab);
+
+        // 关闭触发的编辑器通知仍在队列中时，读取的页面状态也必须与新活动标签一致。
+        project.ShellStateChanged += CloseDuringNotification;
+        project.Receive(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
+        Assert.Same(root, project.ActiveWorkspaceTab);
+
+        void CloseDuringNotification(ProjectTabViewModel current)
+        {
+            current.ShellStateChanged -= CloseDuringNotification;
+            current.Workspace.CloseWorkspaceTabCommand.Execute(tab);
+            Assert.Same(root, current.ActiveWorkspaceTab);
+            Assert.True(current.Shell.ShowInterfaceRootWorkspace);
+            Assert.False(current.Shell.ShowRequestEditorWorkspace);
+            Assert.Equal(ProjectWorkspaceContentMode.InterfaceRoot, current.Shell.CurrentContentMode);
+        }
     }
 
     [Fact]

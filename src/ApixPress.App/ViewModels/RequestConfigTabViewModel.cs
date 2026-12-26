@@ -47,7 +47,19 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     public BatchObservableCollection<RequestParameterItemViewModel> FormFields { get; } = [];
 
-    public ObservableCollection<BodyModeOptionViewModel> BodyModeOptions { get; } = [];
+    // 标签切换时复用不可变选项，避免控件更换集合后把空选择回写给另一个标签。
+    private static readonly IReadOnlyList<BodyModeOptionViewModel> Modes =
+    [
+        new(BodyModes.None, "none"),
+        new(BodyModes.FormData, "form-data"),
+        new(BodyModes.FormUrlEncoded, "x-www-form-urlencoded"),
+        new(BodyModes.RawJson, "JSON"),
+        new(BodyModes.RawXml, "XML"),
+        new(BodyModes.RawText, "Text"),
+        new(BodyModes.Binary, "Binary")
+    ];
+
+    public IReadOnlyList<BodyModeOptionViewModel> BodyModeOptions => Modes;
 
     [ObservableProperty]
     private string requestName = string.Empty;
@@ -60,10 +72,26 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     private string requestBody = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedBodyModeOption))]
     private string selectedBodyMode = BodyModes.None;
 
-    [ObservableProperty]
-    private BodyModeOptionViewModel? selectedBodyModeOption;
+    public BodyModeOptionViewModel? SelectedBodyModeOption
+    {
+        get => Modes.FirstOrDefault(item => item.Mode == SelectedBodyMode);
+        set
+        {
+            if (value is null || value.Mode == SelectedBodyMode) return;
+            // 仅用户在文本和二进制之间切换时交换草稿，加载快照直接更新模式。
+            if ((SelectedBodyMode == BodyModes.Binary) != (value.Mode == BodyModes.Binary))
+            {
+                var previous = RequestBody;
+                SetBody(value.Mode, _inactiveBodyDraft);
+                _inactiveBodyDraft = previous;
+                return;
+            }
+            SelectedBodyMode = value.Mode;
+        }
+    }
 
     [ObservableProperty]
     private bool ignoreSslErrors;
@@ -100,27 +128,10 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     {
         _filePickerService = filePickerService;
 
-        var modes = new (string Mode, string DisplayName)[]
-        {
-            (BodyModes.None, "none"),
-            (BodyModes.FormData, "form-data"),
-            (BodyModes.FormUrlEncoded, "x-www-form-urlencoded"),
-            (BodyModes.RawJson, "JSON"),
-            (BodyModes.RawXml, "XML"),
-            (BodyModes.RawText, "Text"),
-            (BodyModes.Binary, "Binary"),
-        };
-
-        foreach (var (mode, displayName) in modes)
-        {
-            BodyModeOptions.Add(new BodyModeOptionViewModel { Mode = mode, DisplayName = displayName });
-        }
-
         QueryParameters.CollectionChanged += OnQueryParametersCollectionChanged;
         PathParameters.CollectionChanged += OnPathParametersCollectionChanged;
         Headers.CollectionChanged += OnHeadersCollectionChanged;
         FormFields.CollectionChanged += OnFormFieldsCollectionChanged;
-        SelectedBodyModeOption = BodyModeOptions[0];
         UpdateQueryParametersSelectionState();
     }
 
@@ -298,21 +309,6 @@ public partial class RequestConfigTabViewModel : ViewModelBase
             _ = auth.RefreshInheritanceAsync();
     }
 
-    partial void OnSelectedBodyModeOptionChanged(BodyModeOptionViewModel? value)
-    {
-        // 加载快照时模式已经确定，只有用户切换选项才交换文件路径与文本草稿。
-        if (value is null || value.Mode == SelectedBodyMode) return;
-        if ((SelectedBodyMode == BodyModes.Binary) != (value.Mode == BodyModes.Binary))
-        {
-            var previous = RequestBody;
-            SetBody(value.Mode, _inactiveBodyDraft);
-            _inactiveBodyDraft = previous;
-            return;
-        }
-
-        SelectedBodyMode = value.Mode;
-    }
-
     private void SetBody(string mode, string content)
     {
         // 进入 Binary 前先放入路径，退出后再恢复文本，避免用正文查询文件信息。
@@ -347,11 +343,6 @@ public partial class RequestConfigTabViewModel : ViewModelBase
         FormatJsonBodyCommand.NotifyCanExecuteChanged();
         GenerateBodyExampleCommand.NotifyCanExecuteChanged();
         RefreshBinaryFileState();
-
-        // Sync the option selection if changed programmatically
-        var match = BodyModeOptions.FirstOrDefault(o => o.Mode == value);
-        if (match is not null && SelectedBodyModeOption != match)
-            SelectedBodyModeOption = match;
     }
 
     /// <summary>Binary 文件展示态统一从 RequestBody 路径推导，选择、清除与程序化赋值共用一条口径。</summary>
@@ -711,7 +702,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
         FormFields.ReplaceWith([]);
     }
 
-    private static RequestKeyValueDto ToKeyValue(RequestParameterItemViewModel item) =>
+    internal static RequestKeyValueDto ToKeyValue(RequestParameterItemViewModel item) =>
         new()
         {
             Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled, ReplaceExisting = item.ReplaceExisting,
@@ -780,7 +771,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
         return item;
     }
 
-    private static FormFieldDto ToFormFieldDto(RequestParameterItemViewModel item) => new()
+    internal static FormFieldDto ToFormFieldDto(RequestParameterItemViewModel item) => new()
     {
         Name = item.Name,
         Value = item.Value,

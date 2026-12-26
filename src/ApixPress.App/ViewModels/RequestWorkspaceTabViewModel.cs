@@ -101,6 +101,16 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     [ObservableProperty]
     private int httpEditorViewIndex;
 
+    // 只随当前标签驻留内存，不属于要保存或发送的请求配置。
+    internal double DocumentScrollY { get; set; }
+    internal event Action? DocumentPositionReset;
+
+    private void ResetDocumentPosition()
+    {
+        DocumentScrollY = 0;
+        DocumentPositionReset?.Invoke();
+    }
+
     [ObservableProperty]
     private bool isActive;
 
@@ -163,6 +173,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
             EditingInterfaceId = string.Empty;
             EditingCaseId = string.Empty;
             HttpEditorViewIndex = 0;
+            ResetDocumentPosition();
             ConfigTab.Reset();
             ResponseSection.Reset();
         });
@@ -186,6 +197,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
             EditingInterfaceId = string.Empty;
             EditingCaseId = string.Empty;
             HttpEditorViewIndex = 0;
+            ResetDocumentPosition();
             ConfigTab.Reset();
             ResponseSection.Reset();
         });
@@ -209,6 +221,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
             EditingInterfaceId = string.Empty;
             EditingCaseId = string.Empty;
             HttpEditorViewIndex = 0;
+            ResetDocumentPosition();
             ConfigTab.Reset();
             ResponseSection.Reset();
         });
@@ -233,6 +246,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
             EditingInterfaceId = string.Empty;
             EditingCaseId = string.Empty;
             HttpEditorViewIndex = 0;
+            ResetDocumentPosition();
             ConfigTab.Reset();
             ResponseSection.Reset();
         });
@@ -249,6 +263,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         {
             if (!isSameRequest)
             {
+                ResetDocumentPosition();
                 ResponseSection.Reset();
             }
 
@@ -325,6 +340,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         IsDetailReady = true;
         RunWithBulkStateMutation(() =>
         {
+            ResetDocumentPosition();
             ApplySnapshotCore(snapshot);
             if (useGeneratedName) ConfigTab.RequestName = string.Empty;
         });
