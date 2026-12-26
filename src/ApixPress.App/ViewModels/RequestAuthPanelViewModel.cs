@@ -29,7 +29,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
         _projectId = projectId;
         OpenRootCommand = new AsyncRelayCommand(openRootAsync);
         selectedMode = isHttpInterface ? Inherit : None;
-        InheritedStatus = "正在读取接口根认证…";
+        RootStatus = "正在读取接口根认证…";
     }
 
     public IReadOnlyList<string> Modes { get; } = ["继承接口根认证", "无自动认证", "Bearer Token", "Basic Auth", "API Key"];
@@ -56,7 +56,16 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     private bool showCredential;
 
     [ObservableProperty]
-    private string inheritedStatus;
+    [NotifyPropertyChangedFor(nameof(InheritedStatus))]
+    private string rootStatus = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InheritedStatus))]
+    private int manualAuthorizationRow;
+
+    public string InheritedStatus => ManualAuthorizationRow > 0
+        ? $"Headers 第 {ManualAuthorizationRow} 行 Authorization 优先，已覆盖 {RootStatus}"
+        : RootStatus;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasApiKeyNameError), nameof(HasCredentialError), nameof(HasModeError))]
@@ -188,7 +197,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     {
         var request = ++_inheritanceRequest;
         InheritedMode = null;
-        InheritedStatus = "正在读取接口根认证…";
+        RootStatus = "正在读取接口根认证…";
         string status;
         string? mode = null;
         try
@@ -210,7 +219,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
         if (request == _inheritanceRequest)
         {
             InheritedMode = mode;
-            InheritedStatus = status;
+            RootStatus = status;
         }
     }
 }

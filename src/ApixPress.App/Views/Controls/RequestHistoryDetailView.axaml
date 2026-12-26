@@ -313,20 +313,20 @@
                       Classes.HttpResponseNoticeDanger="{Binding HistoryPanel.SelectedResponseSection.IsNoticeDanger}"
                       Classes.HttpResponseNoticeWarning="{Binding HistoryPanel.SelectedResponseSection.IsNoticeWarning}"
                       IsVisible="{Binding HistoryPanel.SelectedResponseSection.ShowResponseNotice}">
-                <StackPanel Orientation="Horizontal"
-                            Spacing="{StaticResource Space.2}">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
                   <TextBlock Classes="HttpResponseNoticeTitle"
                              Text="{Binding HistoryPanel.SelectedResponseSection.ResponseNoticeTitle}" />
-                  <SelectableTextBlock Classes="CaptionText HttpResponseNoticeText"
-                                       VerticalAlignment="Center"
-                                       Text="{Binding HistoryPanel.SelectedResponseSection.ResponseNoticeText}"
-                                       TextTrimming="CharacterEllipsis" />
-                  <Button Classes="HttpResponseNoticeRetryButton"
+                  <ScrollViewer Grid.Column="1" MaxHeight="64" VerticalAlignment="Center"
+                                HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <SelectableTextBlock Classes="CaptionText HttpResponseNoticeText" TextWrapping="Wrap"
+                                         Text="{Binding HistoryPanel.SelectedResponseSection.ResponseNoticeText}" />
+                  </ScrollViewer>
+                  <Button Grid.Column="2" Classes="HttpResponseNoticeRetryButton"
                           Content="重试"
                           IsVisible="{Binding HistoryPanel.SelectedResponseSection.CanRetryRequest}"
                           Command="{Binding ResendHistoryRequestCommand}"
                           CommandParameter="{Binding HistoryPanel.SelectedHistoryItem}" />
-                </StackPanel>
+                </Grid>
               </Border>
 
               <TabControl Grid.Row="3"

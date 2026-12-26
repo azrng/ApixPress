@@ -3,7 +3,7 @@ doc_id: REQ-003
 doc_type: requirement
 module: request
 status: approved
-last_updated: 2026-12-12
+last_updated: 2026-12-26
 source: 原 doc/requirement.md §13（迁移）
 related_docs:
   design: ../design/request-fidelity.md
@@ -15,7 +15,7 @@ related_docs:
 ## 13.1 目标与范围
 
 - URL 已有 query 按原顺序与编码语义发送，支持重复参数名、`+` 空格编码、无值参数
-- 参数编辑区 query 允许同名重复，按列表顺序追加，不覆盖 URL 已有同名参数
+- Query 页按原顺序列出 URL 自带参数和最终发送地址。表格默认按行追加，允许重复键。启用行勾选「替换同名」时，先移除 URL 中解码后与该行键名相同的项，区分大小写，再按表格顺序追加全部启用行。禁用行不参与替换。
 - Header 支持启停；停用不发送，状态在编辑/保存/加载/发送间一致
 - Swagger / OpenAPI 导入时，Query、Header 和 Path 的说明优先取参数的 `description`，其次取 `schema.description`，支持文档内的参数引用。说明随请求保存、复制和恢复，不参与 HTTP 发送。
 - 再次同步时按参数位置和名称匹配，Header 名忽略大小写，同名重复行按顺序匹配。未修改的说明跟随文档更新，文档缺少说明时保留原文。手动改写或清空后保存的说明优先。复制的接口独立保存，不跟随原接口同步。

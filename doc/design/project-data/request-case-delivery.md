@@ -3,7 +3,7 @@ doc_id: DES-T077
 doc_type: design
 module: project-data
 status: implemented
-last_updated: 2026-12-12
+last_updated: 2026-12-26
 requirement_doc: ../../requirements/project-data/request-case-delivery.md
 contract_doc: ../../contracts/project-data/request-case-delivery.md
 ---
@@ -62,7 +62,7 @@ RequestCaseDeliveryPackage
 1. 选中接口时收集接口定义；是否包含其下用例由请求用例选择状态决定。
 2. 选中请求用例时自动选中并收集父接口；父接口在摘要中标记为“自动附带”。
 3. 收集阶段校验每个请求用例的父接口和快照；缺父接口立即形成孤儿项并阻止导出。
-4. 环境按当前项目全部环境收集，保留前置 URL、环境名、变量名和值、启用状态和活动标记；环境不绑定到单个请求 URL。
+4. 按项目收集所有环境的前置 URL、名称、变量名、启用状态和活动标记。环境值默认全不选，单独勾选才写入该环境的全部变量值。清空选择时同时清除环境勾选。导入未带值的环境时，在更新事务中读取旧值，按目标环境 ID 和变量名保留同名值。新增变量留空，另存不复制原环境值。
 5. 所有集合按来源 ID、目录路径、方法和名称稳定排序，摘要显示接口、用例、环境和变量数量。
 
 ### 4.3 导入预览

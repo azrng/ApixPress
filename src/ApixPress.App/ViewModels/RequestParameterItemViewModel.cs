@@ -21,6 +21,9 @@ public partial class RequestParameterItemViewModel : ViewModelBase
     private bool isRequired;
 
     [ObservableProperty]
+    private bool replaceExisting;
+
+    [ObservableProperty]
     private bool isEnabled = true;
 
     [ObservableProperty]

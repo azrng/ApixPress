@@ -4,6 +4,7 @@ using ApixPress.App.Helpers;
 using ApixPress.App.Messages;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Interfaces;
+using ApixPress.App.Services.Implementations;
 using ApixPress.App.ViewModels.Base;
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
@@ -55,12 +56,59 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         _openQuickRequestSaveDialog = openQuickRequestSaveDialog;
         _hostContext = hostContext;
         _workspace.WorkspaceTabs.CollectionChanged += OnWorkspaceTabsChanged;
+        _environmentPanel.SelectedEnvironmentChanged += OnEnvironmentChanged;
+        _environmentPanel.SelectedBaseUrlChanged += RevalidateAuth;
     }
 
     protected override void DisposeManaged()
     {
         _workspace.WorkspaceTabs.CollectionChanged -= OnWorkspaceTabsChanged;
+        _environmentPanel.SelectedEnvironmentChanged -= OnEnvironmentChanged;
+        _environmentPanel.SelectedBaseUrlChanged -= RevalidateAuth;
         CancellationTokenSourceHelper.CancelAndDispose(ref _lifetimeCancellationTokenSource);
+    }
+
+    private void OnEnvironmentChanged(ProjectEnvironmentItemViewModel? _) => RevalidateAuth();
+
+    // 保存或切换环境后只复核已有错误，不重发请求，也不改变当前标签。
+    private async void RevalidateAuth()
+    {
+        var pending = _workspace.WorkspaceTabs
+            .Where(tab => tab.ConfigTab.AuthPanel is { ValidationMessage.Length: > 0 }).ToList();
+        if (pending.Count == 0 || _lifetimeCancellationTokenSource is null) return;
+
+        var token = _lifetimeCancellationTokenSource.Token;
+        foreach (var tab in pending)
+        {
+            var auth = tab.ConfigTab.AuthPanel!;
+            try
+            {
+                var root = auth.IsInherited ? await _interfaceRoot.ReadSavedAuthAsync(token) : null;
+                if (token.IsCancellationRequested || !_workspace.WorkspaceTabs.Contains(tab)
+                    || auth.ValidationMessage.Length == 0 || auth.IsInherited != (root is not null)) continue;
+                var variables = new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
+                var baseUrl = RequestExecutionService.ReplaceVariables(_workspaceContext.GetCurrentBaseUrl(), variables);
+                if (baseUrl.Length > 0) variables["baseUrl"] = baseUrl;
+                var snapshot = tab.BuildSnapshot();
+                var url = RequestExecutionService.BuildUrl(snapshot, baseUrl, variables);
+                RequestAuthResolver.Resolve(snapshot, new RequestAuthExecutionContext
+                {
+                    InterfaceRoot = root,
+                    TemporaryCredential = auth.HasTemporaryCredential ? auth.Credential : string.Empty
+                }, variables, url);
+                auth.ValidationMessage = string.Empty;
+            }
+            catch (RequestAuthValidationException error)
+            {
+                auth.FocusApiKeyName = error.FocusApiKeyName;
+                auth.ValidationMessage = error.Message;
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            catch (Exception)
+            {
+                // 地址未填或配置暂时不可用时，保留原提示，待下次发送完整校验。
+            }
+        }
     }
 
     private void OnWorkspaceTabsChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -89,11 +137,18 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             return;
         }
 
+        if (!workspaceTab.IsDetailReady)
+        {
+            _hostContext.Messenger.Send(new StatusMessageRequest("请求详情尚未就绪，请稍后重试或重新打开请求。"));
+            return;
+        }
+
         // 命令允许跨标签并发，同一标签仍只允许一个在途请求。
         if (workspaceTab.ResponseSection.IsLoading) return;
 
         if (string.IsNullOrWhiteSpace(workspaceTab.RequestUrl))
         {
+            workspaceTab.ResponseSection.MarkNotSent();
             workspaceTab.UrlValidationMessage = "请输入请求地址。";
             _hostContext.Messenger.Send(new StatusMessageRequest("请输入请求地址。"));
             _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
@@ -102,6 +157,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
 
         if (workspaceTab.IsQuickRequestTab && !HasAbsoluteHttpUrl(workspaceTab.RequestUrl))
         {
+            workspaceTab.ResponseSection.MarkNotSent();
             workspaceTab.UrlValidationMessage = "请输入 http:// 或 https:// 开头的完整地址。";
             _hostContext.Messenger.Send(new StatusMessageRequest("快捷请求仅支持完整地址，请输入 http:// 或 https:// 开头的 URL。"));
             _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
@@ -112,6 +168,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         if (missingPathParameter is not null)
         {
             var message = $"请填写路径参数“{missingPathParameter}”。";
+            workspaceTab.ResponseSection.MarkNotSent();
             workspaceTab.UrlValidationMessage = message;
             _hostContext.Messenger.Send(new StatusMessageRequest(message));
             _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
@@ -155,11 +212,23 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             var result = await _requestExecutionService.SendAsync(snapshot, environment, new RequestAuthExecutionContext
             {
                 InterfaceRoot = root,
+                ConfirmCredentialTargetAsync = async (origin, target, source) =>
+                {
+                    var prompt = new CredentialTargetViewModel(environment.Name, origin, target, source);
+                    var result = await _hostContext.DialogService.ShowDialogAsync<Views.Controls.CredentialTargetView>(
+                        prompt, "跨环境发送确认");
+                    return result == Ursa.Controls.DialogResult.OK;
+                },
                 TemporaryCredential = temporaryCredential
             }, ReportHeadersAsync, cancellationToken);
             // 取消或标签关闭时，尚未交给响应区的临时文件也要立即释放。
             using var pendingResponse = result.Data;
             cancellationToken.ThrowIfCancellationRequested();
+            if (result.Code == "request_target_cancelled")
+            {
+                cancellationTokenSource.Cancel();
+                return;
+            }
             if (result.Code is "request_auth_invalid" or "request_auth_key_invalid")
             {
                 ShowAuthError(workspaceTab, result.Message, result.Code == "request_auth_key_invalid");
@@ -250,6 +319,8 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             return;
         }
 
+        if (!workspaceTab.IsDetailReady) return;
+
         if (workspaceTab.IsHttpInterfaceTab)
         {
             if (!string.IsNullOrWhiteSpace(workspaceTab.EditingCaseId))
@@ -287,7 +358,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
     private void SaveQuickRequestAs()
     {
         var tab = _workspaceContext.GetActiveWorkspaceTab();
-        if (tab is not { IsQuickRequestTab: true }) return;
+        if (tab is not { IsQuickRequestTab: true, IsDetailReady: true }) return;
         if (!HasAbsoluteHttpUrl(tab.RequestUrl))
         {
             tab.UrlValidationMessage = "请输入 http:// 或 https:// 开头的完整地址。";
@@ -305,7 +376,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         }
 
         var quickRequest = _workspaceContext.GetActiveWorkspaceTab();
-        if (quickRequest is null || !quickRequest.IsQuickRequestTab)
+        if (quickRequest is not { IsQuickRequestTab: true, IsDetailReady: true })
         {
             return;
         }
@@ -327,6 +398,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
 
     public async Task<bool> SaveQuickRequestAsync(RequestWorkspaceTabViewModel workspaceTab, string? requestNameOverride = null, bool saveAsNew = false)
     {
+        if (!workspaceTab.IsDetailReady) return false;
         if (!HasAbsoluteHttpUrl(workspaceTab.RequestUrl))
         {
             _hostContext.Messenger.Send(new StatusMessageRequest("快捷请求仅支持完整地址，请输入 http:// 或 https:// 开头的 URL。"));
@@ -395,7 +467,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         RequestWorkspaceTabViewModel workspaceTab,
         string? caseNameOverride)
     {
-        if (IsDisposed || !workspaceTab.IsHttpInterfaceTab)
+        if (IsDisposed || !workspaceTab.IsHttpInterfaceTab || !workspaceTab.IsDetailReady)
         {
             return false;
         }
@@ -406,7 +478,8 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         var isUpdatingExistingCase = !string.IsNullOrWhiteSpace(workspaceTab.EditingCaseId);
         var savedParentInterface = false;
         RequestCaseDto? savedInterface = null;
-        if (!isUpdatingExistingCase)
+        // 只有首次建用例才需要同时创建父接口。已有接口的修改须通过「保存」单独提交。
+        if (!isUpdatingExistingCase && string.IsNullOrWhiteSpace(workspaceTab.EditingInterfaceId))
         {
             savedInterface = await EnsureHttpInterfaceSavedAsync(workspaceTab, reloadAfterSave: false);
             if (savedInterface is null)
@@ -544,9 +617,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             return caseNameOverride.Trim();
         }
 
-        return string.IsNullOrWhiteSpace(workspaceTab.HttpCaseName)
-            ? "成功"
-            : workspaceTab.HttpCaseName.Trim();
+        return workspaceTab.SuggestedCaseName;
     }
 
     internal static bool HasAbsoluteHttpUrl(string? value)

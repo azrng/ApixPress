@@ -40,7 +40,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     private bool _showSaveHttpCaseAction;
     private bool _isEditingHttpCase;
     private string _currentHttpCaseContextText = "接口模式";
-    private string _currentHttpSaveStateText = "已保存";
+    private string _currentHttpSaveStateText = "新建";
+    private bool _isNewHttpInterface;
     private bool _hasCurrentHttpUnsavedChanges;
     private string _currentEditorBaseUrlCaption = string.Empty;
     private bool _hasResolvedRequestPreview;
@@ -117,6 +118,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     public bool ShowSaveHttpCaseAction => _showSaveHttpCaseAction;
     public bool IsEditingHttpCase => _isEditingHttpCase;
     public string CurrentHttpCaseContextText => _currentHttpCaseContextText;
+    public bool IsNewHttpInterface => _isNewHttpInterface;
     public string CurrentHttpSaveStateText => _currentHttpSaveStateText;
     public bool HasCurrentHttpUnsavedChanges => _hasCurrentHttpUnsavedChanges;
     public string CurrentEditorBaseUrlCaption => _currentEditorBaseUrlCaption;
@@ -194,7 +196,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
 
     public string CurrentHttpCaseName
     {
-        get => ActiveWorkspaceTab?.HttpCaseName ?? "成功";
+        get => string.IsNullOrWhiteSpace(ActiveWorkspaceTab?.HttpCaseName) ? "未创建用例" : ActiveWorkspaceTab.HttpCaseName;
         set
         {
             if (ActiveWorkspaceTab is null || ActiveWorkspaceTab.HttpCaseName == value)
@@ -771,7 +773,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
                 Url = workspace.RequestUrl,
                 QueryParameters = workspace.ConfigTab.QueryParameters.Select(item => new RequestKeyValueDto
                 {
-                    Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled
+                    Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled, ReplaceExisting = item.ReplaceExisting
                 }).ToList(),
                 PathParameters = workspace.ConfigTab.PathParameters.Select(item => new RequestKeyValueDto
                 {
@@ -850,8 +852,12 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     {
         workspace ??= ActiveWorkspaceTab;
         var hasCurrentHttpUnsavedChanges = _isHttpInterfaceEditor && workspace?.HasUnsavedChanges == true;
-        SetComputedProperty(ref _currentHttpSaveStateText,
-            hasCurrentHttpUnsavedChanges ? "有未保存修改" : "已保存",
+        var isNew = string.IsNullOrEmpty(workspace?.EditingInterfaceId) && string.IsNullOrEmpty(workspace?.EditingCaseId);
+        SetComputedProperty(ref _isNewHttpInterface, isNew && !hasCurrentHttpUnsavedChanges, nameof(IsNewHttpInterface));
+        var state = isNew
+            ? (hasCurrentHttpUnsavedChanges ? "未保存" : "新建")
+            : (hasCurrentHttpUnsavedChanges ? "有未保存修改" : "已保存");
+        SetComputedProperty(ref _currentHttpSaveStateText, state,
             nameof(CurrentHttpSaveStateText));
         SetComputedProperty(ref _hasCurrentHttpUnsavedChanges,
             hasCurrentHttpUnsavedChanges,
@@ -860,6 +866,9 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
 
     private string ResolveCurrentEditorBaseUrlCaption()
     {
+        if (ProjectRequestWorkflowViewModel.HasAbsoluteHttpUrl(RequestUrl))
+            return "完整地址";
+
         if (_isHttpInterfaceEditor)
         {
             return string.IsNullOrWhiteSpace(_workspaceContext.GetCurrentBaseUrl())

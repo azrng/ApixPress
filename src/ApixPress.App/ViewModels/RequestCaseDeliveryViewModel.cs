@@ -42,6 +42,7 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
         _dialogService = dialogService;
     }
 
+    public ObservableCollection<RequestCaseDeliveryItemViewModel> Environments { get; } = [];
     public ObservableCollection<RequestCaseDeliveryItemViewModel> Interfaces { get; } = [];
     public ObservableCollection<RequestCaseDeliveryItemViewModel> RequestCases { get; } = [];
     public ObservableCollection<RequestCaseDeliveryPreviewItemViewModel> PreviewItems { get; } = [];
@@ -176,6 +177,7 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
                     ProjectId = _projectId,
                     ProjectName = project.Name,
                     OutputFilePath = path,
+                    IncludeValuesForEnvironmentIds = Environments.Where(item => item.IsSelected).Select(item => item.Id).ToHashSet(),
                     SelectedInterfaceIds = Interfaces.Where(item => item.IsSelected).Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase),
                     SelectedRequestCaseIds = RequestCases.Where(item => item.IsSelected).Select(item => item.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)
                 }, CancellationToken.None);
@@ -256,6 +258,7 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
     [RelayCommand]
     private void ClearSelection()
     {
+        foreach (var environment in Environments) environment.IsSelected = false;
         foreach (var item in Interfaces.Concat(RequestCases))
         {
             item.IsSelected = false;
@@ -297,6 +300,9 @@ public partial class RequestCaseDeliveryViewModel : ViewModelBase, IDialogContex
 
     private void LoadCandidates(RequestCaseDeliveryOptionsDto options)
     {
+        Environments.Clear();
+        foreach (var env in options.Environments)
+            Environments.Add(new RequestCaseDeliveryItemViewModel { Id = env.Id, Name = env.Name });
         Interfaces.Clear();
         RequestCases.Clear();
         foreach (var item in options.Interfaces)

@@ -2154,7 +2154,7 @@ public sealed partial class ProjectTabViewModelTests
 
         Assert.False(viewModel.ResponseSection.IsLoading);
         Assert.False(viewModel.ResponseSection.HasResponse);
-        Assert.Equal("请求已取消", viewModel.ResponseSection.PlaceholderTitle);
+        Assert.Equal("本次已取消", viewModel.ResponseSection.PlaceholderTitle);
         Assert.Equal("已取消当前请求。", viewModel.StatusMessage);
     }
 
@@ -2326,6 +2326,60 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Fact]
+    public async Task SavingEnvironment_ShouldRevalidateAuthWithoutSendingOrIgnoringHeaderConflict()
+    {
+        using var vm = CreateViewModel(new FakeApiWorkspaceService());
+        await vm.InitializeAsync();
+        vm.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        vm.Editor.RequestUrl = "/jwt/protected";
+        var auth = vm.ConfigTab.AuthPanel!;
+        var manual = new RequestParameterItemViewModel { Name = "authorization", Value = "Bearer demo" };
+        vm.ConfigTab.Headers.Add(manual);
+        Assert.Contains("第 1 行", auth.InheritedStatus);
+        manual.IsEnabled = false;
+        Assert.DoesNotContain("第 1 行", auth.InheritedStatus);
+        auth.SelectedMode = RequestAuthPanelViewModel.Bearer;
+        auth.Credential = "{{audit_token}}";
+        auth.ValidationMessage = "当前环境缺少变量 audit_token。";
+        var env = vm.EnvironmentPanel.SelectedEnvironment!;
+        env.Variables.Add(new EnvironmentVariableItemViewModel { Key = "audit_token", Value = "demo" });
+        Assert.True(await vm.EnvironmentPanel.SaveEnvironmentCoreAsync(env));
+        Assert.Empty(auth.ValidationMessage);
+        manual.IsEnabled = true;
+        auth.ValidationMessage = "冲突";
+        Assert.True(await vm.EnvironmentPanel.SaveEnvironmentCoreAsync(env));
+        Assert.Contains("Authorization", auth.ValidationMessage);
+        Assert.Empty(vm.RequestHistory);
+    }
+
+    [Fact]
+    public async Task CreatingCaseForSavedInterface_ShouldKeepParentAndSuggestNeutralName()
+    {
+        var service = new FakeRequestCaseService();
+        using var vm = CreateViewModel(new FakeApiWorkspaceService(), service);
+        await vm.InitializeAsync();
+        vm.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        Assert.Equal("新建", vm.Editor.CurrentHttpSaveStateText);
+        Assert.Equal("未创建用例", vm.Editor.CurrentHttpCaseName);
+        vm.Editor.RequestUrl = "/jwt/protected";
+        Assert.Equal("未保存", vm.Editor.CurrentHttpSaveStateText);
+        await vm.Workflow.SaveCurrentEditorAsync();
+        Assert.Equal("已保存", vm.Editor.CurrentHttpSaveStateText);
+
+        vm.Editor.SelectedMethod = "POST";
+        vm.Editor.RequestUrl = "/post?debug=true";
+        Assert.Equal("POST /post", vm.ActiveWorkspaceTab!.SuggestedCaseName);
+        Assert.True(await vm.Workflow.SaveHttpCaseNamedAsync(vm.ActiveWorkspaceTab, "反向用例"));
+        var parent = Assert.Single(service.Cases, item => item.EntryType == ProjectTabRequestEntryTypes.HttpInterface);
+        var child = Assert.Single(service.Cases, item => item.EntryType == ProjectTabRequestEntryTypes.HttpCase);
+        Assert.Equal(parent.Id, child.ParentId);
+        Assert.Equal("/jwt/protected", parent.RequestSnapshot.Url);
+        Assert.Equal("GET", parent.RequestSnapshot.Method);
+        Assert.Equal("/post?debug=true", child.RequestSnapshot.Url);
+        Assert.Equal("反向用例", vm.ActiveWorkspaceTab.SuggestedCaseName);
+    }
+
+    [Fact]
     public async Task UseCasesPanel_ShouldShowOnlyCurrentInterfaceCasesAndLoadSelectedCase()
     {
         var requestCaseService = new FakeRequestCaseService();
@@ -2458,7 +2512,8 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal(0, requestCaseService.GetDetailCallCount);
 
         await viewModel.Catalog.LoadWorkspaceItem(interfaceItem);
-        await WaitUntilAsync(() => requestCaseService.GetDetailCallCount == 1);
+        await WaitUntilAsync(() => viewModel.ActiveWorkspaceTab?.IsDetailReady == true);
+        Assert.Equal(1, requestCaseService.GetDetailCallCount);
 
         Assert.Equal(BodyModes.RawJson, viewModel.ActiveWorkspaceTab!.ConfigTab.SelectedBodyMode);
         Assert.Equal("{\"customerId\":1,\"amount\":128}", viewModel.ActiveWorkspaceTab.ConfigTab.RequestBody);

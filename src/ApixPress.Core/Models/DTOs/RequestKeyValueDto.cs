@@ -4,6 +4,7 @@ public sealed class RequestKeyValueDto
 {
     public string Name { get; init; } = string.Empty;
     public string Value { get; init; } = string.Empty;
+    public bool ReplaceExisting { get; init; }
     public bool IsEnabled { get; init; } = true;
     public string Description { get; init; } = string.Empty;
 

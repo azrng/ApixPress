@@ -107,6 +107,29 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
 
             var finalUrl = BuildUrl(request, resolvedBaseUrl, activeVariables);
             auth = RequestAuthResolver.Resolve(request, authentication, activeVariables, finalUrl);
+            // 变量和路径已展开，用实际出站地址判定，确认前不创建带凭据的网络请求。
+            if (authentication?.ConfirmCredentialTargetAsync is { } confirm
+                && Uri.TryCreate(resolvedBaseUrl, UriKind.Absolute, out var origin)
+                && origin.Scheme is "http" or "https"
+                && Uri.TryCreate(finalUrl, UriKind.Absolute, out var target)
+                && (origin.Scheme != target.Scheme || origin.Port != target.Port
+                    || !string.Equals(origin.IdnHost, target.IdnHost, StringComparison.OrdinalIgnoreCase)))
+            {
+                var sources = new List<string>();
+                if (auth is not null)
+                    sources.Add(auth.Details.Source == "interfaceRoot" ? "接口根认证" : "请求认证");
+                foreach (var header in request.Headers.Where(h => h.IsEnabled))
+                {
+                    var name = header.Name.Trim();
+                    if (name.ToLowerInvariant() is "authorization" or "cookie" or "x-api-key" or "proxy-authorization"
+                        || header.Value.Contains("{{", StringComparison.Ordinal))
+                        sources.Add($"Headers · {name}");
+                }
+                if (sources.Count != 0 && !await confirm(origin.GetLeftPart(UriPartial.Authority),
+                        target.GetLeftPart(UriPartial.Path), string.Join("、", sources)))
+                    return ResultModel<ResponseSnapshotDto>.Failure("已取消跨环境发送。", "request_target_cancelled");
+                cancellationToken.ThrowIfCancellationRequested();
+            }
             var displayUrl = finalUrl;
             if (auth is { Details.Location: "query" })
             {
@@ -585,8 +608,16 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             return url;
         }
 
-        var appendedQuery = string.Join("&", explicitParameters.Select(item =>
-            $"{Uri.EscapeDataString(item.Name)}={Uri.EscapeDataString(ReplaceVariables(item.Value, effectiveVariables))}"));
+        return MergeQuery(url, explicitParameters.Select(item =>
+            (item.Name, ReplaceVariables(item.Value, effectiveVariables), item.ReplaceExisting)));
+    }
+
+    internal static string MergeQuery(string url, IEnumerable<(string Name, string Value, bool ReplaceExisting)> parameters)
+    {
+        var rows = parameters.ToList();
+        if (rows.Count == 0) return url;
+        var appendedQuery = string.Join("&", rows.Select(item =>
+            $"{Uri.EscapeDataString(item.Name)}={Uri.EscapeDataString(item.Value)}"));
         var fragmentStart = url.IndexOf('#');
         var fragment = fragmentStart >= 0 ? url[fragmentStart..] : string.Empty;
         var urlWithoutFragment = fragmentStart >= 0 ? url[..fragmentStart] : url;
@@ -597,6 +628,14 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         }
 
         var existingQuery = urlWithoutFragment[(queryStart + 1)..];
+        // 替换只针对 URL 自带项，保留表格中的重复键及其他参数原始编码。
+        var replaced = rows.Where(row => row.ReplaceExisting).Select(row => row.Name).ToHashSet(StringComparer.Ordinal);
+        if (replaced.Count > 0)
+        {
+            existingQuery = string.Join("&", existingQuery.Split('&')
+                .Where(pair => !replaced.Contains(System.Net.WebUtility.UrlDecode(pair.Split('=', 2)[0]))));
+            urlWithoutFragment = urlWithoutFragment[..(queryStart + 1)] + existingQuery;
+        }
         var separator = string.IsNullOrEmpty(existingQuery) || existingQuery.EndsWith('&') ? string.Empty : "&";
         return $"{urlWithoutFragment}{separator}{appendedQuery}{fragment}";
     }

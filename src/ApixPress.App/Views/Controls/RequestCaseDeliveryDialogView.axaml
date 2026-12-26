@@ -46,9 +46,20 @@
                     Command="{Binding ClearSelectionCommand}" />
           </StackPanel>
 
-          <TextBlock Grid.Row="1"
-                     Classes="CaptionText"
-                     Text="{Binding SelectedSummaryText}" />
+          <StackPanel Grid.Row="1" Spacing="{StaticResource Space.1}">
+            <TextBlock Classes="CaptionText" Text="{Binding SelectedSummaryText}" />
+            <TextBlock Text="默认只交付环境配置和变量名。勾选后将包含该环境的全部变量值，可能含有密钥。" TextWrapping="Wrap" />
+            <ScrollViewer MaxHeight="90" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl ItemsSource="{Binding Environments}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:RequestCaseDeliveryItemViewModel">
+                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" Margin="{StaticResource Pad.1}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </StackPanel>
 
           <Grid Grid.Row="2" ColumnDefinitions="*,*" ColumnSpacing="{StaticResource Space.3}">
             <Border Classes="ProjectSettingsBasicCard">

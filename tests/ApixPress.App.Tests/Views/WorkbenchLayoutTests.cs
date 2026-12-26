@@ -47,11 +47,12 @@ public sealed class WorkbenchLayoutTests
             .ToArray();
 
         Assert.Equal(3, rowDefinitions.Length);
-        Assert.Equal("Auto", rowDefinitions[0].Attribute("Height")?.Value);
+        Assert.Equal("*", rowDefinitions[0].Attribute("Height")?.Value);
         Assert.Equal("170", rowDefinitions[0].Attribute("MinHeight")?.Value);
         Assert.Equal("{Binding ConfigTab.ConfigPanelMaxHeight}", rowDefinitions[0].Attribute("MaxHeight")?.Value);
         Assert.Equal("6", rowDefinitions[1].Attribute("Height")?.Value);
         Assert.Equal("*", rowDefinitions[2].Attribute("Height")?.Value);
+        Assert.Equal("332", rowDefinitions[2].Attribute("MinHeight")?.Value);
     }
 
     [Theory]

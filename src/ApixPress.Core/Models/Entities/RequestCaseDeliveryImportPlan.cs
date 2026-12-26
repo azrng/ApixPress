@@ -12,5 +12,6 @@ public sealed class RequestCaseDeliveryImportPlan
     public IReadOnlyList<EnvironmentVariableEntity> Variables { get; init; } = [];
     public IReadOnlyList<string> EndpointIdsToDelete { get; init; } = [];
     public IReadOnlyList<string> DocumentIdsToDelete { get; init; } = [];
+    public IReadOnlySet<string> EnvironmentIdsToPreserveValues { get; init; } = new HashSet<string>();
     public IReadOnlyList<string> EnvironmentIdsToClearVariables { get; init; } = [];
 }

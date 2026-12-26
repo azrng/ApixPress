@@ -3,7 +3,7 @@ doc_id: CON-T077
 doc_type: contract
 module: project-data
 status: implemented
-last_updated: 2026-12-12
+last_updated: 2026-12-26
 design_doc: ../../design/project-data/request-case-delivery.md
 requirement_doc: ../../requirements/project-data/request-case-delivery.md
 ---
@@ -24,7 +24,7 @@ requirement_doc: ../../requirements/project-data/request-case-delivery.md
 | `source` | 来源项目元信息 | 至少包含项目来源 ID、名称和产品标识 |
 | `interfaces` | 接口定义集合 | 至少包含被选接口和自动附带父接口 |
 | `requestCases` | 请求用例集合 | 每条必须引用同包接口来源 ID |
-| `environments` | 环境与变量集合 | 包含前置 URL、环境名、变量名和值、启用和活动标记 |
+| `environments` | 环境与变量集合 | 包含前置 URL、环境名、变量名、启用和活动标记。仅勾选的环境写入变量值，其他环境的 `value` 为空字符串 |
 
 不提供响应历史、测试结果、报告或目标数据库 ID 字段。
 
@@ -33,6 +33,7 @@ requirement_doc: ../../requirements/project-data/request-case-delivery.md
 - `source.projectId` 与实体 `sourceId` 组成来源键，作为跨项目导入和重复导入识别依据。
 - `interfaces[].sourceId` 是接口来源 ID；接口改名不改变该值。
 - `requestCases[].sourceId` 是请求用例来源 ID；`parentInterfaceSourceId` 必须匹配 `interfaces[].sourceId`。
+- `environments[].includesVariableValues` 为 `false` 时，更新环境保留目标内同名变量值，新变量留空。为 `true` 或旧版包缺少标记时，使用包内值，包含显式空字符串。该标记仅控制变量值，变量定义和启用状态仍按包更新。
 - `environments[].sourceId` 是环境来源 ID；变量通过所属环境来源 ID和变量名关联。
 - 导入阶段生成新的目标数据库 ID；包内来源 ID不直接写入目标数据库的主键或外键。
 

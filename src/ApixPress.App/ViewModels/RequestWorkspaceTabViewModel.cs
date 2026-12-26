@@ -72,7 +72,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     private string interfaceFolderPath = DefaultInterfaceFolderPath;
 
     [ObservableProperty]
-    private string httpCaseName = "成功";
+    private string httpCaseName = string.Empty;
 
     [ObservableProperty]
     private string sourceEndpointId = string.Empty;
@@ -128,6 +128,9 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     public bool ShowMethodBadge => IsHttpInterfaceTab;
     public string MethodBadgeText => SelectedMethod;
     public bool CanCloseFromTab => !IsPinned;
+    [ObservableProperty]
+    private bool isDetailReady = true;
+
     public bool HasUnsavedChanges => _hasUnsavedChanges;
     public bool ShowUnsavedChanges => HasUnsavedChanges;
     public bool CanReuseForWorkspaceNavigation => !IsPinned && !IsLandingTab && !IsInterfaceRootTab && !HasUnsavedChanges;
@@ -148,11 +151,12 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         RunWithBulkStateMutation(() =>
         {
             EntryType = WorkspaceEntryTypes.Landing;
+            IsDetailReady = true;
             ConfigTab.AuthPanel?.ApplySnapshot(null, isHttpInterface: false);
             SelectedMethod = "GET";
             RequestUrl = string.Empty;
             InterfaceFolderPath = DefaultInterfaceFolderPath;
-            HttpCaseName = "成功";
+            HttpCaseName = string.Empty;
             SourceEndpointId = string.Empty;
             EditingQuickRequestId = string.Empty;
             EditingInterfaceId = string.Empty;
@@ -170,11 +174,12 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         RunWithBulkStateMutation(() =>
         {
             EntryType = WorkspaceEntryTypes.QuickRequest;
+            IsDetailReady = true;
             ConfigTab.AuthPanel?.ApplySnapshot(null, isHttpInterface: false);
             SelectedMethod = "GET";
             RequestUrl = string.Empty;
             InterfaceFolderPath = DefaultInterfaceFolderPath;
-            HttpCaseName = "成功";
+            HttpCaseName = string.Empty;
             SourceEndpointId = string.Empty;
             EditingQuickRequestId = string.Empty;
             EditingInterfaceId = string.Empty;
@@ -192,11 +197,12 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         RunWithBulkStateMutation(() =>
         {
             EntryType = WorkspaceEntryTypes.InterfaceRoot;
+            IsDetailReady = true;
             ConfigTab.AuthPanel?.ApplySnapshot(null, isHttpInterface: false);
             SelectedMethod = "GET";
             RequestUrl = string.Empty;
             InterfaceFolderPath = DefaultInterfaceFolderPath;
-            HttpCaseName = "成功";
+            HttpCaseName = string.Empty;
             SourceEndpointId = string.Empty;
             EditingQuickRequestId = string.Empty;
             EditingInterfaceId = string.Empty;
@@ -215,11 +221,12 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         RunWithBulkStateMutation(() =>
         {
             EntryType = WorkspaceEntryTypes.HttpInterface;
+            IsDetailReady = true;
             ConfigTab.AuthPanel?.ApplySnapshot(null, isHttpInterface: true);
             SelectedMethod = "GET";
             RequestUrl = string.Empty;
             InterfaceFolderPath = ProjectWorkspaceTreeBuilder.NormalizeFolderPath(folderPath ?? string.Empty);
-            HttpCaseName = "成功";
+            HttpCaseName = string.Empty;
             SourceEndpointId = string.Empty;
             EditingQuickRequestId = string.Empty;
             EditingInterfaceId = string.Empty;
@@ -232,9 +239,11 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         MarkCleanState();
     }
 
-    public void ApplySavedRequest(RequestCaseDto source, RequestCaseDto? parentInterface = null)
+    public void ApplySavedRequest(RequestCaseDto source, RequestCaseDto? parentInterface = null, string? latestCaseName = null)
     {
         var isSameRequest = IsSameSavedRequest(source);
+        // 从摘要切到详情时，快照及干净状态全部回填完成后才能放开发送。
+        if (!source.HasLoadedDetail) IsDetailReady = false;
         RunWithBulkStateMutation(() =>
         {
             if (!isSameRequest)
@@ -251,7 +260,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
                     EditingQuickRequestId = string.Empty;
                     SavedQuickRequestName = null;
                     InterfaceFolderPath = string.IsNullOrWhiteSpace(source.FolderPath) ? DefaultInterfaceFolderPath : source.FolderPath;
-                    HttpCaseName = "成功";
+                    HttpCaseName = latestCaseName ?? string.Empty;
                     SourceEndpointId = source.RequestSnapshot.EndpointId;
                     break;
                 case "http-case":
@@ -277,7 +286,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
                     EditingInterfaceId = string.Empty;
                     EditingCaseId = string.Empty;
                     InterfaceFolderPath = DefaultInterfaceFolderPath;
-                    HttpCaseName = "成功";
+                    HttpCaseName = string.Empty;
                     SourceEndpointId = source.RequestSnapshot.EndpointId;
                     break;
             }
@@ -290,6 +299,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         });
 
         MarkCleanState();
+        IsDetailReady = source.HasLoadedDetail;
     }
 
     private bool IsSameSavedRequest(RequestCaseDto source)
@@ -309,6 +319,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
 
     public void ApplySnapshot(RequestSnapshotDto snapshot)
     {
+        IsDetailReady = true;
         RunWithBulkStateMutation(() => ApplySnapshotCore(snapshot));
         MarkCleanState();
     }
@@ -494,6 +505,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
 
     partial void OnRequestUrlChanged(string value)
     {
+        ConfigTab.UpdateUrlQuery(value);
         ConfigTab.SynchronizePathParametersFromUrl(value);
         UrlValidationMessage = string.Empty;
         IsCloseDiscardPending = false;
@@ -509,6 +521,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
 
     partial void OnHttpCaseNameChanged(string value)
     {
+        OnPropertyChanged(nameof(TabDescription));
         IsCloseDiscardPending = false;
         MarkDirtyFromUserEdit();
     }
@@ -520,8 +533,30 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
         NotifyDirtyStateChanged();
     }
 
+    internal string SuggestedCaseName
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(EditingCaseId) && !string.IsNullOrWhiteSpace(HttpCaseName))
+                return HttpCaseName.Trim();
+
+            var path = RequestUrl.Split('?', '#')[0].Trim();
+            if (Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https")
+                path = uri.AbsolutePath;
+            return $"{SelectedMethod} {path}".Trim();
+        }
+    }
+
+    public bool HasTabDescription => IsHttpInterfaceTab || IsQuickRequestTab;
+
+    public string TabDescription => string.IsNullOrWhiteSpace(EditingCaseId)
+        ? $"{SelectedMethod} {RequestUrl}"
+        : $"{SelectedMethod} · {HttpCaseName} · {RequestUrl}";
+
     private void UpdateTabHeader()
     {
+        OnPropertyChanged(nameof(HasTabDescription));
+        OnPropertyChanged(nameof(TabDescription));
         HeaderText = EntryType switch
         {
             WorkspaceEntryTypes.Landing => "新建...",

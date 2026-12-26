@@ -12,11 +12,19 @@
           ColumnSpacing="{StaticResource Space.1}">
       <Border Grid.Column="0"
               Classes="ProjectWorkspaceTabViewport">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+        <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+                      SizeChanged="OnTabViewportSizeChanged"
                       VerticalScrollBarVisibility="Disabled">
-          <TabStrip Classes="ProjectWorkspaceEditorTabs"
+          <TabStrip x:Name="EditorTabs" Classes="ProjectWorkspaceEditorTabs"
+                    SelectionChanged="OnEditorSelectionChanged"
+                    SizeChanged="OnTabViewportSizeChanged"
                     ItemsSource="{Binding Workspace.VisibleWorkspaceTabs}"
                     SelectedItem="{Binding Workspace.ActiveWorkspaceTab, Mode=TwoWay}">
+            <TabStrip.ItemsPanel>
+              <ItemsPanelTemplate>
+                <StackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </TabStrip.ItemsPanel>
             <TabStrip.ItemTemplate>
               <DataTemplate x:DataType="vm:RequestWorkspaceTabViewModel">
                 <Border Classes="ProjectWorkspaceInnerTabCapsule">
@@ -163,10 +171,13 @@
                                   AutomationProperties.Name="{Binding HeaderText}">
                             <Grid ColumnDefinitions="*,Auto,16"
                                   ColumnSpacing="{StaticResource Space.2}">
-                              <TextBlock Classes="WorkspaceTabListItemText"
-                                         Text="{Binding HeaderText}"
-                                         ToolTip.Tip="{Binding HeaderText}"
-                                         TextTrimming="CharacterEllipsis" />
+                              <StackPanel VerticalAlignment="Center">
+                                <TextBlock Classes="WorkspaceTabListItemText" Text="{Binding HeaderText}"
+                                           ToolTip.Tip="{Binding HeaderText}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="CaptionText" Text="{Binding TabDescription}"
+                                           IsVisible="{Binding HasTabDescription}" ToolTip.Tip="{Binding TabDescription}"
+                                           TextTrimming="CharacterEllipsis" />
+                              </StackPanel>
                               <TextBlock Grid.Column="1"
                                          Classes="WorkspaceTabListUnsavedGlyph"
                                          IsVisible="{Binding ShowUnsavedChanges}"

@@ -7,6 +7,49 @@ namespace ApixPress.App.Tests.Repositories;
 
 public sealed partial class WorkspacePersistenceTests
 {
+    [Theory]
+    [InlineData(false, "ignored", "local", "")]
+    [InlineData(true, "", "", "")]
+    [InlineData(null, "legacy", "legacy", "legacy")]
+    public async Task DeliveryUpdate_ShouldDistinguishOmittedAndExplicitValues(
+        bool? includesValues, string incoming, string expected, string expectedNew)
+    {
+        using var data = new PackageWorkspace();
+        await data.InitializeAsync();
+        var package = new RequestCaseDeliveryPackageDto
+        {
+            Source = new() { ProjectId = data.SourceId, ProjectName = "来源" },
+            Environments =
+            [
+                new()
+                {
+                    SourceId = "qa", Name = "测试环境 QA", IncludesVariableValues = includesValues,
+                    Variables = [new() { Key = "token", Value = incoming, IsEnabled = true }]
+                }
+            ]
+        };
+        var json = System.Text.Json.JsonSerializer.SerializeToNode(package)!;
+        var env = json["Environments"]![0]!;
+        if (includesValues is null) env.AsObject().Remove("IncludesVariableValues");
+        await File.WriteAllTextAsync(data.Path, json.ToJsonString());
+        var first = await data.Service.ImportRequestCaseDeliveryAsync(data.TargetId, data.Path, [], default);
+        Assert.True(first.IsSuccess, first.Message);
+        var environments = await new ProjectEnvironmentRepository(data.Factory).GetByProjectAsync(data.TargetId, default);
+        var id = Assert.Single(environments, item => item.SourceId == "qa").Id;
+        var repository = new EnvironmentVariableRepository(data.Factory);
+        var token = Assert.Single(await repository.GetByEnvironmentAsync(id, default));
+        token.Value = "local";
+        await repository.UpsertAsync(token, default);
+
+        env["Variables"]!.AsArray().Add(new JsonObject { ["Key"] = "new_key", ["Value"] = incoming });
+        await File.WriteAllTextAsync(data.Path, json.ToJsonString());
+        var second = await data.Service.ImportRequestCaseDeliveryAsync(data.TargetId, data.Path, [], default);
+        Assert.True(second.IsSuccess, second.Message);
+        var values = await repository.GetByEnvironmentAsync(id, default);
+        Assert.Equal(expected, Assert.Single(values, item => item.Key == "token").Value);
+        Assert.Equal(expectedNew, Assert.Single(values, item => item.Key == "new_key").Value);
+    }
+
     [Fact]
     public async Task ProjectPackage_ShouldReuseOriginalRecordsWhenRestoringInPlace()
     {

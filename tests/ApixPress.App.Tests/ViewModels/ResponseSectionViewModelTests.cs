@@ -6,6 +6,30 @@ namespace ApixPress.App.Tests.ViewModels;
 
 public sealed class ResponseSectionViewModelTests
 {
+    [Theory]
+    [InlineData(401, "missing_token", "未通过认证")]
+    [InlineData(401, "token_expired", "凭据已过期")]
+    [InlineData(403, "forbidden", "权限不足")]
+    public void AuthError_ShouldExplainStatusAndLabelPreviousResult(int code, string error, string title)
+    {
+        var vm = new ResponseSectionViewModel();
+        var request = new RequestSnapshotDto { Url = "/jwt/protected" };
+        vm.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto
+        {
+            StatusCode = code, Content = "{\"error\":\"" + error + "\"}"
+        }), request);
+        Assert.Contains(title, vm.ResponseNoticeTitle);
+        vm.BeginLoading();
+        vm.EndLoading();
+        Assert.Equal("本次未发送", vm.ResponseNoticeTitle);
+        Assert.Contains(request.Url, vm.ResponseNoticeText);
+        vm.BeginLoading();
+        vm.EndLoading(wasCancelled: true);
+        Assert.Equal("本次已取消", vm.ResponseNoticeTitle);
+        vm.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new ResponseSnapshotDto { StatusCode = 200 }), request);
+        Assert.False(vm.ShowResponseNotice);
+    }
+
     [Fact]
     public void BeginLoading_ShouldHidePlaceholderUntilRequestCompletes_WhenNoResponseExists()
     {

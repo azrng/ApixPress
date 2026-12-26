@@ -36,17 +36,25 @@ public partial class MainWindowViewModel
         NotifyShellState();
     }
 
-    private void OnProjectCreated()
+    private async void OnProjectCreated()
     {
         if (IsDisposed)
         {
             return;
         }
 
-        StatusMessage = "项目已创建，可在首页卡片中继续打开为新标签页。";
-        NotifyShellState();
-        // 项目创建成功后收起新建项目弹窗（无弹窗打开时无订阅者，调用为空操作）
+        var created = ProjectPanel.SelectedProject;
         RequestClose?.Invoke(this, DialogResult.OK);
+        try
+        {
+            await OpenProjectWorkspaceAsync(created);
+        }
+        catch (Exception exception)
+        {
+            Helpers.CrashLog.Write(exception, "打开新建项目");
+            StatusMessage = "项目已创建，工作台打开失败，请从首页重新打开。";
+            NotifyShellState();
+        }
     }
 
     private void OnProjectTabShellStateChanged(ProjectTabViewModel tab)

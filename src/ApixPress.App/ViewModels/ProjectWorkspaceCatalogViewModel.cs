@@ -926,12 +926,10 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
 
         _workspace.RunWithNotificationsSuspended(() =>
         {
-            targetTab.ApplySavedRequest(source, parentInterface);
-
-            if (string.Equals(source.EntryType, ProjectTabRequestEntryTypes.HttpInterface, StringComparison.OrdinalIgnoreCase))
-            {
-                targetTab.HttpCaseName = ResolveLatestCaseName(source.Id);
-            }
+            // 用例名称是还原的一部分，不能在标记干净之后再触发编辑通知。
+            var latestCaseName = source.EntryType == ProjectTabRequestEntryTypes.HttpInterface
+                ? ResolveLatestCaseName(source.Id) : null;
+            targetTab.ApplySavedRequest(source, parentInterface, latestCaseName);
         });
     }
 
@@ -1028,7 +1026,7 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
             .OrderByDescending(item => item.UpdatedAt)
             .Select(item => item.Name)
             .FirstOrDefault()
-            ?? "成功";
+            ?? string.Empty;
     }
 
     private static bool IsImportedInterface(RequestCaseDto requestCase)
@@ -1061,7 +1059,7 @@ public partial class ProjectWorkspaceCatalogViewModel : ViewModelBase, IDialogCo
         cancellationToken.ThrowIfCancellationRequested();
         if (detail is null)
         {
-            return requestCase;
+            throw new InvalidOperationException("请求已不存在，请刷新目录。");
         }
 
         item.SourceCaseItem?.ApplyDetail(detail);

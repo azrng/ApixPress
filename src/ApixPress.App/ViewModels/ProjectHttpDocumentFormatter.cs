@@ -53,26 +53,9 @@ public static class ProjectHttpDocumentFormatter
             resolvedUrl,
             pathParameters.Select(item => (item.Name, (string?)item.Value)));
 
-        var queryPairs = queryParameters
+        return RequestExecutionService.MergeQuery(resolvedUrl, queryParameters
             .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
-            .Select(item => $"{Uri.EscapeDataString(item.Name.Trim())}={Uri.EscapeDataString((item.Value ?? string.Empty).Trim())}")
-            .ToList();
-
-        if (queryPairs.Count == 0)
-        {
-            return resolvedUrl;
-        }
-
-        var fragmentStart = resolvedUrl.IndexOf('#');
-        var fragment = fragmentStart >= 0 ? resolvedUrl[fragmentStart..] : string.Empty;
-        var urlWithoutFragment = fragmentStart >= 0 ? resolvedUrl[..fragmentStart] : resolvedUrl;
-        var queryStart = urlWithoutFragment.IndexOf('?');
-        var separator = queryStart < 0
-            ? "?"
-            : queryStart == urlWithoutFragment.Length - 1 || urlWithoutFragment.EndsWith('&')
-                ? string.Empty
-                : "&";
-        return $"{urlWithoutFragment}{separator}{string.Join("&", queryPairs)}{fragment}";
+            .Select(item => (item.Name, item.Value, item.ReplaceExisting)));
     }
 
     public static string BuildCurlSnippet(

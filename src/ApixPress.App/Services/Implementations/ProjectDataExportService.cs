@@ -506,6 +506,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             {
                 Interfaces = interfaces,
                 RequestCases = requestCases,
+                Environments = environments.OrderBy(item => item.SortOrder)
+                    .Select(item => new RequestCaseDeliveryCandidateDto { Id = item.Id, Name = item.Name }).ToList(),
                 EnvironmentCount = environments.Count,
                 VariableCount = variables.Values.Sum(item => item.Count)
             });
@@ -615,7 +617,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 Environments = environments
                     .OrderBy(item => item.SortOrder)
                     .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-                    .Select(item => ToDeliveryEnvironment(item, variablesByEnvironment.GetValueOrDefault(item.Id) ?? []))
+                    .Select(item => ToDeliveryEnvironment(item, variablesByEnvironment.GetValueOrDefault(item.Id) ?? [],
+                        request.IncludeValuesForEnvironmentIds.Contains(item.Id)))
                     .ToList()
             };
 
@@ -919,11 +922,13 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
 
     private static RequestCaseDeliveryEnvironmentDto ToDeliveryEnvironment(
         ProjectEnvironmentEntity environment,
-        IReadOnlyList<EnvironmentVariableEntity> variables)
+        IReadOnlyList<EnvironmentVariableEntity> variables,
+        bool includeValues)
     {
         return new RequestCaseDeliveryEnvironmentDto
         {
             SourceId = environment.Id,
+            IncludesVariableValues = includeValues,
             Name = environment.Name,
             BaseUrl = environment.BaseUrl,
             IsActive = environment.IsActive,
@@ -935,7 +940,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 {
                     SourceId = item.Id,
                     Key = item.Key,
-                    Value = item.Value,
+                    Value = includeValues ? item.Value : string.Empty,
                     IsEnabled = item.IsEnabled
                 })
                 .ToList()
@@ -1303,6 +1308,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
         var parameters = new List<RequestParameterEntity>();
         var endpointIdsToDelete = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var documentIdsToDelete = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var environmentIdsToPreserveValues = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var environmentIdsToClearVariables = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usedInterfaceNames = targetInterfaces
             .Select(item => BuildDeliveryRequestCaseBusinessKey(item.GroupName, item.FolderPath, item.ParentId, item.Name))
@@ -1566,6 +1572,8 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
             if (targetEnvironment is not null)
             {
                 environmentIdsToClearVariables.Add(environmentId);
+                if (sourceEnvironment.IncludesVariableValues == false)
+                    environmentIdsToPreserveValues.Add(environmentId);
             }
 
             foreach (var variable in sourceEnvironment.Variables)
@@ -1576,7 +1584,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                     EnvironmentId = environmentId,
                     EnvironmentName = environmentName,
                     Key = variable.Key,
-                    Value = variable.Value,
+                    Value = sourceEnvironment.IncludesVariableValues == false ? string.Empty : variable.Value,
                     IsEnabled = variable.IsEnabled
                 });
             }
@@ -1620,6 +1628,7 @@ public sealed class ProjectDataExportService : IProjectDataExportService, ITrans
                 Variables = variableEntities,
                 EndpointIdsToDelete = endpointIdsToDelete.ToList(),
                 DocumentIdsToDelete = documentIdsToDelete.ToList(),
+                EnvironmentIdsToPreserveValues = environmentIdsToPreserveValues,
                 EnvironmentIdsToClearVariables = environmentIdsToClearVariables.ToList()
             },
             new RequestCaseDeliveryResultDto

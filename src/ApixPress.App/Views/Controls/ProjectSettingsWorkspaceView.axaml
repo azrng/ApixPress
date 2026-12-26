@@ -433,7 +433,7 @@
                   <StackPanel Spacing="2">
                     <TextBlock Classes="SectionTitle" Text="导出请求用例交付包" />
                     <TextBlock Classes="CaptionText"
-                               Text="选择接口或请求用例，自动携带父接口，并导出全部环境和变量。"
+                               Text="选择接口或请求用例，自动携带父接口，默认带环境配置和变量名，变量值按环境勾选。"
                                TextWrapping="Wrap" />
                   </StackPanel>
                   <Button Classes="ProjectImportCatalogButton"

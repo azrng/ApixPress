@@ -119,6 +119,15 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
+  <Style Selector="Border.HttpEditorSaveStateChip.HttpEditorSaveStateNew">
+    <Setter Property="Background" Value="{StaticResource Brush.Background.Subtle}" />
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
+  </Style>
+
+  <Style Selector="Border.HttpEditorSaveStateChip.HttpEditorSaveStateNew TextBlock.HttpEditorSaveStateChipText">
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
+  </Style>
+
   <Style Selector="Border.HttpEditorSaveStateChip.HttpEditorSaveStateDirty TextBlock.HttpEditorSaveStateChipText">
     <Setter Property="Foreground" Value="{StaticResource Brush.Status.Warning.Text}" />
   </Style>
@@ -136,16 +145,22 @@
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}" />
   </Style>
 
-  <Style Selector="ToggleButton.HttpEditorModeButton:pointerover">
+  <!-- 模板自带悬停底色会覆盖选中态，直接在内容层配对主题前景和背景。 -->
+  <Style Selector="ToggleButton.HttpEditorModeButton:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Surface}" />
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}" />
   </Style>
 
-  <Style Selector="ToggleButton.HttpEditorModeButton:checked">
+  <Style Selector="ToggleButton.HttpEditorModeButton:checked /template/ ContentPresenter,
+                   ToggleButton.HttpEditorModeButton:checked:pointerover /template/ ContentPresenter">
     <Setter Property="Background" Value="{StaticResource Brush.Background.Selected}" />
-    <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Primary}" />
-    <Setter Property="BorderBrush" Value="{StaticResource Brush.Selection.Primary}" />
-    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Foreground" Value="{StaticResource Brush.Selection.Text}" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style Selector="ToggleButton.HttpEditorModeButton:focus-visible /template/ ContentPresenter">
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
+    <Setter Property="BorderThickness" Value="1" />
   </Style>
 
   <Style Selector="TextBox.HttpInterfaceNameInput">

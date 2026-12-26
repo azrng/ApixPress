@@ -3,8 +3,7 @@ using Avalonia.Controls;
 namespace ApixPress.App.Helpers;
 
 /// <summary>
-/// 工作台分栏双击重置（T123）：GridSplitter 拖拽会把配置行从 Auto 固化为像素高度，
-/// 双击 splitter 恢复配置行自适应（Auto + 既有 Min/MaxHeight 约束），响应行继续占满剩余空间。
+/// 双击恢复工作台上下等比分栏，配置区仍受内容上限约束，响应区预留阅读空间。
 /// </summary>
 public static class WorkbenchSplitterReset
 {
@@ -14,9 +13,10 @@ public static class WorkbenchSplitterReset
         {
             if (splitter.Parent is Grid grid
                 && configRowIndex >= 0
-                && configRowIndex < grid.RowDefinitions.Count)
+                && configRowIndex + 2 < grid.RowDefinitions.Count)
             {
-                grid.RowDefinitions[configRowIndex].Height = GridLength.Auto;
+                grid.RowDefinitions[configRowIndex].Height = GridLength.Star;
+                grid.RowDefinitions[configRowIndex + 2].Height = GridLength.Star;
             }
         };
     }

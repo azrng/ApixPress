@@ -41,7 +41,7 @@
       <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Focus}" />
     </Style>
   </UserControl.Styles>
-  <Grid RowDefinitions="Auto,*" MinHeight="0" ClipToBounds="True"
+  <Grid RowDefinitions="Auto,*" IsEnabled="{Binding ActiveWorkspaceTab.IsDetailReady}" MinHeight="0" ClipToBounds="True"
         Classes.HasBackground="{Binding $self.(views:WorkspaceBackgroundLayer.Settings).HasImage}">
     <!-- 快捷请求：名称 + 生成代码 -->
     <Border Grid.Row="0"
@@ -100,6 +100,7 @@
         </Border>
         <Border Grid.Column="3"
                 Classes="HttpEditorSaveStateChip"
+                Classes.HttpEditorSaveStateNew="{Binding Editor.IsNewHttpInterface}"
                 Classes.HttpEditorSaveStateDirty="{Binding Editor.HasCurrentHttpUnsavedChanges}"
                 VerticalAlignment="Center"
                 ToolTip.Tip="保存状态">

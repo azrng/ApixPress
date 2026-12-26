@@ -36,6 +36,7 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
             {
                 cancellationToken.ThrowIfCancellationRequested();
 
+                var localValues = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
                 if (plan.EnvironmentIdsToClearVariables.Count > 0)
                 {
                     var placeholders = string.Join(", ", plan.EnvironmentIdsToClearVariables.Select((_, index) => $"@EnvironmentId{index}"));
@@ -43,6 +44,22 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                     for (var index = 0; index < plan.EnvironmentIdsToClearVariables.Count; index++)
                     {
                         parameters.Add($"@EnvironmentId{index}", plan.EnvironmentIdsToClearVariables[index]);
+                    }
+
+                    // 在同一事务里先读取再重建变量，避免预览后用户补填的值被清空。
+                    if (plan.EnvironmentIdsToPreserveValues.Count > 0)
+                    {
+                        var rows = await connection.QueryAsync(
+                            $"select environment_id, key, value from environment_variables where environment_id in ({placeholders})",
+                            static reader => (Id: reader.GetText("environment_id")!, Key: reader.GetText("key")!,
+                                Value: reader.GetText("value") ?? string.Empty), parameters, transaction, cancellationToken);
+                        foreach (var row in rows)
+                        {
+                            if (!plan.EnvironmentIdsToPreserveValues.Contains(row.Id)) continue;
+                            if (!localValues.TryGetValue(row.Id, out var values))
+                                localValues[row.Id] = values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                            values[row.Key] = row.Value;
+                        }
                     }
 
                     await connection.ExecuteAsync(
@@ -155,7 +172,8 @@ public sealed class RequestCaseDeliveryRepository : IRequestCaseDeliveryReposito
                                 .Add("@EnvironmentId", variable.EnvironmentId)
                                 .Add("@EnvironmentName", variable.EnvironmentName)
                                 .Add("@Key", variable.Key)
-                                .Add("@Value", variable.Value)
+                                .Add("@Value", localValues.GetValueOrDefault(variable.EnvironmentId)?.GetValueOrDefault(variable.Key)
+                                    ?? variable.Value)
                                 .Add("@IsEnabled", variable.IsEnabled))
                             .ToList(),
                         transaction,

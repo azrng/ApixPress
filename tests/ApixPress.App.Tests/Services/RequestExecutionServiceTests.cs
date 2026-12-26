@@ -45,6 +45,46 @@ public sealed class RequestExecutionServiceTests
     }
 
     [Fact]
+    public void ReplaceExisting_ShouldOnlyReplaceMatchingUrlKeysAndPreserveFragment()
+    {
+        var url = RequestExecutionService.MergeQuery("/get?%71=a&Q=b&flag&q=c&v=%20#end",
+            [("q", "d", true), ("q", "e", false)]);
+        Assert.Equal("/get?Q=b&flag&v=%20&q=d&q=e#end", url);
+    }
+
+    [Theory]
+    [InlineData("https://dev.test:443/get", false)]
+    [InlineData("http://dev.test/get", true)]
+    [InlineData("https://dev.test:8443/get", true)]
+    [InlineData("https://qa.test/get", true)]
+    public async Task ManualCredential_ShouldRequireConfirmationBeforeCrossOriginSend(string url, bool crossOrigin)
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
+        var request = new RequestSnapshotDto
+        {
+            Method = "GET", Url = url,
+            Headers = [new RequestKeyValueDto { Name = "Authorization", Value = "Bearer demo" }]
+        };
+        var prompted = false;
+        var context = new RequestAuthExecutionContext
+        {
+            ConfirmCredentialTargetAsync = (_, _, source) =>
+            {
+                prompted = source.Contains("Authorization");
+                return Task.FromResult(false);
+            }
+        };
+        var result = await service.SendAsync(request, new ProjectEnvironmentDto { BaseUrl = "https://dev.test" },
+            context, null, CancellationToken.None);
+        Assert.Equal(crossOrigin, prompted);
+        Assert.Equal(crossOrigin, handler.LastRequest is null);
+        Assert.Equal(crossOrigin, result.Code == "request_target_cancelled");
+    }
+
+    [Fact]
     public void BuildUrl_ShouldReplaceVariablesAndAppendParameters()
     {
         var request = new RequestSnapshotDto

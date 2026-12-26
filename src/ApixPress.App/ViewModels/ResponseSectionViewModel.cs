@@ -56,6 +56,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private ActualRequestSnapshotDto? _completedActualRequest;
     private string _completedBodyMode = string.Empty;
     private bool _canRetryBeforeLoading;
+    private string _previousResponse = string.Empty;
     // 当前提示的严重度：info / warning / danger，用于横幅左侧色条与标题着色
     private string _noticeSeverity = "info";
 
@@ -86,7 +87,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private string loadingText = "等待服务器响应";
 
     public string ResponseProgressText => HasResponse && !IsReadingBody
-        ? $"{LoadingText} · 正在查看上一次响应"
+        ? $"{LoadingText} · 正在查看上一次响应 · {_previousResponse}"
         : LoadingText;
 
     [ObservableProperty]
@@ -273,6 +274,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
         Attachment = null;
         _completedActualRequest = result.Data?.ActualRequest;
         _completedBodyMode = request.BodyMode;
+        _previousResponse = $"{DateTime.Now:MM-dd HH:mm:ss} · {_completedActualRequest?.Url ?? request.Url}";
         _headersBeforeReading = null;
         IsLoading = false;
         HasResponse = true;
@@ -306,7 +308,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
         ApplyResponseHeaders(r);
         SizeText = FormatResponseSizeText(r);
         ApplyActualRequest(r.ActualRequest);
-        ApplyStatusNotice(r.StatusCode);
+        ApplyStatusNotice(r);
         IsBodyPreviewTruncated = r.IsContentTruncated;
 
         if (!string.IsNullOrWhiteSpace(r.FileName))
@@ -504,13 +506,28 @@ public partial class ResponseSectionViewModel : ViewModelBase
             IsReadingBody = false;
         }
 
-        if (wasLoading) CanRetryRequest = _canRetryBeforeLoading;
+        if (!wasLoading) return;
+        CanRetryRequest = _canRetryBeforeLoading;
+        MarkNotSent(wasCancelled);
+    }
+
+    public void MarkNotSent(bool wasCancelled = false)
+    {
+        var title = wasCancelled ? "本次已取消" : "本次未发送";
 
         if (!HasResponse)
         {
-            PlaceholderTitle = wasCancelled ? "请求已取消" : "尚未发送请求";
+            PlaceholderTitle = title;
             ShowPlaceholder = true;
+            return;
         }
+
+        _noticeSeverity = "warning";
+        ResponseNoticeTitle = title;
+        ResponseNoticeText = $"上次响应 · {_previousResponse}";
+        ShowResponseNotice = true;
+        OnPropertyChanged(nameof(IsNoticeDanger));
+        OnPropertyChanged(nameof(IsNoticeWarning));
     }
 
     private sealed record PreviousResponseHeaders(
@@ -590,8 +607,26 @@ public partial class ResponseSectionViewModel : ViewModelBase
             : $"{message} {ResolveFailureHint(code)}".Trim();
     }
 
-    private void ApplyStatusNotice(int? statusCode)
+    private static bool ReportsExpiredToken(ResponseSnapshotDto response)
     {
+        if (response.Headers.Any(header => header.Name.Equals("WWW-Authenticate", StringComparison.OrdinalIgnoreCase)
+            && header.Value.Contains("token_expired", StringComparison.OrdinalIgnoreCase))) return true;
+        if (string.IsNullOrWhiteSpace(response.Content) || response.Content.Length > 65536) return false;
+        try
+        {
+            using var document = JsonDocument.Parse(response.Content);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("error", out var code)
+                && code.ValueKind == JsonValueKind.String
+                && code.GetString() is "token_expired" or "expired_token";
+        }
+        catch (JsonException) { return false; }
+    }
+
+    private void ApplyStatusNotice(ResponseSnapshotDto response)
+    {
+        var statusCode = response.StatusCode;
+        var expired = statusCode == 401 && ReportsExpiredToken(response);
         if (statusCode is null or < 300)
         {
             ClearResponseNotice();
@@ -612,6 +647,9 @@ public partial class ResponseSectionViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsNoticeWarning));
         ResponseNoticeTitle = statusCode switch
         {
+            401 when expired => "凭据已过期 HTTP 401",
+            401 => "未通过认证 HTTP 401",
+            403 => "权限不足 HTTP 403",
             >= 300 and < 400 => $"重定向响应 HTTP {statusCode}",
             >= 400 and < 500 => $"客户端错误 HTTP {statusCode}",
             >= 500 => $"服务端错误 HTTP {statusCode}",
@@ -619,6 +657,9 @@ public partial class ResponseSectionViewModel : ViewModelBase
         };
         ResponseNoticeText = statusCode switch
         {
+            401 when expired => "请重新登录，更新当前环境变量或 Auth 中的凭据后重试。",
+            401 => "请检查当前环境、账号和实际发送的认证信息，确认凭据有效。",
+            403 => "服务器拒绝访问，请检查当前账号的角色和资源权限。",
             >= 300 and < 400 => "服务器返回重定向响应，可检查是否关闭了自动跳转或目标地址是否变化。",
             >= 400 and < 500 => "请求已发送但服务器拒绝处理，请检查地址、参数、鉴权 Header 或请求体。",
             >= 500 => "服务器处理请求时发生错误，请结合响应正文和服务端日志排查。",

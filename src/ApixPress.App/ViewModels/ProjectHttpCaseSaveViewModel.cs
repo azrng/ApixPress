@@ -43,9 +43,7 @@ public partial class ProjectHttpCaseSaveViewModel : ViewModelBase, IDialogContex
             return;
         }
 
-        DraftName = string.IsNullOrWhiteSpace(workspaceTab.HttpCaseName)
-            ? "成功"
-            : workspaceTab.HttpCaseName.Trim();
+        DraftName = workspaceTab.SuggestedCaseName;
         _hostContext.Messenger.Send(new StatusMessageRequest("请输入用例名称后再保存。"));
         _ = ShowDialogAsync();
     }

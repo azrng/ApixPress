@@ -18,11 +18,17 @@ public sealed partial class ProjectTabViewModelTests
         {
             await viewModel.Catalog.LoadWorkspaceItem(item);
             await WaitUntilAsync(() => service.GetDetailCallCount == 1);
+            Assert.False(viewModel.ActiveWorkspaceTab!.IsDetailReady);
+            await viewModel.Workflow.SendRequestAsync();
+            Assert.Contains("详情尚未就绪", viewModel.StatusMessage);
+            Assert.Empty(viewModel.RequestHistory);
             await viewModel.Catalog.LoadWorkspaceItem(item);
             await Task.Delay(30);
             Assert.Equal(1, service.GetDetailCallCount);
             gate.SetResult(true);
-            await WaitUntilAsync(() => viewModel.ConfigTab.RequestBody == "first-body");
+            await WaitUntilAsync(() => viewModel.ActiveWorkspaceTab!.IsDetailReady);
+            Assert.Equal("first-body", viewModel.ConfigTab.RequestBody);
+            Assert.False(viewModel.ActiveWorkspaceTab.HasUnsavedChanges);
         }
         finally
         {

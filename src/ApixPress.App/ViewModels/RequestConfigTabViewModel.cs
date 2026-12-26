@@ -133,9 +133,24 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     public bool ShowFormDataEmptyState => IsBodyModeFormData && !HasFormFields;
 
-    public bool HasQueryParameters => QueryParameters.Count > 0;
+    private int _urlQueryCount;
+    public string UrlQueryText { get; private set; } = string.Empty;
+    public bool HasUrlQuery => _urlQueryCount > 0;
+    public bool HasQueryParameters => HasUrlQuery || QueryParameters.Count > 0;
+    public string QueryParameterCountText => (_urlQueryCount + QueryParameters.Count).ToString();
 
-    public string QueryParameterCountText => QueryParameters.Count.ToString();
+    internal void UpdateUrlQuery(string url)
+    {
+        var path = url.Split('#', 2)[0];
+        var start = path.IndexOf('?');
+        var query = start < 0 ? string.Empty : path[(start + 1)..];
+        if (query == UrlQueryText) return;
+        UrlQueryText = query;
+        _urlQueryCount = query.Split('&', StringSplitOptions.RemoveEmptyEntries).Length;
+        OnPropertyChanged(nameof(UrlQueryText));
+        OnPropertyChanged(nameof(HasUrlQuery));
+        NotifyQueryState();
+    }
 
     public bool HasPathParameters => PathParameters.Count > 0;
 
@@ -644,7 +659,7 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
         SyncSubscriptions(_subscribedQueryParameterItems, [], OnQueryParameterItemPropertyChanged);
         SyncSubscriptions(_subscribedPathParameterItems, [], OnPathParameterItemPropertyChanged);
-        SyncSubscriptions(_subscribedHeaderItems, [], OnParameterDescriptionChanged);
+        SyncSubscriptions(_subscribedHeaderItems, [], OnHeaderChanged);
     }
 
     private void ReplaceParameters(IEnumerable<RequestParameterDto> parameters)
@@ -696,14 +711,14 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     private static RequestKeyValueDto ToKeyValue(RequestParameterItemViewModel item) =>
         new()
         {
-            Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled,
+            Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled, ReplaceExisting = item.ReplaceExisting,
             Description = item.Description, ImportedDescription = item.ImportedDescription
         };
 
     private static RequestParameterItemViewModel ToParameterItem(RequestKeyValueDto item, RequestParameterKind kind) =>
         new()
         {
-            ParameterType = kind, Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled,
+            ParameterType = kind, Name = item.Name, Value = item.Value, IsEnabled = item.IsEnabled, ReplaceExisting = item.ReplaceExisting,
             Description = item.Description ?? string.Empty, ImportedDescription = item.ImportedDescription
         };
 
@@ -780,6 +795,11 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     {
         SyncSubscriptions(_subscribedQueryParameterItems, QueryParameters, OnQueryParameterItemPropertyChanged);
         UpdateQueryParametersSelectionState();
+        NotifyQueryState();
+    }
+
+    private void NotifyQueryState()
+    {
         OnPropertyChanged(nameof(HasQueryParameters));
         OnPropertyChanged(nameof(QueryParameterCountText));
         OnPropertyChanged(nameof(ShowQueryParametersEmptyState));
@@ -797,11 +817,29 @@ public partial class RequestConfigTabViewModel : ViewModelBase
 
     private void OnHeadersCollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
-        SyncSubscriptions(_subscribedHeaderItems, Headers, OnParameterDescriptionChanged);
+        SyncSubscriptions(_subscribedHeaderItems, Headers, OnHeaderChanged);
+        RefreshAuthorizationSource();
         OnPropertyChanged(nameof(HasHeaders));
         OnPropertyChanged(nameof(HeaderCountText));
         OnPropertyChanged(nameof(ShowHeadersEmptyState));
         OnPropertyChanged(nameof(ConfigPanelMaxHeight));
+    }
+
+    partial void OnAuthPanelChanged(RequestAuthPanelViewModel? value) => RefreshAuthorizationSource();
+
+    private void OnHeaderChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        OnParameterDescriptionChanged(sender, e);
+        if (e.PropertyName is nameof(RequestParameterItemViewModel.Name) or nameof(RequestParameterItemViewModel.IsEnabled))
+            RefreshAuthorizationSource();
+    }
+
+    private void RefreshAuthorizationSource()
+    {
+        if (AuthPanel is null) return;
+        var manual = Headers.FirstOrDefault(row => row.IsEnabled &&
+            string.Equals(row.Name?.Trim(), "Authorization", StringComparison.OrdinalIgnoreCase));
+        AuthPanel.ManualAuthorizationRow = manual is null ? 0 : Headers.IndexOf(manual) + 1;
     }
 
     private void OnParameterDescriptionChanged(object? sender, PropertyChangedEventArgs e)
@@ -813,6 +851,12 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     private void OnQueryParameterItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         OnParameterDescriptionChanged(sender, e);
+        if (e.PropertyName is nameof(RequestParameterItemViewModel.IsEnabled) or nameof(RequestParameterItemViewModel.Name)
+            or nameof(RequestParameterItemViewModel.Value) or nameof(RequestParameterItemViewModel.ReplaceExisting))
+        {
+            ParameterDescriptionEdited?.Invoke();
+            OnPropertyChanged(nameof(QueryParameterCountText));
+        }
         if (e.PropertyName is nameof(RequestParameterItemViewModel.IsEnabled) or null or "")
         {
             UpdateQueryParametersSelectionState();

@@ -453,8 +453,11 @@ public sealed class ProjectDataExportServiceTests
         Assert.Equal(ProjectDataExportFormats.Backup, (await service.LoadExportSettingsAsync("project-1", CancellationToken.None)).Data!.Format);
     }
 
-    [Fact]
-    public async Task ExportRequestCaseDeliveryAsync_ShouldIncludeParentInterfaceAndAllEnvironments()
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("env-2", "")]
+    [InlineData("env-1", "demo-value")]
+    public async Task ExportRequestCaseDeliveryAsync_ShouldIncludeParentAndOnlySelectedValues(string environmentId, string expected)
     {
         var tempFile = Path.Combine(Path.GetTempPath(), $"request-delivery-{Guid.NewGuid():N}.apixdelivery.json");
         var requestCaseService = new FakeRequestCaseService();
@@ -504,6 +507,7 @@ public sealed class ProjectDataExportServiceTests
             {
                 ProjectId = "project-1",
                 ProjectName = "订单项目",
+                IncludeValuesForEnvironmentIds = environmentId.Length == 0 ? new HashSet<string>() : new HashSet<string> { environmentId },
                 SelectedRequestCaseIds = new HashSet<string>(["case-1"], StringComparer.OrdinalIgnoreCase),
                 OutputFilePath = tempFile
             }, CancellationToken.None);
@@ -516,7 +520,8 @@ public sealed class ProjectDataExportServiceTests
             Assert.Single(package.RequestCases);
             Assert.Equal("interface-1", package.RequestCases[0].ParentInterfaceSourceId);
             Assert.Equal(2, package.Environments.Count);
-            Assert.Equal("demo-value", package.Environments[0].Variables[0].Value);
+            Assert.Equal(expected, package.Environments[0].Variables[0].Value);
+            Assert.All(package.Environments, env => Assert.Equal(env.SourceId == environmentId, env.IncludesVariableValues));
         }
         finally
         {
