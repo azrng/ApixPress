@@ -14,6 +14,12 @@
     <Style Selector="Grid.WorkspaceBackgroundEnabled TextBox.ProjectSidebarSearchBox">
       <Setter Property="Background" Value="Transparent" />
     </Style>
+    <!-- 调试与历史共用实际请求面板，按当前页面是否显示壁纸切换底色。 -->
+    <Style Selector="Grid.WorkspaceBackgroundEnabled Border.ActualRequestUrlCard,
+                     Grid.WorkspaceBackgroundEnabled Border.HttpResponseKvGrid,
+                     Grid.WorkspaceBackgroundEnabled Border.HttpResponseKvHeaderRow">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
   </UserControl.Styles>
   <!-- 背景与两列共用同一画布，切换内容时不重新裁剪。 -->
   <Grid>

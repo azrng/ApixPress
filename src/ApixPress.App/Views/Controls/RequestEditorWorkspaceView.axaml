@@ -12,14 +12,24 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Grid.HasBackground Border.HttpDocumentHeroCard,
-                     Grid.HasBackground Border.HttpDocumentPreviewCard">
+                     Grid.HasBackground Border.HttpDocumentPreviewCard,
+                     Grid.HasBackground Border.HttpDocumentUrlCard,
+                     Grid.HasBackground Border.HttpDocumentCaseActionCard,
+                     Grid.HasBackground Border.HttpDocumentKeyValueRow,
+                     Grid.HasBackground Border.HttpDocumentPreviewCodeCard,
+                     Grid.HasBackground Border.HttpDocumentPreviewCard Border.HttpConfigEmptyState">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Grid.HasBackground Border.HttpRequestUrlShell,
+                     Grid.HasBackground Border.HttpBaseUrlPrefixCard,
+                     Grid.HasBackground Border.HttpResponsePlaceholderCard,
+                     Grid.HasBackground Border.HttpResponsePlaceholderIcon,
+                     Grid.HasBackground Border.HttpResponseShortcutKey,
                      Grid.HasBackground Border.HttpFileChip">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Grid.HasBackground TextBox.HttpInterfaceNameInput,
+                     Grid.HasBackground TextBox.HttpDocumentDescriptionInput,
                      Grid.HasBackground TextBox.HttpResponseSearchInput">
       <Setter Property="Background" Value="Transparent" />
     </Style>

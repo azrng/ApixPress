@@ -14,13 +14,15 @@
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HistoryRequestDetailCard,
+                     Grid.WorkspaceBackgroundEnabled Border.HistoryRequestKeyValueRow,
                      Grid.WorkspaceBackgroundEnabled Border.ResponsePanelCard">
       <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Grid.WorkspaceBackgroundEnabled TextBox.HistoryRequestBodyPreview">
       <Setter Property="Background" Value="{DynamicResource Brush.Workspace.HistoryBody}" />
     </Style>
-    <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HistoryResponseBodyCard">
+    <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HistoryResponseBodyCard,
+                     Grid.WorkspaceBackgroundEnabled Border.HttpResponseBodyCard">
       <Setter Property="Background" Value="{DynamicResource Brush.Workspace.HistoryBody}" />
     </Style>
     <Style Selector="Grid.WorkspaceBackgroundEnabled TextBox.HistoryResponseBodyText">

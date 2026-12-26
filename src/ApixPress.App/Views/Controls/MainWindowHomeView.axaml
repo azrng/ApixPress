@@ -10,6 +10,14 @@
              x:Class="ApixPress.App.Views.Controls.MainWindowHomeView"
              x:DataType="vm:MainWindowViewModel"
              mc:Ignorable="d">
+  <UserControl.Styles>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HomeBodyEmptySurface">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled TextBox.HomeSearchBox">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+  </UserControl.Styles>
   <Grid Classes.WorkspaceBackgroundEnabled="{Binding $self.(controls:WorkspaceBackgroundLayer.Settings).HasAdditionalPageBackground}"
         ClipToBounds="True">
     <controls:WorkspaceBackgroundLayer />

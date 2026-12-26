@@ -91,11 +91,62 @@ public sealed partial class ProjectTabViewModelTests
             Assert.All(surfacesToCheck, surface => Assert.NotEqual(Brushes.Transparent, surface.Background));
             Assert.NotEqual(Brushes.Transparent, search.Background);
             Assert.NotEqual(Brushes.Transparent, chip.Background);
+            AssertBackgroundDetails(scope, host, editor, settings);
         }
         finally
         {
             window.Content = null;
             window.Close();
+        }
+    }
+
+    private static void AssertBackgroundDetails(Grid scope, ProjectWorkspaceContentHostView host,
+        RequestEditorWorkspaceView editor, BackgroundSettingsViewModel settings)
+    {
+        var home = Assert.Single(scope.Children.OfType<MainWindowHomeView>());
+        var history = Assert.Single(host.GetLogicalDescendants().OfType<RequestHistoryDetailView>());
+        var project = Assert.IsType<ProjectTabViewModel>(host.DataContext);
+        settings.HasImage = true;
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        project.Editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+
+        var emptyCards = home.GetLogicalDescendants().OfType<Border>()
+            .Where(b => b.Classes.Contains("HomeBodyEmptySurface")).ToArray();
+        Assert.Equal(2, emptyCards.Length);
+        settings.ShowOnAdditionalPages = true;
+        project.Shell.SelectRequestHistorySection();
+        var body = Assert.Single(history.GetLogicalDescendants().OfType<Border>(), b => b.Classes.Contains("HttpResponseBodyCard"));
+        var rows = FindBorders(history, "ActualRequestUrlCard", "HttpResponseKvGrid", "HttpResponseKvHeaderRow", "HistoryRequestKeyValueRow");
+        Assert.All(emptyCards, b => Assert.Equal(Brushes.Transparent, b.Background));
+        Assert.Equal(Brushes.Transparent, home.ProjectSearchBox.Background);
+        Assert.Equal(0.55, Assert.IsAssignableFrom<ISolidColorBrush>(body.Background).Opacity);
+        Assert.All(rows, b => Assert.Equal(Brushes.Transparent, b.Background));
+
+        settings.ShowOnAdditionalPages = false;
+        Assert.All(emptyCards, b => Assert.NotEqual(Brushes.Transparent, b.Background));
+        Assert.NotEqual(Brushes.Transparent, home.ProjectSearchBox.Background);
+        Assert.Equal(1, Assert.IsAssignableFrom<ISolidColorBrush>(body.Background).Opacity);
+        Assert.All(rows, b => Assert.NotEqual(Brushes.Transparent, b.Background));
+
+        // 关闭扩展范围后返回调试页，文档和请求仍应透出壁纸。
+        project.Shell.SelectInterfaceManagementSection();
+        var description = Assert.Single(editor.GetLogicalDescendants().OfType<TextBox>(),
+            t => t.Classes.Contains("HttpDocumentDescriptionInput"));
+        var surfaces = FindBorders(editor, "HttpBaseUrlPrefixCard", "HttpResponsePlaceholderCard",
+            "HttpResponseShortcutKey", "HttpResponsePlaceholderIcon", "HttpDocumentUrlCard",
+            "HttpDocumentCaseActionCard", "HttpDocumentPreviewCodeCard", "HttpConfigEmptyState");
+        Assert.All(surfaces, b => Assert.Equal(Brushes.Transparent, b.Background));
+        Assert.Equal(Brushes.Transparent, description.Background);
+        settings.HasImage = false;
+        Assert.All(surfaces, b => Assert.NotEqual(Brushes.Transparent, b.Background));
+        Assert.NotEqual(Brushes.Transparent, description.Background);
+
+        static Border[] FindBorders(UserControl page, params string[] names)
+        {
+            var borders = page.GetLogicalDescendants().OfType<Border>().ToArray();
+            foreach (var name in names)
+                Assert.Contains(borders, b => b.Classes.Contains(name));
+            return borders.Where(b => names.Any(b.Classes.Contains)).ToArray();
         }
     }
 

@@ -173,9 +173,6 @@
                    Grid.WorkspaceBackgroundEnabled Button.HomeProjectTileButton:focus-visible Border.HomeProjectTileFill">
     <Setter Property="Opacity" Value="{StaticResource Opacity.Background.ProjectTileActive}" />
   </Style>
-  <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HomeBodyEmptySurface">
-    <Setter Property="Background" Value="Transparent" />
-  </Style>
   <Style Selector="Grid.WorkspaceBackgroundEnabled Border.HomeProjectTileCard">
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Default}" />
