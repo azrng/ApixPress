@@ -155,6 +155,7 @@ internal sealed class ProjectTabComposition : DisposableObject
             {
                 GetActiveWorkspaceTab = _hostContext.GetActiveWorkspaceTab,
                 GetFallbackWorkspaceTab = () => _fallbackWorkspaceTab,
+                GetEnvironment = environmentPanel.GetSelectedEnvironmentDto,
                 GetCurrentBaseUrl = () => environmentPanel.SelectedEnvironment?.SavedBaseUrl ?? string.Empty,
                 GetActiveVariables = () => environmentPanel.SelectedEnvironment is { } selected
                     ? selected.SavedVariables

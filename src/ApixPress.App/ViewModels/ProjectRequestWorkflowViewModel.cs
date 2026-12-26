@@ -195,6 +195,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             snapshot.EnvironmentId = environment.Id;
             snapshot.EnvironmentName = environment.Name;
             var authPanel = workspaceTab.ConfigTab.AuthPanel;
+            long? credentialVersion = authPanel is { HasTemporaryCredential: true } ? authPanel.CredentialVersion : null;
             var temporaryCredential = authPanel is { HasTemporaryCredential: true } ? authPanel.Credential : string.Empty;
             if (authPanel is not null)
                 authPanel.ValidationMessage = string.Empty;
@@ -235,7 +236,8 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
                 ShowAuthError(workspaceTab, result.Message, result.Code == "request_auth_key_invalid");
                 return;
             }
-            workspaceTab.ResponseSection.ApplyResult(result, snapshot);
+            workspaceTab.ResponseSection.ApplyCompletedResult(result,
+                new DocumentRequestSnapshot(snapshot, environment, credentialVersion, root?.UpdatedAt));
 
             // 无 HTTP 响应的网络失败同样保留请求和错误，方便追溯与重发。
             var historyResponse = result.Data ?? new ResponseSnapshotDto { ErrorMessage = result.Message };

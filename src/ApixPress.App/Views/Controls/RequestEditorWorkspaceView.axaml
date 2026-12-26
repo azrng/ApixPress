@@ -89,6 +89,7 @@
                  Classes="SectionInput HttpInterfaceNameInput HttpEditorTitleInput"
                  VerticalAlignment="Center"
                  PlaceholderText="未命名接口"
+                 IsReadOnly="{Binding Editor.IsEditingHttpCase}"
                  Text="{Binding Editor.CurrentHttpInterfaceName}" />
         <!-- 模式上下文紧随接口名：正在编辑接口定义还是某个用例，一眼可辨 -->
         <Border Grid.Column="2"

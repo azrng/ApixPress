@@ -35,6 +35,8 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     public IReadOnlyList<string> Modes { get; } = ["继承接口根认证", "无自动认证", "Bearer Token", "Basic Auth", "API Key"];
     public IReadOnlyList<string> Locations { get; } = ["Header", "Query", "Cookie"];
     public IAsyncRelayCommand OpenRootCommand { get; }
+    internal long CredentialVersion { get; private set; }
+    internal DateTime? InheritedAuthUpdatedAt { get; private set; }
     internal string? InheritedMode { get; private set; }
 
     [ObservableProperty]
@@ -100,6 +102,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
             if (HasCredential && Credential != value)
             {
                 var oldReference = RequestAuthResolver.GetVariableReference(Credential);
+                CredentialVersion++;
                 _credentials[SelectedMode] = value;
                 ValidationMessage = string.Empty;
                 OnPropertyChanged();
@@ -197,12 +200,15 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     {
         var request = ++_inheritanceRequest;
         InheritedMode = null;
+        InheritedAuthUpdatedAt = null;
         RootStatus = "正在读取接口根认证…";
         string status;
         string? mode = null;
+        DateTime? updatedAt = null;
         try
         {
             var settings = await ReadRootAsync(CancellationToken.None);
+            updatedAt = settings.UpdatedAt;
             mode = settings.IsBearerEnabled ? RequestAuthDto.Bearer : settings.IsBasicEnabled ? RequestAuthDto.Basic : null;
             status = mode switch
             {
@@ -219,7 +225,9 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
         if (request == _inheritanceRequest)
         {
             InheritedMode = mode;
+            InheritedAuthUpdatedAt = updatedAt;
             RootStatus = status;
+            OnPropertyChanged(nameof(InheritedMode));
         }
     }
 }

@@ -230,8 +230,13 @@
                                                Text="{Binding SidebarDisplayText}"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis"
-                                               TextWrapping="NoWrap"
-                                               ToolTip.Tip="{Binding SidebarDisplayText}" />
+                                               TextWrapping="NoWrap">
+                                      <!-- 提示独立换行，固定行高避免高缩放时裁掉最后一行。 -->
+                                      <ToolTip.Tip>
+                                        <TextBlock Text="{Binding SidebarDisplayText}"
+                                                   Width="264" LineHeight="20" TextWrapping="Wrap" TextTrimming="None" />
+                                      </ToolTip.Tip>
+                                    </TextBlock>
                                     <TextBlock Grid.Column="4" Classes="InterfaceTreeFolderCount"
                                                IsVisible="{Binding IsFolderNode}"
                                                Text="{Binding FolderInterfaceCount}"

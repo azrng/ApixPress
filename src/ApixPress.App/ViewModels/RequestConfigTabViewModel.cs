@@ -840,13 +840,20 @@ public partial class RequestConfigTabViewModel : ViewModelBase
     {
         if (e.PropertyName is nameof(RequestAuthPanelViewModel.SelectedMode) or nameof(RequestAuthPanelViewModel.Location))
             NotifyQueryState();
-        else if (HasQueryApiKey && e.PropertyName is nameof(RequestAuthPanelViewModel.ApiKeyName) or nameof(RequestAuthPanelViewModel.Credential))
-            OnPropertyChanged(nameof(HasQueryApiKey));
+        else if (e.PropertyName is nameof(RequestAuthPanelViewModel.ApiKeyName) or nameof(RequestAuthPanelViewModel.Credential)
+                 or nameof(RequestAuthPanelViewModel.BasicUsername) or nameof(RequestAuthPanelViewModel.InheritedMode))
+            OnPropertyChanged(nameof(AuthPanel));
     }
 
     private void OnHeaderChanged(object? sender, PropertyChangedEventArgs e)
     {
         OnParameterDescriptionChanged(sender, e);
+        if (e.PropertyName is nameof(RequestParameterItemViewModel.Name) or nameof(RequestParameterItemViewModel.Value)
+            or nameof(RequestParameterItemViewModel.IsEnabled))
+        {
+            ParameterDescriptionEdited?.Invoke();
+            OnPropertyChanged(nameof(Headers));
+        }
         if (e.PropertyName is nameof(RequestParameterItemViewModel.Name) or nameof(RequestParameterItemViewModel.IsEnabled))
             RefreshAuthorizationSource();
     }

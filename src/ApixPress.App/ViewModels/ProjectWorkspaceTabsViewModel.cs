@@ -437,7 +437,7 @@ public partial class ProjectWorkspaceTabsViewModel : ViewModelBase
         if (newValue is not null)
         {
             newValue.IsActive = true;
-            if (newValue.ConfigTab.IsAuthTabSelected && newValue.ConfigTab.AuthPanel is { IsInherited: true } auth)
+            if ((newValue.ConfigTab.IsAuthTabSelected || newValue.IsHttpDocumentPreviewView) && newValue.ConfigTab.AuthPanel is { IsInherited: true } auth)
                 _ = auth.RefreshInheritanceAsync();
             PerfLog.Measure("标签激活·段1-选择接口分区", _selectInterfaceManagementSection);
             PerfLog.Measure("标签激活·段2-状态消息", () =>

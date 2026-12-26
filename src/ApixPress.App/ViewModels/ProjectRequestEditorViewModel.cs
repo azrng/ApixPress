@@ -46,6 +46,9 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     private string _currentEditorBaseUrlCaption = string.Empty;
     private bool _hasResolvedRequestPreview;
     private string _resolvedRequestPreviewText = string.Empty;
+    private IReadOnlyList<RequestKeyValueDto> _documentQuery = [];
+    private IReadOnlyList<RequestKeyValueDto> _documentHeaders = [];
+    private bool _hasMatchingDocumentResponse;
     private bool _hasHttpDocumentParameters;
     private bool _hasHttpDocumentHeaders;
     private bool _hasHttpDocumentRequestDetails;
@@ -92,12 +95,14 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     public string CurrentEditorPrimaryActionText => _currentEditorPrimaryActionText;
     public string CurrentEditorUrlWatermark => _currentEditorUrlWatermark;
     public string CurrentHttpInterfaceBaseUrl => _currentHttpInterfaceBaseUrl;
-    // 名称展示与保存口径（ResolveRequestName）一致：用户未命名时直接显示生成名（方法+路径），
-    // 与侧栏树、工作区标签对齐；仅当用户显式输入后 RequestName 才落值
+    // 用例仅展示当前归属，不能把父接口的新名称写回用例草稿。
     public string CurrentHttpInterfaceName
     {
-        get => ActiveWorkspaceTab?.ResolveRequestName() ?? string.Empty;
-        set => SetEditorRequestName(value);
+        get => ActiveWorkspaceTab?.InterfaceDisplayName ?? string.Empty;
+        set
+        {
+            if (string.IsNullOrEmpty(ActiveWorkspaceTab?.EditingCaseId)) SetEditorRequestName(value);
+        }
     }
 
     public string CurrentHttpInterfaceDisplayName => _currentHttpInterfaceDisplayName;
@@ -124,6 +129,9 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     public string CurrentEditorBaseUrlCaption => _currentEditorBaseUrlCaption;
     public bool HasResolvedRequestPreview => _hasResolvedRequestPreview;
     public string ResolvedRequestPreviewText => _resolvedRequestPreviewText;
+    public IReadOnlyList<RequestKeyValueDto> DocumentQuery => _documentQuery;
+    public IReadOnlyList<RequestKeyValueDto> DocumentHeaders => _documentHeaders;
+    public bool HasMatchingDocumentResponse => _hasMatchingDocumentResponse;
     public bool HasHttpDocumentParameters => _hasHttpDocumentParameters;
     public bool HasHttpDocumentHeaders => _hasHttpDocumentHeaders;
     public bool HasHttpDocumentRequestDetails => _hasHttpDocumentRequestDetails;
@@ -372,6 +380,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
             return;
         }
 
+        if (ActiveWorkspaceTab.ConfigTab.AuthPanel is { IsInherited: true } auth)
+            _ = auth.RefreshInheritanceAsync();
         ActiveWorkspaceTab.HttpEditorViewIndex = 1;
         NotifyStateChanged();
     }
@@ -620,6 +630,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
 
         if (e.PropertyName is nameof(ResponseSectionViewModel.HasResponse)
             or nameof(ResponseSectionViewModel.StatusText)
+            or nameof(ResponseSectionViewModel.CompletedRequest)
+            or nameof(ResponseSectionViewModel.IsReadingBody)
             or nameof(ResponseSectionViewModel.BodyText))
         {
             RefreshComputedState();
@@ -809,7 +821,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         var workspace = ActiveWorkspaceTab;
         var configTab = ResolveWorkspaceTabOrFallback().ConfigTab;
         var responseSection = ResolveWorkspaceTabOrFallback().ResponseSection;
-        var currentHttpInterfaceName = workspace?.ResolveRequestName() ?? string.Empty;
+        var currentHttpInterfaceName = workspace?.InterfaceDisplayName ?? string.Empty;
 
         SetComputedProperty(ref _currentEditorTitle, workspace?.EditorTitle ?? "新建...", nameof(CurrentEditorTitle));
         SetComputedProperty(ref _currentEditorDescription, workspace?.EditorDescription ?? "从下方卡片中选择要创建的工作内容。", nameof(CurrentEditorDescription));
@@ -837,28 +849,38 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         SetComputedProperty(ref _resolvedRequestPreviewText, resolvedRequestPreviewText, nameof(ResolvedRequestPreviewText));
         SetComputedProperty(ref _hasResolvedRequestPreview, !string.IsNullOrWhiteSpace(resolvedRequestPreviewText), nameof(HasResolvedRequestPreview));
 
-        var hasHttpDocumentParameters = configTab.QueryParameters.Count > 0;
-        var hasHttpDocumentHeaders = configTab.Headers.Count > 0;
-        var hasHttpDocumentRequestDetails = hasHttpDocumentParameters || hasHttpDocumentHeaders || configTab.HasBodyContent;
+        // 只在文档可见时合并请求示例，表格、地址、空状态及 cURL 共用同一个结果。
+        var document = _isHttpDocumentPreviewMode ? ResolveDocumentRequest() : null;
+        SetComputedProperty(ref _documentQuery, document?.Query ?? [], nameof(DocumentQuery));
+        SetComputedProperty(ref _documentHeaders, document?.Headers ?? [], nameof(DocumentHeaders));
+        var hasHttpDocumentParameters = _documentQuery.Count > 0;
+        var hasHttpDocumentHeaders = _documentHeaders.Count > 0;
+        var hasBody = document?.HasBody ?? false;
+        var hasHttpDocumentRequestDetails = hasHttpDocumentParameters || hasHttpDocumentHeaders || hasBody;
         SetComputedProperty(ref _hasHttpDocumentParameters, hasHttpDocumentParameters, nameof(HasHttpDocumentParameters));
         SetComputedProperty(ref _hasHttpDocumentHeaders, hasHttpDocumentHeaders, nameof(HasHttpDocumentHeaders));
         SetComputedProperty(ref _hasHttpDocumentRequestDetails, hasHttpDocumentRequestDetails, nameof(HasHttpDocumentRequestDetails));
         SetComputedProperty(ref _showHttpDocumentRequestEmpty, !hasHttpDocumentRequestDetails, nameof(ShowHttpDocumentRequestEmpty));
-        SetComputedProperty(ref _currentHttpDocumentBodyModeText, configTab.HasBodyContent
+        SetComputedProperty(ref _currentHttpDocumentBodyModeText, hasBody
             ? (configTab.SelectedBodyModeOption?.DisplayName ?? configTab.SelectedBodyMode)
             : "无", nameof(CurrentHttpDocumentBodyModeText));
-        SetComputedProperty(ref _currentHttpDocumentUrl, _isHttpDocumentPreviewMode ? ResolveCurrentHttpDocumentUrl() : string.Empty, nameof(CurrentHttpDocumentUrl));
-        SetComputedProperty(ref _currentResponseValidationResultText, ResolveCurrentResponseValidationResultText(responseSection), nameof(CurrentResponseValidationResultText));
-        SetComputedProperty(ref _currentHttpDocumentResponseSummary, responseSection.HasResponse
+        SetComputedProperty(ref _currentHttpDocumentUrl, document?.Url ?? string.Empty, nameof(CurrentHttpDocumentUrl));
+
+        var matches = responseSection.HasResponse && !responseSection.IsReadingBody
+            && (!_isHttpDocumentPreviewMode || workspace is not null
+                && responseSection.CompletedRequest?.Matches(workspace, _workspaceContext.GetEnvironment()) == true);
+        SetComputedProperty(ref _hasMatchingDocumentResponse, matches, nameof(HasMatchingDocumentResponse));
+        SetComputedProperty(ref _currentResponseValidationResultText, matches
+            ? ResolveCurrentResponseValidationResultText(responseSection) : "等待响应", nameof(CurrentResponseValidationResultText));
+        SetComputedProperty(ref _currentHttpDocumentResponseSummary, matches
             ? _currentResponseValidationResultText
-            : "等待调试后生成响应示例", nameof(CurrentHttpDocumentResponseSummary));
-        var hasHttpDocumentBodyPreview = responseSection.HasResponse && !string.IsNullOrWhiteSpace(responseSection.BodyText);
+            : responseSection.HasResponse ? "当前请求尚无匹配响应" : "等待调试后生成响应示例", nameof(CurrentHttpDocumentResponseSummary));
+        var hasHttpDocumentBodyPreview = matches && !string.IsNullOrWhiteSpace(responseSection.BodyText);
         SetComputedProperty(ref _hasHttpDocumentBodyPreview, hasHttpDocumentBodyPreview, nameof(HasHttpDocumentBodyPreview));
         SetComputedProperty(ref _currentHttpDocumentBodyPreview, hasHttpDocumentBodyPreview
             ? responseSection.BodyText
             : "{ }", nameof(CurrentHttpDocumentBodyPreview));
-        // 文档未打开时不拼接整份正文；切换到预览会立即以当前完整状态生成。
-        SetComputedProperty(ref _currentHttpDocumentCurlSnippet, _isHttpDocumentPreviewMode ? ResolveCurrentHttpDocumentCurlSnippet() : string.Empty, nameof(CurrentHttpDocumentCurlSnippet));
+        SetComputedProperty(ref _currentHttpDocumentCurlSnippet, document?.Curl ?? string.Empty, nameof(CurrentHttpDocumentCurlSnippet));
         SetComputedProperty(ref _canGenerateRequestCode, workspace is not null && !workspace.IsLandingTab, nameof(CanGenerateRequestCode));
     }
 
@@ -894,31 +916,16 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         return _isQuickRequestEditor ? "完整地址" : string.Empty;
     }
 
-    private string ResolveCurrentHttpDocumentUrl()
+    private HttpDocumentRequest ResolveDocumentRequest()
     {
         try
         {
-            return ProjectHttpDocumentFormatter.BuildUrl(
-                RequestUrl,
-                CurrentHttpInterfaceBaseUrl,
-                ConfigTab.PathParameters,
-                ConfigTab.QueryParameters);
+            return ProjectHttpDocumentFormatter.BuildDocumentRequest(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
         }
         catch (Exception exception)
         {
-            return $"请求地址预览不可用：{exception.Message}";
-        }
-    }
-
-    private string ResolveCurrentHttpDocumentCurlSnippet()
-    {
-        try
-        {
-            return ProjectHttpDocumentFormatter.BuildCurlSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
-        }
-        catch (Exception exception)
-        {
-            return $"请求示例生成失败：{exception.Message}";
+            var error = $"请求示例生成失败：{exception.Message}";
+            return new HttpDocumentRequest(error, [], [], error, false);
         }
     }
 

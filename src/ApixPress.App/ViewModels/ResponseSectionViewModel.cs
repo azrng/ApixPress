@@ -53,6 +53,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private CancellationTokenSource? _bodySearchDebounceCancellationTokenSource;
     private int _formatBodyGeneration;
     private PreviousResponseHeaders? _headersBeforeReading;
+    internal DocumentRequestSnapshot? CompletedRequest { get; private set; }
     private ActualRequestSnapshotDto? _completedActualRequest;
     private string _completedBodyMode = string.Empty;
     private bool _canRetryBeforeLoading;
@@ -240,7 +241,10 @@ public partial class ResponseSectionViewModel : ViewModelBase
         _ => "HttpStatusError"
     };
 
-    public void ApplyResult(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request, DateTime? recordedAt = null)
+    public void ApplyResult(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request, DateTime? recordedAt = null) =>
+        ApplyCompletedResult(result, new DocumentRequestSnapshot(request), recordedAt);
+
+    internal void ApplyCompletedResult(IResultModel<ResponseSnapshotDto> result, DocumentRequestSnapshot sent, DateTime? recordedAt = null)
     {
         if (IsDisposed)
         {
@@ -248,7 +252,9 @@ public partial class ResponseSectionViewModel : ViewModelBase
             return;
         }
         // 大响应时 BodyText 写入与 JSON 格式化是响应区卡顿的主要来源，整段计时
-        PerfLog.Measure("响应·结果渲染", () => ApplyResultCore(result, request, recordedAt ?? DateTime.UtcNow));
+        CompletedRequest = sent;
+        PerfLog.Measure("响应·结果渲染", () => ApplyResultCore(result, sent.Request, recordedAt ?? DateTime.UtcNow));
+        OnPropertyChanged(nameof(CompletedRequest));
     }
 
     private void ApplyResultCore(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request, DateTime recordedAt)
@@ -425,6 +431,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
     {
         Attachment = null;
         CancelPendingBodyFormat();
+        CompletedRequest = null;
         _completedActualRequest = null;
         _headersBeforeReading = null;
         IsReadingBody = false;

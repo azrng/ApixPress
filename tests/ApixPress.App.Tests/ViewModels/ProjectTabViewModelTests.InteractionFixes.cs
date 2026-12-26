@@ -55,6 +55,13 @@ public sealed partial class ProjectTabViewModelTests
         await project.Workflow.SaveCurrentEditorAsync();
         Assert.Equal("Sample A · Renamed", child.HeaderText);
         Assert.True(child.HasUnsavedChanges);
+        await Open(childId);
+        project.Editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+        Assert.Equal("Renamed", project.Editor.CurrentHttpInterfaceName);
+        Assert.Equal("Renamed", project.Editor.CurrentHttpInterfaceDisplayName);
+        project.Editor.CurrentHttpInterfaceName = "不应写入";
+        Assert.Equal("Check", child.ConfigTab.RequestName);
+        Assert.EndsWith("/sample", child.RequestUrl);
         Assert.EndsWith("/parent", cases.Cases.Single(c => c.Id == parentId).RequestSnapshot.Url);
         Assert.EndsWith("/anything", cases.Cases.Single(c => c.Id == childId).RequestSnapshot.Url);
     }

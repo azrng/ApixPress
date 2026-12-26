@@ -15,6 +15,26 @@ public sealed class ProjectHttpDocumentFormatterTests
         return viewModel;
     }
 
+    [Theory]
+    [InlineData(BodyModes.RawJson, "application/json")]
+    [InlineData(BodyModes.RawXml, "application/xml")]
+    [InlineData(BodyModes.RawText, "text/plain")]
+    public void Curl_ShouldUseOutboundTextContentTypeUnlessExplicitlyOverridden(string bodyMode, string mediaType)
+    {
+        using var config = CreateConfig(bodyMode);
+        config.RequestBody = "{}";
+        config.Headers.Add(new() { Name = "Content-Type", Value = "disabled", IsEnabled = false });
+        string Curl() => ProjectHttpDocumentFormatter.BuildCurlSnippet("POST", "/login", "https://example.test", config);
+        Assert.Contains($"Content-Type: {mediaType}; charset=utf-8", Curl());
+        config.Headers.Add(new() { Name = "Content-Type", Value = "application/old" });
+        config.Headers.Add(new() { Name = "content-type", Value = "application/custom" });
+        var snippet = Curl();
+        Assert.Contains("content-type: application/custom", snippet);
+        Assert.Single(snippet.Split('\n'), line => line.Contains("Content-Type:", StringComparison.OrdinalIgnoreCase));
+        config.RequestBody = string.Empty;
+        Assert.DoesNotContain("content-type:", Curl(), StringComparison.OrdinalIgnoreCase);
+    }
+
     [Fact]
     public void GeneratedSnippets_ShouldSkipDisabledHeadersAndEscapeShellExpansion()
     {

@@ -5,6 +5,9 @@ using ApixPress.App.Services.Implementations;
 
 namespace ApixPress.App.ViewModels;
 
+internal sealed record HttpDocumentRequest(string Url, IReadOnlyList<RequestKeyValueDto> Query,
+    IReadOnlyList<RequestKeyValueDto> Headers, string Curl, bool HasBody);
+
 public static class ProjectHttpDocumentFormatter
 {
     public static string BuildUrl(
@@ -66,7 +69,13 @@ public static class ProjectHttpDocumentFormatter
     {
         var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab);
 
-        var builder = StartCurlSnippet(method, resolvedUrl, ResolveSnippetHeaders(configTab)
+        return BuildCurl(method, resolvedUrl, configTab, ResolveSnippetHeaders(configTab));
+    }
+
+    private static string BuildCurl(string method, string resolvedUrl, RequestConfigTabViewModel configTab,
+        IEnumerable<RequestKeyValueDto> headers)
+    {
+        var builder = StartCurlSnippet(method, resolvedUrl, headers
             .Select(header => (header.Name.Trim(), (header.Value ?? string.Empty).Trim())));
 
         // multipart 用 -F 表达（文件字段带 @ 路径）；Binary 用 --data-binary 携带文件
@@ -368,7 +377,46 @@ public static class ProjectHttpDocumentFormatter
                     $"{Uri.EscapeDataString(item.Name.Trim())}={Uri.EscapeDataString((item.Value ?? string.Empty).Trim())}"));
         }
 
-        return configTab.HasBodyContent ? configTab.RequestBody.Trim() : string.Empty;
+        return configTab.HasBodyContent ? configTab.RequestBody : string.Empty;
+    }
+
+    internal static HttpDocumentRequest BuildDocumentRequest(string method, string requestUrl,
+        string currentBaseUrl, RequestConfigTabViewModel config)
+    {
+        // 先按实发顺序合并，表格从合并结果读取，保留 URL 重复项及被替换项的实际顺序。
+        var url = BuildUrlCore(requestUrl, currentBaseUrl, config.PathParameters, config.QueryParameters, showBaseUrlHint: false);
+        var query = new List<RequestKeyValueDto>();
+        var address = url.Split('#', 2)[0];
+        var start = address.IndexOf('?');
+        if (start >= 0)
+        {
+            foreach (var pair in address[(start + 1)..].Split('&', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = pair.Split('=', 2);
+                query.Add(new RequestKeyValueDto
+                {
+                    Name = System.Net.WebUtility.UrlDecode(parts[0]),
+                    Value = parts.Length == 2 ? System.Net.WebUtility.UrlDecode(parts[1]) : string.Empty
+                });
+            }
+        }
+
+        if (config.AuthPanel?.BuildSnapshot() is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 } auth)
+        {
+            if (query.Any(item => item.Name == auth.ApiKeyName))
+                throw new InvalidOperationException($"URL 或 Query 已使用 {auth.ApiKeyName}，请停用或改名。");
+            url = RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, "***");
+            query.Add(new RequestKeyValueDto { Name = auth.ApiKeyName, Value = "***", Description = "Auth · API Key" });
+        }
+
+        var headers = ResolveSnippetHeaders(config, document: true);
+        var hasBody = config.SelectedBodyMode is BodyModes.FormData or BodyModes.FormUrlEncoded
+            ? config.FormFields.Any(field => field.IsEnabled && !string.IsNullOrWhiteSpace(field.Name)
+                && (!field.IsFileField || config.SelectedBodyMode == BodyModes.FormData && field.Files.Count > 0))
+            : config.HasBodyContent && !string.IsNullOrWhiteSpace(config.RequestBody);
+        var displayUrl = string.IsNullOrWhiteSpace(currentBaseUrl) && !Uri.TryCreate(url, UriKind.Absolute, out _)
+            ? $"未配置 BaseUrl {(url.Length == 0 ? "/ 未填写路径" : url)}" : url;
+        return new HttpDocumentRequest(displayUrl, query, headers, BuildCurl(method, url, config, headers), hasBody);
     }
 
     private static string ResolveSnippetUrl(
@@ -383,10 +431,27 @@ public static class ProjectHttpDocumentFormatter
             : url;
     }
 
-    private static List<RequestKeyValueDto> ResolveSnippetHeaders(RequestConfigTabViewModel configTab)
+    private static List<RequestKeyValueDto> ResolveSnippetHeaders(RequestConfigTabViewModel configTab, bool document = false)
     {
         var headers = configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
             .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value }).ToList();
+        // 文本正文由工作台按 UTF-8 发送。只保留最后一个有效的显式类型，避免 curl 把 JSON 当表单解析。
+        var contentType = headers.LastOrDefault(header => IsContentType(header) && !string.IsNullOrWhiteSpace(header.Value));
+        headers.RemoveAll(IsContentType);
+        if (configTab.SelectedBodyMode is BodyModes.RawJson or BodyModes.RawXml or BodyModes.RawText
+            && !string.IsNullOrWhiteSpace(configTab.RequestBody))
+        {
+            headers.Add(contentType ?? new RequestKeyValueDto
+            {
+                Name = "Content-Type",
+                Value = $"{TextMediaType(configTab.SelectedBodyMode)}; charset=utf-8"
+            });
+        }
+        else if (contentType is not null && configTab.SelectedBodyMode is BodyModes.Binary or BodyModes.FormUrlEncoded)
+        {
+            headers.Add(contentType);
+        }
+
         var panel = configTab.AuthPanel;
         var auth = panel?.BuildSnapshot();
         var mode = auth?.Mode == RequestAuthDto.Inherit ? panel?.InheritedMode : auth?.Mode;
@@ -396,29 +461,43 @@ public static class ProjectHttpDocumentFormatter
         {
             case RequestAuthDto.Bearer:
                 name = "Authorization";
-                value = "Bearer <TOKEN>";
+                value = document ? "Bearer ***" : "Bearer <TOKEN>";
                 break;
             case RequestAuthDto.Basic:
                 name = "Authorization";
-                value = "Basic <BASE64_CREDENTIALS>";
+                value = document ? "Basic ***" : "Basic <BASE64_CREDENTIALS>";
                 break;
             case RequestAuthDto.ApiKey when auth is { ApiKeyLocation: "header", ApiKeyName.Length: > 0 }:
                 name = auth.ApiKeyName;
-                value = "<API_KEY>";
+                value = document ? "***" : "<API_KEY>";
                 break;
             case RequestAuthDto.ApiKey when auth is { ApiKeyLocation: "cookie", ApiKeyName.Length: > 0 }:
                 name = "Cookie";
                 var cookies = headers.Where(header => string.Equals(header.Name.Trim(), "Cookie", StringComparison.OrdinalIgnoreCase)).ToList();
-                value = string.Join("; ", cookies.Select(header => header.Value).Append($"{auth.ApiKeyName}=API_KEY"));
+                value = string.Join("; ", cookies.Select(header => header.Value).Append($"{auth.ApiKeyName}={(document ? "***" : "API_KEY")}"));
                 foreach (var cookie in cookies)
                     headers.Remove(cookie);
                 break;
         }
 
         if (name is not null && value is not null && !headers.Any(header => string.Equals(header.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
-            headers.Add(new RequestKeyValueDto { Name = name, Value = value });
+        {
+            var origin = auth?.Mode == RequestAuthDto.Inherit ? "接口根" : "Auth";
+            var type = mode switch { RequestAuthDto.Bearer => "Bearer", RequestAuthDto.Basic => "Basic", _ => "API Key" };
+            headers.Add(new RequestKeyValueDto { Name = name, Value = value, Description = $"{origin} · {type}" });
+        }
         return headers;
     }
+
+    private static bool IsContentType(RequestKeyValueDto header) =>
+        string.Equals(header.Name.Trim(), "Content-Type", StringComparison.OrdinalIgnoreCase);
+
+    private static string TextMediaType(string mode) => mode switch
+    {
+        BodyModes.RawJson => "application/json",
+        BodyModes.RawXml => "application/xml",
+        _ => "text/plain"
+    };
 
     private static string EscapeShellDoubleQuotedValue(string value)
     {
@@ -511,12 +590,7 @@ public static class ProjectHttpDocumentFormatter
             return;
         }
 
-        var mediaType = configTab.SelectedBodyMode switch
-        {
-            BodyModes.RawJson => "application/json",
-            BodyModes.RawXml => "application/xml",
-            _ => "text/plain"
-        };
+        var mediaType = TextMediaType(configTab.SelectedBodyMode);
 
         builder.Append("request.Content = new StringContent(\"")
             .Append(EscapeCSharpString(bodyContent))

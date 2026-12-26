@@ -354,6 +354,9 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
             : $"{SelectedMethod} {target}";
     }
 
+    internal string InterfaceDisplayName => string.IsNullOrEmpty(EditingCaseId)
+        ? ResolveRequestName() : _caseParentName ?? ResolveRequestName();
+
     public string ResolveRequestName()
     {
         if (!string.IsNullOrWhiteSpace(ConfigTab.RequestName))
@@ -644,7 +647,7 @@ public partial class RequestWorkspaceTabViewModel : ViewModelBase
     private string ResolveHttpInterfaceTabHeader()
     {
         if (!string.IsNullOrWhiteSpace(EditingCaseId) && !string.IsNullOrWhiteSpace(HttpCaseName))
-            return $"{HttpCaseName.Trim()} · {_caseParentName ?? ResolveRequestName()}";
+            return $"{HttpCaseName.Trim()} · {InterfaceDisplayName}";
 
         if (!string.IsNullOrWhiteSpace(ConfigTab.RequestName))
         {

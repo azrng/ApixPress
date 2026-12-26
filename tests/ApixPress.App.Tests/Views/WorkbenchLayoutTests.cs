@@ -17,6 +17,17 @@ public sealed class WorkbenchLayoutTests
     }
 
     [Fact]
+    public void TreeTitle_ShouldUseAnIndependentWrappingToolTip()
+    {
+        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "ProjectWorkspaceSidebarView.axaml"));
+        var title = document.Descendants().Single(element => HasClass(element, "InterfaceTreeTitle"));
+        var tip = title.Descendants().Single(element => element.Name.LocalName == "TextBlock");
+        Assert.Equal("{Binding SidebarDisplayText}", tip.Attribute("Text")?.Value);
+        Assert.Equal("Wrap", tip.Attribute("TextWrapping")?.Value);
+        Assert.Equal("None", tip.Attribute("TextTrimming")?.Value);
+    }
+
+    [Fact]
     public void MainWindow_ProjectWorkspaceHost_ShouldCacheWorkspaceViewPerTab()
     {
         var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "MainWindow.axaml"));
