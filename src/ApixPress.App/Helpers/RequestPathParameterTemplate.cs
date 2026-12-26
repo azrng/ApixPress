@@ -34,7 +34,7 @@ internal static partial class RequestPathParameterTemplate
         string url,
         IEnumerable<(string Name, string? Value)> parameters,
         Func<string, string>? resolveValue = null,
-        bool requireValues = false)
+        Action<string>? reportError = null)
     {
         var pathEnd = FindPathEnd(url);
         var path = url[..pathEnd];
@@ -48,28 +48,24 @@ internal static partial class RequestPathParameterTemplate
             }
         }
 
+        // 发送遇到缺值立即中止。文档收集错误并保留占位符，其他已填项仍可核对。
+        string Missing(string message, string originalToken)
+        {
+            if (reportError is null)
+                throw new InvalidOperationException(message);
+
+            reportError(message);
+            return originalToken;
+        }
+
         string ResolveValue(string name, string originalToken)
         {
             if (!values.TryGetValue(name, out var rawValue) || string.IsNullOrWhiteSpace(rawValue))
-            {
-                if (requireValues)
-                {
-                    throw new InvalidOperationException($"请填写路径参数“{name}”。");
-                }
-
-                return originalToken;
-            }
+                return Missing($"请填写路径参数“{name}”。", originalToken);
 
             var resolved = resolveValue?.Invoke(rawValue) ?? rawValue;
             if (string.IsNullOrWhiteSpace(resolved) || EnvironmentVariableRegex.IsMatch(resolved))
-            {
-                if (requireValues)
-                {
-                    throw new InvalidOperationException($"路径参数“{name}”包含未解析的环境变量。");
-                }
-
-                return originalToken;
-            }
+                return Missing($"路径参数“{name}”包含未解析的环境变量。", originalToken);
 
             return Uri.EscapeDataString(resolved);
         }

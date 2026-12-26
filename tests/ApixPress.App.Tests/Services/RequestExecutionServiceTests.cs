@@ -339,6 +339,38 @@ public sealed class RequestExecutionServiceTests
     }
 
     [Theory]
+    [InlineData("http://127.0.0.2:518200/anything/orders")]
+    [InlineData("HTTPS://bad..host/orders")]
+    [InlineData("https://")]
+    [InlineData("{{service}}/orders")]
+    [InlineData("https://qa.test:{{port}}/orders")]
+    [InlineData("{{endpoint}}", "路径参数“id”")]
+    public async Task InvalidHttpAddress_ShouldNotSendToCurrentEnvironment(string address, string expected = "端口")
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
+        var environment = new ProjectEnvironmentDto
+        {
+            BaseUrl = "https://dev.test/api",
+            ExecutionVariables =
+            [
+                new() { Key = "service", Value = "https://qa.test:65536" },
+                new() { Key = "port", Value = "bad" },
+                new() { Key = "endpoint", Value = "https://qa.test/orders/{id}" }
+            ]
+        };
+
+        var result = await service.SendAsync(new() { Method = "POST", Url = address }, environment, CancellationToken.None);
+
+        Assert.Equal("request_url_invalid", result.Code);
+        Assert.Contains(expected, result.Message);
+        Assert.Null(result.Data);
+        Assert.Null(handler.LastRequest);
+    }
+
+    [Theory]
     [InlineData("http://bad..host:5182")]
     [InlineData("https://example.test/anything?tenant=east")]
     [InlineData("https://example.test/anything#v1")]

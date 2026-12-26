@@ -904,6 +904,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         }
         if (ProjectRequestWorkflowViewModel.HasAbsoluteHttpUrl(url))
             return "完整地址";
+        if (RequestExecutionService.HasHttpScheme(url))
+            return "地址无效";
 
         if (_isHttpInterfaceEditor)
         {
@@ -998,6 +1000,10 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         }
 
         var trimmed = value.Trim();
+        // 单行完整地址的路径和查询串允许空格。只在其他文本里按空白提取网址。
+        if (RequestExecutionService.HasHttpScheme(trimmed) && !trimmed.AsSpan().ContainsAny('\r', '\n'))
+            return CleanUrlCandidate(trimmed);
+
         var urlMatch = HttpUrlRegex().Match(trimmed);
         if (urlMatch.Success)
         {

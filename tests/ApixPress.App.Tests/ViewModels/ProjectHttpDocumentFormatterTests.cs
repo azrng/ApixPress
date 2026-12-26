@@ -193,15 +193,73 @@ public sealed class ProjectHttpDocumentFormatterTests
         Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet("POST", url, prefix, config, variables));
     }
 
+    [Theory]
+    [InlineData("{{service}}/orders")]
+    [InlineData("http://user:private@qa.test:518200/orders")]
+    public void InvalidTarget_ShouldKeepDocumentDetailsWithoutUsingCurrentBaseUrl(string url)
+    {
+        using var config = CreateConfig(BodyModes.RawJson);
+        config.RequestBody = "{}";
+        config.Headers.Add(new() { Name = "X-Order", Value = "123" });
+        var variables = new Dictionary<string, string> { ["service"] = "http://user:private@qa.test:518200" };
+        const string prefix = "https://dev.test/api";
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("POST", url, prefix, config, variables);
+        Assert.Equal("http://CREDENTIAL@qa.test:518200/orders", document.Url);
+        Assert.Contains("端口", document.Error);
+        Assert.DoesNotContain("curl --", document.Curl);
+        Assert.True(document.HasBody);
+        Assert.Contains(document.Headers, row => row.Name == "X-Order");
+        Assert.Throws<InvalidOperationException>(() =>
+            ProjectHttpDocumentFormatter.BuildSnippets("POST", url, prefix, config, variables));
+    }
+
+    [Theory]
+    [InlineData("/orders/{id}", "id", "")]
+    [InlineData("/orders/:id", "id", "   ")]
+    [InlineData("/orders/{apiKey}", "apiKey", "")]
+    [InlineData("/orders/{id}", "id", "{{empty}}")]
+    public void MissingPath_ShouldPreserveTemplateAndPreventExampleCopy(string path, string key, string value)
+    {
+        using var config = CreateConfig(BodyModes.None);
+        config.PathParameters.Add(new() { Name = key, Value = value });
+        var variables = new Dictionary<string, string> { ["empty"] = "" };
+        const string prefix = "https://dev.test";
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("GET", path, prefix, config, variables);
+        Assert.Equal(prefix + path, document.Url);
+        Assert.Contains($"路径参数“{key}”", document.Error);
+        Assert.DoesNotContain("curl --", document.Curl);
+        Assert.Throws<InvalidOperationException>(() =>
+            ProjectHttpDocumentFormatter.BuildSnippets("GET", path, prefix, config, variables));
+    }
+
     [Fact]
-    public void Examples_ShouldKeepCredentialsOutOfResolvedUrlAndDocumentTable()
+    public void Spaces_ShouldBeEncodedOnlyOnceInExamplesAndRecordedCurl()
+    {
+        using var config = CreateConfig(BodyModes.None);
+        const string prefix = "https://dev.test";
+        const string path = "/order A/B%20C?name=first last&name=a+b&name=x%2By&flag&empty=&tag=%23#details";
+        const string encoded = "/order%20A/B%20C?name=first%20last&name=a+b&name=x%2By&flag&empty=&tag=%23";
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("GET", path, prefix, config);
+        Assert.Equal(prefix + encoded, document.Url);
+        Assert.Equal(["first last", "a b", "x+y", "", "", "#"], document.Query.Select(row => row.Value));
+        var (curl, wget, ps, cs) = ProjectHttpDocumentFormatter.BuildSnippets("GET", path, prefix, config, new Dictionary<string, string>());
+        var actual = ProjectHttpDocumentFormatter.BuildActualCurlSnippet(new() { Method = "GET", Url = prefix + path }, BodyModes.None, out _);
+        foreach (var command in new[] { document.Curl, curl, wget, ps, cs, actual })
+            Assert.Contains(prefix + encoded, command);
+        Assert.Equal("未配置 BaseUrl " + encoded, ProjectHttpDocumentFormatter.BuildUrl(path, "", []));
+    }
+
+    [Theory]
+    [InlineData("https")]
+    [InlineData("ftp")]
+    public void Examples_ShouldKeepCredentialsOutOfResolvedUrlAndDocumentTable(string scheme)
     {
         using var config = CreateConfig(BodyModes.None);
         config.QueryParameters.Add(new() { Name = "key", Value = "{{access_token}}" });
         config.QueryParameters.Add(new() { Name = "apiKey", Value = "{{alias}}" });
         var variables = new Dictionary<string, string>
         {
-            ["service"] = "https://user:private-pass@qa.test/a?%74oken=private-value",
+            ["service"] = $"{scheme}://user:private-pass@qa.test/a?%74oken=private-value",
             ["access_token"] = "private-token", ["alias"] = "private-key"
         };
         var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("GET", "{{service}}", "https://dev.test", config, variables);

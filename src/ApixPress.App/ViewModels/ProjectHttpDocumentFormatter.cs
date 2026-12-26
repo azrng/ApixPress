@@ -25,9 +25,18 @@ public static class ProjectHttpDocumentFormatter
         IEnumerable<RequestParameterItemViewModel> queryParameters)
     {
         var variables = new RequestExampleVariables(null, currentBaseUrl);
-        var url = BuildUrlCore(requestUrl, currentBaseUrl, pathParameters, queryParameters, variables, showBaseUrlHint: true);
+        var url = BuildUrlCore(requestUrl, currentBaseUrl, pathParameters, queryParameters, variables);
         variables.ThrowIfInvalid();
-        return url;
+        return FormatDisplayUrl(url, currentBaseUrl);
+    }
+
+    private static string FormatDisplayUrl(string url, string currentBaseUrl)
+    {
+        if (!string.IsNullOrWhiteSpace(currentBaseUrl) || RequestExecutionService.HasHttpScheme(url)
+            || Uri.TryCreate(url, UriKind.Absolute, out _))
+            return url;
+
+        return $"未配置 BaseUrl {(url.Length == 0 ? "/ 未填写路径" : url)}";
     }
 
     private static string BuildUrlCore(
@@ -35,21 +44,21 @@ public static class ProjectHttpDocumentFormatter
         string currentBaseUrl,
         IEnumerable<RequestParameterItemViewModel> pathParameters,
         IEnumerable<RequestParameterItemViewModel> queryParameters,
-        RequestExampleVariables variables,
-        bool showBaseUrlHint = false)
+        RequestExampleVariables variables)
     {
         // 先展开再判断地址类型，避免给环境变量中的完整 URL 再拼一个主机。
         var template = RequestExecutionService.WithoutFragment(requestUrl.Trim());
         var path = RequestExecutionService.WithoutFragment(variables.Expand(template, "请求地址", deferMissing: true));
         var url = RequestPathParameterTemplate.ReplaceValues(path,
-            pathParameters.Select(item => (item.Name, (string?)(RequestExecutionService.IsCredentialName(item.Name)
-                ? "CREDENTIAL" : item.Value))), value => variables.Expand(value, "路径参数"));
+            pathParameters.Select(item => (item.Name, (string?)(!string.IsNullOrWhiteSpace(item.Value)
+                && RequestExecutionService.IsCredentialName(item.Name) ? "CREDENTIAL" : item.Value))),
+            value => variables.Expand(value, "路径参数"), variables.Report);
         if (!Uri.TryCreate(url, UriKind.Absolute, out _))
         {
-            if (!string.IsNullOrWhiteSpace(currentBaseUrl))
+            if (RequestExecutionService.HasHttpScheme(url))
+                variables.Report(RequestExecutionService.InvalidHttpUrlMessage);
+            else if (!string.IsNullOrWhiteSpace(currentBaseUrl))
                 url = $"{variables.Prefix().TrimEnd('/')}/{url.TrimStart('/')}";
-            else if (showBaseUrlHint)
-                url = $"未配置 BaseUrl {(url.Length == 0 ? "/ 未填写路径" : url)}";
         }
 
         // Query 表格只在合并时编码一次，URL 自带项保留原始编码。
@@ -57,16 +66,25 @@ public static class ProjectHttpDocumentFormatter
             .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
             .Select(item => (item.Name, variables.Expand(item.Value, $"Query {item.Name}"), item.ReplaceExisting)));
         variables.CheckMergedUrl(url);
-        return MaskUrlCredentials(url);
+        return EncodeUrlSpaces(MaskUrlCredentials(url));
     }
+
+    // 只编码地址中的普通空格，保留已有转义、加号、重复键和无值项。
+    private static string EncodeUrlSpaces(string url) => url.Replace(" ", "%20", StringComparison.Ordinal);
 
     private static string MaskUrlCredentials(string url)
     {
         // 完整地址变量也可能自带用户信息、令牌和重复参数，不能直接将展开值写入示例。
-        if (Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.UserInfo.Length > 0)
+        // 端口无效时 Uri 解析会失败，文档里的原地址仍需遮住用户信息。
+        var schemeEnd = url.IndexOf("://", StringComparison.Ordinal);
+        if (schemeEnd > 0 && Uri.CheckSchemeName(url[..schemeEnd].TrimStart()))
         {
-            var start = url.IndexOf("://", StringComparison.Ordinal) + 3;
-            url = url[..start] + "CREDENTIAL" + url[url.IndexOf('@', start)..];
+            var start = schemeEnd + 3;
+            var authority = url.AsSpan(start);
+            var end = authority.IndexOfAny('/', '?', '#');
+            var separator = (end < 0 ? authority : authority[..end]).LastIndexOf('@');
+            if (separator >= 0)
+                url = url[..start] + "CREDENTIAL" + url[(start + separator)..];
         }
         var queryStart = url.IndexOf('?');
         if (queryStart < 0) return url;
@@ -158,7 +176,8 @@ public static class ProjectHttpDocumentFormatter
     {
         var headers = actual.Headers.Where(header =>
             !string.Equals(header.Name, "Content-Length", StringComparison.OrdinalIgnoreCase));
-        var builder = StartCurlSnippet(actual.Method, RequestExecutionService.WithoutFragment(actual.Url), headers.Select(header => (header.Name, header.Value)));
+        var url = EncodeUrlSpaces(RequestExecutionService.WithoutFragment(actual.Url));
+        var builder = StartCurlSnippet(actual.Method, url, headers.Select(header => (header.Name, header.Value)));
         var truncated = actual.IsBodyTruncated ?? actual.BodyText.Length >= RequestExecutionService.ActualRequestBodyPreviewCharacterLimit;
         needsBodyFile = actual.HasBody && (truncated || bodyMode is BodyModes.Binary or BodyModes.FormData
             || string.Equals(actual.BodyContentType, "multipart/form-data", StringComparison.OrdinalIgnoreCase));
@@ -465,8 +484,7 @@ public static class ProjectHttpDocumentFormatter
         if (example.QueryAuthApplied)
             query[^1] = new RequestKeyValueDto { Name = query[^1].Name, Value = "***", Description = "Auth · API Key" };
 
-        var displayUrl = string.IsNullOrWhiteSpace(currentBaseUrl) && !Uri.TryCreate(url, UriKind.Absolute, out _)
-            ? $"未配置 BaseUrl {(url.Length == 0 ? "/ 未填写路径" : url)}" : url;
+        var displayUrl = FormatDisplayUrl(url, currentBaseUrl);
         var curl = example.Error.Length > 0 ? $"请求示例生成失败：{example.Error}" : BuildCurl(method, example);
         return new HttpDocumentRequest(displayUrl, query, example.Headers, curl, example.HasBody, example.Error);
     }

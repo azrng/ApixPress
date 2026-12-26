@@ -158,8 +158,9 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
         if (workspaceTab.IsQuickRequestTab && !HasAbsoluteHttpUrl(workspaceTab.RequestUrl))
         {
             workspaceTab.ResponseSection.MarkNotSent();
-            workspaceTab.UrlValidationMessage = "请输入 http:// 或 https:// 开头的完整地址。";
-            _hostContext.Messenger.Send(new StatusMessageRequest("快捷请求仅支持完整地址，请输入 http:// 或 https:// 开头的 URL。"));
+            workspaceTab.UrlValidationMessage = RequestExecutionService.HasHttpScheme(workspaceTab.RequestUrl)
+                ? RequestExecutionService.InvalidHttpUrlMessage : "请输入 http:// 或 https:// 开头的完整地址。";
+            _hostContext.Messenger.Send(new StatusMessageRequest(workspaceTab.UrlValidationMessage));
             _hostContext.Messenger.Send(new WorkspaceStateChangedMessage(WorkspaceStateChangeFlags.ShellState));
             return;
         }
@@ -231,7 +232,7 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
                 cancellationTokenSource.Cancel();
                 return;
             }
-            if (result.Code == "environment_base_url_invalid")
+            if (result.Code is "environment_base_url_invalid" or "request_url_invalid")
             {
                 workspaceTab.UrlValidationMessage = result.Message;
                 _hostContext.Messenger.Send(new StatusMessageRequest(result.Message));

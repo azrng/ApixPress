@@ -105,7 +105,17 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 activeVariables["baseUrl"] = resolvedBaseUrl;
             }
 
-            var finalUrl = BuildUrl(request, resolvedBaseUrl, activeVariables);
+            string finalUrl;
+            try
+            {
+                finalUrl = BuildUrl(request, resolvedBaseUrl, activeVariables);
+            }
+            catch (InvalidOperationException error)
+            {
+                // 地址或路径参数可能在展开变量后才发现错误，尚未发送，不记为网络失败。
+                var code = error is InvalidEnvironmentUrlException ? "environment_base_url_invalid" : "request_url_invalid";
+                return ResultModel<ResponseSnapshotDto>.Failure(error.Message, code);
+            }
             auth = RequestAuthResolver.Resolve(request, authentication, activeVariables, finalUrl);
             // 变量和路径已展开，用实际出站地址判定，确认前不创建带凭据的网络请求。
             if (authentication?.ConfirmCredentialTargetAsync is { } confirm
@@ -258,10 +268,6 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             return BuildFailureResult("请求已取消。", "request_cancelled", actualRequest);
-        }
-        catch (InvalidEnvironmentUrlException exception)
-        {
-            return ResultModel<ResponseSnapshotDto>.Failure(exception.Message, "environment_base_url_invalid");
         }
         catch (RequestAuthValidationException exception)
         {
@@ -577,6 +583,16 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
 
     private sealed class InvalidEnvironmentUrlException(string message) : InvalidOperationException(message);
 
+    internal const string InvalidHttpUrlMessage = "请求地址无效，请检查 HTTP 或 HTTPS 协议、主机名和端口。";
+
+    // 解析失败的显式 HTTP 地址不能再当作相对路径发送到当前环境。
+    internal static bool HasHttpScheme(string url)
+    {
+        var address = url.AsSpan().TrimStart();
+        return address.StartsWith("http:", StringComparison.OrdinalIgnoreCase)
+            || address.StartsWith("https:", StringComparison.OrdinalIgnoreCase);
+    }
+
     // HTTP 请求目标不包含片段。只截断原始分隔符，保留参数值中的 %23。
     internal static string WithoutFragment(string url)
     {
@@ -596,10 +612,10 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         url = RequestPathParameterTemplate.ReplaceValues(
             url,
             request.PathParameters.Select(item => (item.Name, (string?)item.Value)),
-            value => ReplaceVariables(value, effectiveVariables),
-            requireValues: true);
+            value => ReplaceVariables(value, effectiveVariables));
 
-        var relative = !Uri.TryCreate(url, UriKind.Absolute, out _);
+        var absolute = Uri.TryCreate(url, UriKind.Absolute, out _);
+        var relative = !absolute && !HasHttpScheme(url);
         if (relative || EnvironmentBaseUrl.StartsWithBaseUrl(request.Url))
         {
             if (string.IsNullOrWhiteSpace(baseUrl))
@@ -614,6 +630,10 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         if (relative)
         {
             url = $"{baseUrl.TrimEnd('/')}/{url.TrimStart('/')}";
+        }
+        else if (!absolute)
+        {
+            throw new InvalidOperationException(InvalidHttpUrlMessage);
         }
 
         var explicitParameters = request.QueryParameters

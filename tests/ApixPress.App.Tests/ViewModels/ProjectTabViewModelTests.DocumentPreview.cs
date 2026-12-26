@@ -239,6 +239,49 @@ public sealed partial class ProjectTabViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData("https://qa.test:518200/orders", "端口")]
+    [InlineData("https://qa.test/tenants/:tenant/orders/{id}", "路径参数“id”")]
+    public async Task InvalidAddressOrIncompletePath_ShouldBlockCopyUntilCorrected(string url, string error)
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService(),
+            dialogService: new ViewModelSharedTestDoubles.FakeDialogService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        editor.RequestUrl = url;
+        var paths = project.ConfigTab.PathParameters;
+        if (paths.Count > 0)
+            paths.Single(p => p.Name == "tenant").Value = "west";
+        editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+
+        Assert.Contains(error, editor.ResolvedRequestPreviewText);
+        Assert.Contains(error, editor.CurrentHttpDocumentCurlSnippet);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        foreach (var command in new[] { editor.RequestCodeCurlCommand, editor.RequestCodeWgetCommand,
+                     editor.RequestCodePowerShellCommand, editor.RequestCodeCSharpCommand })
+            Assert.Contains(error, command);
+        editor.CloseRequestCodeDialogCommand.Execute(null);
+
+        if (paths.Count > 0)
+        {
+            Assert.EndsWith("/tenants/west/orders/{id}", editor.CurrentHttpDocumentUrl);
+            paths.Single(p => p.Name == "id").Value = "A 42";
+        }
+        else
+        {
+            Assert.Equal("地址无效", editor.CurrentEditorBaseUrlCaption);
+            editor.RequestUrl = "https://qa.test:5182/orders/A 42";
+        }
+
+        editor.NotifyStateChanged();
+        Assert.False(editor.HasDocumentExampleError);
+        Assert.EndsWith("/orders/A%2042", editor.CurrentHttpDocumentUrl);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+        Assert.Contains("/orders/A%2042", editor.RequestCodeCurlCommand);
+    }
+
     [Fact]
     public void RestoredHistory_ShouldVerifyActualUrlAndKeepDebugSourceWhenConfigurationChanges()
     {
