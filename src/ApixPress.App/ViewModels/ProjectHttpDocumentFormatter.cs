@@ -193,7 +193,8 @@ public static class ProjectHttpDocumentFormatter
         var builder = new StringBuilder("curl --request ");
         if (method.All(char.IsAsciiLetter)) builder.Append(method);
         else builder.Append('"').Append(EscapeShellDoubleQuotedValue(method)).Append('"');
-        builder.Append(" \"").Append(EscapeShellDoubleQuotedValue(url)).Append('"');
+        // 引号只阻止 Shell 展开，curl 自己仍会把方括号范围和花括号列表拆成多次请求。
+        builder.Append(" --globoff \"").Append(EscapeShellDoubleQuotedValue(url)).Append('"');
         foreach (var (name, value) in headers)
         {
             builder.Append(" \\\n  --header \"").Append(EscapeShellDoubleQuotedValue(name))

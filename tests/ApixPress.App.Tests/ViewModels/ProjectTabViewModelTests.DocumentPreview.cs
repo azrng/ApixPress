@@ -358,6 +358,135 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Theory]
+    [InlineData(200)]
+    [InlineData(500)]
+    public async Task ReopenedInterface_ShouldKeepFirstResponseUntilInheritedAuthActuallyChanges(int status)
+    {
+        var cases = new ViewModelSharedTestDoubles.FakeRequestCaseService();
+        cases.Cases.Add(new RequestCaseDto
+        {
+            Id = "interface-1", ProjectId = "project-1", EntryType = ProjectTabRequestEntryTypes.HttpInterface,
+            Name = "Orders", GroupName = "接口", HasLoadedDetail = true, UpdatedAt = DateTime.UtcNow,
+            RequestSnapshot = new()
+            {
+                EndpointId = "manual:POST /orders", Method = "POST", Url = "/orders",
+                BodyMode = BodyModes.RawJson, BodyContent = "{}"
+            }
+        });
+        var settings = new ViewModelSharedTestDoubles.FakeProjectHttpSettingsService();
+        var execution = new ViewModelSharedTestDoubles.FakeRequestExecutionService { PendingSendResult = new() };
+        execution.PendingSendResult.SetResult(ResultModel<ResponseSnapshotDto>.Success(new()
+        {
+            StatusCode = status, Content = "reply", ActualRequest = new() { Method = "POST", Url = "https://dev.test/orders" }
+        }));
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), cases,
+            requestExecutionService: execution, projectHttpSettingsService: settings,
+            dialogService: new ViewModelSharedTestDoubles.FakeDialogService());
+        await project.InitializeAsync();
+        await project.Catalog.LoadWorkspaceItem(Assert.Single(project.Catalog.InterfaceTreeItems));
+        project.InterfaceRoot.ShowAllInterfacesCommand.Execute(null);
+        await Assert.Single(project.InterfaceRoot.HttpInterfaces).OpenCommand.ExecuteAsync(null);
+        await WaitUntilAsync(() => project.ActiveWorkspaceTab?.IsDetailReady == true);
+        Assert.Equal("/orders", project.Editor.RequestUrl);
+
+        await project.SendRequestCommand.ExecuteAsync(null);
+        Assert.Equal(1, execution.SendCallCount);
+        var response = project.ResponseSection;
+        Assert.True(response.HasResponse);
+        Assert.True(response.HasActualRequest);
+        Assert.Contains(status.ToString(), response.StatusText);
+        Assert.Equal("reply", response.BodyText);
+
+        var auth = project.ConfigTab.AuthPanel!;
+        var pending = new TaskCompletionSource<ProjectHttpAuthSettingsDto>();
+        settings.PendingAuthRead = pending.Task;
+        var refreshing = auth.RefreshInheritanceAsync();
+        Assert.True(response.HasResponse);
+        settings.PendingAuthRead = null;
+        project.ConfigTab.SelectedTabIndex = RequestConfigTabViewModel.AuthTabIndex;
+        project.Editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+        Assert.True(project.Editor.HasMatchingDocumentResponse);
+        await project.Editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        project.Editor.CloseRequestCodeDialogCommand.Execute(null);
+        Assert.True(response.HasResponse);
+        Assert.Equal(1, execution.SendCallCount);
+
+        settings.CurrentSettings = new ProjectHttpAuthSettingsDto
+        {
+            AuthMode = ProjectHttpAuthSettingsDto.ModeBearer, BearerToken = "{{token}}", UpdatedAt = DateTime.UtcNow
+        };
+        await auth.RefreshInheritanceAsync();
+        Assert.False(response.HasResponse);
+        Assert.False(project.Editor.HasMatchingDocumentResponse);
+        pending.SetResult(new());
+        await refreshing;
+        Assert.Equal(settings.CurrentSettings.UpdatedAt, auth.InheritedAuthUpdatedAt);
+        Assert.Equal(RequestAuthDto.Bearer, auth.InheritedMode);
+    }
+
+    [Fact]
+    public async Task FailedRootRead_ShouldKeepConfirmedVersionButBlockSending()
+    {
+        var settings = new ViewModelSharedTestDoubles.FakeProjectHttpSettingsService();
+        var execution = new ViewModelSharedTestDoubles.FakeRequestExecutionService();
+        using var project = CreateViewModel(new FakeApiWorkspaceService(),
+            requestExecutionService: execution, projectHttpSettingsService: settings);
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        project.Editor.RequestUrl = "https://example.test/orders";
+        var auth = project.ConfigTab.AuthPanel!;
+        await auth.RefreshInheritanceAsync();
+        settings.PendingAuthRead = Task.FromException<ProjectHttpAuthSettingsDto>(new IOException());
+        await auth.RefreshInheritanceAsync();
+        Assert.Equal(settings.CurrentSettings.UpdatedAt, auth.InheritedAuthUpdatedAt);
+        Assert.Contains("无法读取", auth.RootStatus);
+        await project.SendRequestCommand.ExecuteAsync(null);
+        Assert.Equal(0, execution.SendCallCount);
+        Assert.Equal("本次未发送", project.ResponseSection.PlaceholderTitle);
+    }
+
+    [Theory]
+    [InlineData(false, "full%23old", "full%23new")]
+    [InlineData(true, "full", "compact")]
+    public void Response_ShouldIgnoreFragmentsAndExplainEffectiveChanges(bool quick, string value, string changed)
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        if (quick)
+            project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
+        else
+            project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        var tab = project.ActiveWorkspaceTab!;
+        var response = tab.ResponseSection;
+        tab.ConfigTab.AuthPanel!.SelectedMode = RequestAuthPanelViewModel.None;
+        Assert.Contains(quick ? "完整地址" : "接口路径", editor.ResponsePlaceholderHint);
+        var prefix = (quick ? "https://example.test" : "") + "/reports?mode=";
+        editor.RequestUrl = prefix + value + "#details";
+        Assert.Equal("点击「发送」查看响应。", editor.ResponsePlaceholderHint);
+        response.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(
+            new() { StatusCode = 200, Content = "previous" }), tab.BuildSnapshot());
+
+        foreach (var fragment in new[] { "#other", "", "#https://other.test/page" })
+        {
+            editor.RequestUrl = prefix + value + fragment;
+            editor.NotifyStateChanged();
+            Assert.Equal(prefix + value + fragment, tab.BuildSnapshot().Url);
+            Assert.True(response.HasResponse);
+            if (!quick)
+                Assert.True(editor.HasMatchingDocumentResponse);
+        }
+        editor.RequestUrl = prefix + changed;
+        editor.NotifyStateChanged();
+        Assert.False(response.HasResponse);
+        Assert.Equal("请求已修改，需重新发送", response.PlaceholderTitle);
+        Assert.Contains("请求历史", editor.ResponsePlaceholderHint);
+        response.BeginLoading();
+        response.EndLoading(wasCancelled: true);
+        Assert.Equal("本次已取消", response.PlaceholderTitle);
+        response.MarkNotSent();
+        Assert.Equal("本次未发送", response.PlaceholderTitle);
+    }
+
+    [Theory]
     [InlineData("method")]
     [InlineData("address")]
     [InlineData("body")]

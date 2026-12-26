@@ -1083,9 +1083,11 @@ public static class ViewModelSharedTestDoubles
 
         public int SaveCallCount { get; private set; }
 
+        public Task<ProjectHttpAuthSettingsDto>? PendingAuthRead { get; set; }
+
         public Task<ProjectHttpAuthSettingsDto> GetAuthSettingsAsync(string projectId, CancellationToken cancellationToken)
         {
-            return Task.FromResult(new ProjectHttpAuthSettingsDto
+            return PendingAuthRead ?? Task.FromResult(new ProjectHttpAuthSettingsDto
             {
                 ProjectId = string.IsNullOrWhiteSpace(CurrentSettings.ProjectId) ? projectId : CurrentSettings.ProjectId,
                 AuthMode = CurrentSettings.AuthMode,

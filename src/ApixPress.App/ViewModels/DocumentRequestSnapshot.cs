@@ -16,7 +16,9 @@ internal sealed record DocumentRequestSnapshot(
     public bool Matches(RequestWorkspaceTabViewModel tab, ProjectEnvironmentDto? currentEnvironment)
     {
         var config = tab.ConfigTab;
-        if (Request.Method != tab.SelectedMethod || Request.Url != tab.RequestUrl
+        // 片段仅用于本地定位。只忽略原始 # 及其后内容，编码的 %23 仍是发送数据。
+        if (Request.Method != tab.SelectedMethod
+            || RequestExecutionService.WithoutFragment(Request.Url) != RequestExecutionService.WithoutFragment(tab.RequestUrl)
             || Request.BodyMode != config.SelectedBodyMode
             || Request.EnvironmentId != (currentEnvironment?.Id ?? string.Empty))
             return false;

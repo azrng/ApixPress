@@ -18,6 +18,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     private readonly string _projectId;
     private readonly Dictionary<int, string> _credentials = [];
     private int _inheritanceRequest;
+    private int _appliedInheritanceRequest;
     private bool _loadingSnapshot;
     private RequestAuthDto? _unsupportedAuth;
 
@@ -182,9 +183,6 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
         ApiKeyLocation = IsApiKey ? Location switch { 1 => "query", 2 => "cookie", _ => "header" } : null
     };
 
-    internal Task<ProjectHttpAuthSettingsDto> ReadRootAsync(CancellationToken cancellationToken) =>
-        _projectSettings.GetAuthSettingsAsync(_projectId, cancellationToken);
-
     private void OnFieldChanged()
     {
         ValidationMessage = string.Empty;
@@ -200,42 +198,44 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     internal async Task RefreshInheritanceAsync()
     {
         var request = ++_inheritanceRequest;
-        InheritedMode = null;
-        InheritedCredentialVariables = [];
-        InheritedAuthUpdatedAt = null;
+        // 读取中保留上一次已确认的版本。清空版本会让编辑器误判请求发生了变化。
         RootStatus = "正在读取接口根认证…";
-        string status;
-        string? mode = null;
-        DateTime? updatedAt = null;
-        string[] credentialVariables = [];
         try
         {
-            var settings = await ReadRootAsync(CancellationToken.None);
-            updatedAt = settings.UpdatedAt;
-            mode = settings.IsBearerEnabled ? RequestAuthDto.Bearer : settings.IsBasicEnabled ? RequestAuthDto.Basic : null;
-            // 示例只需要认证引用的变量名，避免把自定义名称的根凭据展开到其他字段。
+            await ReadRootAsync(request, CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            if (request == _inheritanceRequest)
+                RootStatus = "无法读取接口根认证，请查看根配置。";
+        }
+    }
+
+    // 发送时沿用请求的取消令牌，由发送流程负责错误和取消提示。
+    internal Task<ProjectHttpAuthSettingsDto> ReadRootAsync(CancellationToken cancellationToken) =>
+        ReadRootAsync(++_inheritanceRequest, cancellationToken);
+
+    private async Task<ProjectHttpAuthSettingsDto> ReadRootAsync(int request, CancellationToken cancellationToken)
+    {
+        var settings = await _projectSettings.GetAuthSettingsAsync(_projectId, cancellationToken);
+        // 发送与切换视图可以同时读取，迟到的旧结果不能覆盖已生效的新配置。
+        if (request > _appliedInheritanceRequest)
+        {
+            _appliedInheritanceRequest = request;
+            InheritedAuthUpdatedAt = settings.UpdatedAt;
+            InheritedMode = settings.IsBearerEnabled ? RequestAuthDto.Bearer : settings.IsBasicEnabled ? RequestAuthDto.Basic : null;
+            // 示例只需要根凭据引用的变量名。
             var secret = settings.IsBearerEnabled ? settings.BearerToken : settings.IsBasicEnabled ? settings.BasicPassword : "";
-            credentialVariables = RequestExecutionService.VariableRegex().Matches(secret ?? "")
+            InheritedCredentialVariables = RequestExecutionService.VariableRegex().Matches(secret ?? "")
                 .Select(match => match.Groups[1].Value).ToArray();
-            status = mode switch
+            RootStatus = InheritedMode switch
             {
                 RequestAuthDto.Bearer => "接口根 · Bearer Token",
                 RequestAuthDto.Basic => "接口根 · Basic Auth",
                 _ => "接口根未配置认证"
             };
-        }
-        catch (Exception)
-        {
-            status = "无法读取接口根认证，请查看根配置。";
-        }
-
-        if (request == _inheritanceRequest)
-        {
-            InheritedCredentialVariables = credentialVariables;
-            InheritedMode = mode;
-            InheritedAuthUpdatedAt = updatedAt;
-            RootStatus = status;
             OnPropertyChanged(nameof(InheritedMode));
         }
+        return settings;
     }
 }

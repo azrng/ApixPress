@@ -94,6 +94,18 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         _ => string.Empty
     };
 
+    public string ResponsePlaceholderHint
+    {
+        get
+        {
+            if (ResponseSection.NeedsResend)
+                return "可在「请求历史」中查看上次结果。";
+            if (!string.IsNullOrWhiteSpace(RequestUrl))
+                return "点击「发送」查看响应。";
+            return IsQuickRequestEditor ? "填写完整地址后点击「发送」。" : "填写接口路径后点击「发送」。";
+        }
+    }
+
     public string CurrentEditorTitle => _currentEditorTitle;
     public string CurrentEditorDescription => _currentEditorDescription;
     public string CurrentEditorPrimaryActionText => _currentEditorPrimaryActionText;
@@ -423,6 +435,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         OnPropertyChanged(nameof(SelectedMethod));
         OnPropertyChanged(nameof(MethodColorClass));
         OnPropertyChanged(nameof(RequestUrl));
+        OnPropertyChanged(nameof(ResponsePlaceholderHint));
         OnPropertyChanged(nameof(CurrentInterfaceFolderPath));
         OnPropertyChanged(nameof(CurrentHttpCaseName));
         OnPropertyChanged(nameof(IsEditingHttpCase));
@@ -476,6 +489,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         OnPropertyChanged(nameof(SelectedMethod));
         OnPropertyChanged(nameof(MethodColorClass));
         OnPropertyChanged(nameof(RequestUrl));
+        OnPropertyChanged(nameof(ResponsePlaceholderHint));
         OnPropertyChanged(nameof(CurrentInterfaceFolderPath));
         OnPropertyChanged(nameof(CurrentHttpCaseName));
         OnPropertyChanged(nameof(IsEditingHttpCase));
@@ -636,6 +650,9 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         {
             return;
         }
+
+        if (e.PropertyName is nameof(ResponseSectionViewModel.PlaceholderTitle) or nameof(ResponseSectionViewModel.HasResponse))
+            OnPropertyChanged(nameof(ResponsePlaceholderHint));
 
         if (e.PropertyName is nameof(ResponseSectionViewModel.HasResponse)
             or nameof(ResponseSectionViewModel.StatusText)
@@ -1003,6 +1020,10 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         // 单行完整地址的路径和查询串允许空格。只在其他文本里按空白提取网址。
         if (RequestExecutionService.HasHttpScheme(trimmed) && !trimmed.AsSpan().ContainsAny('\r', '\n'))
             return CleanUrlCandidate(trimmed);
+
+        // 相对地址的片段即使含完整网址，也不能把它提取成新的请求目标。
+        if (trimmed.StartsWith('/') && trimmed.Contains('#') && !trimmed.AsSpan().ContainsAny('\r', '\n'))
+            return trimmed;
 
         var urlMatch = HttpUrlRegex().Match(trimmed);
         if (urlMatch.Success)

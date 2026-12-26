@@ -477,7 +477,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
         IsLoading = false;
         HasResponse = false;
         ShowPlaceholder = true;
-        PlaceholderTitle = "尚未发送请求";
+        PlaceholderTitle = needsResend ? "请求已修改，需重新发送" : "尚未发送请求";
         StatusText = string.Empty;
         DurationText = string.Empty;
         SizeText = string.Empty;

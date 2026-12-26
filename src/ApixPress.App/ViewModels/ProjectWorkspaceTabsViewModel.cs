@@ -437,7 +437,10 @@ public partial class ProjectWorkspaceTabsViewModel : ViewModelBase
         if (newValue is not null)
         {
             newValue.IsActive = true;
-            if ((newValue.ConfigTab.IsAuthTabSelected || newValue.IsHttpDocumentPreviewView) && newValue.ConfigTab.AuthPanel is { IsInherited: true } auth)
+            // 从接口根设置返回 Body 页时也要核对实发请求使用的认证版本。
+            if ((newValue.ConfigTab.IsAuthTabSelected || newValue.IsHttpDocumentPreviewView
+                    || newValue.ResponseSection.CompletedRequest?.InheritedAuthUpdatedAt is not null)
+                && newValue.ConfigTab.AuthPanel is { IsInherited: true } auth)
                 _ = auth.RefreshInheritanceAsync();
             PerfLog.Measure("标签激活·段1-选择接口分区", _selectInterfaceManagementSection);
             PerfLog.Measure("标签激活·段2-状态消息", () =>

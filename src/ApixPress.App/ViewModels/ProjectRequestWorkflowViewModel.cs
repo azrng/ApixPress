@@ -204,7 +204,13 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
             if ((snapshot.Auth?.Mode == RequestAuthDto.Inherit || (snapshot.Auth is null && workspaceTab.IsHttpInterfaceTab))
                 && !snapshot.Headers.Any(header => header.IsEnabled && string.Equals(header.Name?.Trim(), "Authorization", StringComparison.OrdinalIgnoreCase)))
             {
-                try { root = await _interfaceRoot.ReadSavedAuthAsync(cancellationToken); }
+                // 首次发送也同步继承信息，匹配响应无需预先打开 Auth 页。
+                try
+                {
+                    root = authPanel is null
+                        ? await _interfaceRoot.ReadSavedAuthAsync(cancellationToken)
+                        : await authPanel.ReadRootAsync(cancellationToken);
+                }
                 catch (Exception) when (!cancellationToken.IsCancellationRequested)
                 {
                     ShowAuthError(workspaceTab, "无法读取接口根认证，请检查接口根配置后重试。", false);

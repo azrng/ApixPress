@@ -266,7 +266,7 @@
               <TextBlock Classes="HttpResponsePlaceholderTitle"
                          Text="{Binding ResponseSection.PlaceholderTitle}" />
               <TextBlock Classes="HttpResponsePlaceholderText"
-                         Text="填写接口路径后点击「发送」，响应结果会显示在这里。"
+                         Text="{Binding Editor.ResponsePlaceholderHint}"
                          TextWrapping="Wrap" />
             </StackPanel>
             <Border Grid.Column="2" Classes="HttpResponseShortcutKey">

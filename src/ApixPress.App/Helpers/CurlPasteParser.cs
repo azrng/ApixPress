@@ -36,6 +36,9 @@ internal static class CurlPasteParser
 
             switch (option)
             {
+                case "-g" or "--globoff" when equals < 0:
+                    // 工作台只发送一个地址，直接保留 URL 中的方括号和花括号。
+                    break;
                 case "-L" or "--location" when equals < 0:
                     followRedirects = true;
                     break;

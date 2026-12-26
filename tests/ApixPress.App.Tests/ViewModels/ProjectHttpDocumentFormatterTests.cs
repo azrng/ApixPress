@@ -1,3 +1,4 @@
+using ApixPress.App.Helpers;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.ViewModels;
 
@@ -157,7 +158,7 @@ public sealed class ProjectHttpDocumentFormatterTests
         var expected = baseUrl + "/teams/group%2Fa%20b?existing=1&expand=profile";
         var preview = ProjectHttpDocumentFormatter.BuildUrl(path, baseUrl, config.PathParameters, config.QueryParameters);
         Assert.Equal(baseUrl.Length == 0 ? "未配置 BaseUrl " + expected : expected, preview);
-        Assert.Equal($"curl --request GET \"{expected}\"", ProjectHttpDocumentFormatter.BuildCurlSnippet("GET", path, baseUrl, config));
+        Assert.Equal($"curl --request GET --globoff \"{expected}\"", ProjectHttpDocumentFormatter.BuildCurlSnippet("GET", path, baseUrl, config));
         Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildWgetSnippet("GET", path, baseUrl, config));
         Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildPowerShellSnippet("GET", path, baseUrl, config));
         Assert.Contains(expected, ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet("GET", path, baseUrl, config));
@@ -230,6 +231,33 @@ public sealed class ProjectHttpDocumentFormatterTests
         Assert.DoesNotContain("curl --", document.Curl);
         Assert.Throws<InvalidOperationException>(() =>
             ProjectHttpDocumentFormatter.BuildSnippets("GET", path, prefix, config, variables));
+    }
+
+    [Theory]
+    [InlineData("window=[1-3]")]
+    [InlineData("window=%5B1-3%5D")]
+    [InlineData("tag[]=a&tag[]=b")]
+    [InlineData("scope={one,two}")]
+    public void Curl_ShouldReplayOneLiteralUrlAndAllowPastingItBack(string query)
+    {
+        using var config = CreateConfig(BodyModes.RawJson);
+        config.RequestBody = """{"order":"F-90"}""";
+        var url = "https://dev.test/reports?" + query;
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("POST", url, "", config);
+        var command = ProjectHttpDocumentFormatter.BuildCurlSnippet("POST", url, "", config);
+        var actual = ProjectHttpDocumentFormatter.BuildActualCurlSnippet(new()
+        {
+            Method = "POST", Url = url, HasBody = true, BodyText = config.RequestBody,
+            Headers = [new() { Name = "Content-Type", Value = "application/json" }]
+        }, BodyModes.RawJson, out _);
+        foreach (var curl in new[] { command, document.Curl, actual })
+        {
+            Assert.Contains("--globoff", curl);
+            var (parsed, _) = CurlPasteParser.Parse(curl);
+            Assert.Equal(url, parsed.Url);
+            Assert.Equal("POST", parsed.Method);
+            Assert.Equal(config.RequestBody, parsed.BodyContent);
+        }
     }
 
     [Fact]
