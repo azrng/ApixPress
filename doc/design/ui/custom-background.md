@@ -3,7 +3,7 @@ doc_id: DES-T147
 doc_type: design
 module: ui
 status: approved
-last_updated: 2026-12-14
+last_updated: 2026-12-26
 requirement_doc: ../../requirements/ui/custom-background.md
 contract_doc: ../../contracts/ui/custom-background.md
 ---
@@ -42,7 +42,9 @@ T160 已于 2026-12-14 确认。正式页面与外观预览共用项目工作区
 
 ## 扩展背景显示范围（T156）
 
-由 [背景层](../../../src/ApixPress.App/Views/Controls/WorkspaceBackgroundLayer.axaml) 在首页、项目起始页和历史详情使用已加载的位图，图片靠右填充，皮肤色遮罩与请求工作台共用强度。首页项目卡片只降低底色不透明度，并保持文字、描边与拖放反馈独立。起始页有图时隐藏默认插画。接口树和历史列表使用 65% 不透明度的侧栏底色，搜索框透明，保留列表悬停和选中反馈。历史详情透明，请求和响应正文使用 55% 不透明度的编辑器底色。
+由 [背景层](../../../src/ApixPress.App/Views/Controls/WorkspaceBackgroundLayer.axaml) 在首页、项目起始页和历史详情使用已加载的位图，图片靠右填充，皮肤色遮罩与请求工作台共用强度。首页项目卡片只降低底色不透明度，并保持文字、描边与拖放反馈独立。起始页有图时隐藏默认插画。历史详情透明，请求和响应正文使用 55% 不透明度的编辑器底色。
+
+显示壁纸时，请求调试与文档预览的侧栏底色使用 35% 不透明度，项目起始页、接口根目录和请求历史保留 65%。搜索框透明，保留列表悬停和选中反馈。未显示壁纸时，侧栏使用皮肤默认底色。
 
 范围偏好与图片及遮罩一并通过现有设置服务原子保存。旧配置的范围默认关闭；文件丢失时可用「恢复默认」清除失效选择，范围偏好仍可独立修改。原型和正式页面共用背景层、起始页及历史详情控件，开关位于工作台背景设置。Debug 预览启动参数为 `--appearance-preview classic-dark --background-surfaces`。
 

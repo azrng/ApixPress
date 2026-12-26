@@ -147,6 +147,7 @@
   <StaticResource x:Key="BorderCardBorderBrush" ResourceKey="Brush.Border.Default" />
   <!-- 只降低底色不透明度，跟随换肤，文字与控件保持清晰。 -->
   <SolidColorBrush x:Key="Brush.Workspace.Sidebar" Color="{Binding Color, Source={StaticResource Brush.Background.Surface}, DataType=SolidColorBrush}" Opacity="0.65" />
+  <SolidColorBrush x:Key="Brush.Workspace.RequestSidebar" Color="{Binding Color, Source={StaticResource Brush.Background.Surface}, DataType=SolidColorBrush}" Opacity="0.35" />
   <SolidColorBrush x:Key="Brush.Workspace.NameHover" Color="{Binding Color, Source={StaticResource Brush.Background.Input}, DataType=SolidColorBrush}" Opacity="0.45" />
   <SolidColorBrush x:Key="Brush.Workspace.HistoryBody" Color="{Binding Color, Source={StaticResource Brush.Background.CodeEditor}, DataType=SolidColorBrush}" Opacity="0.55" />
 </ResourceDictionary>

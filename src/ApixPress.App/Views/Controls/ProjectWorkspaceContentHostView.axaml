@@ -11,6 +11,9 @@
     <Style Selector="Grid.WorkspaceBackgroundEnabled Border.ProjectWorkspaceSidebarCard">
       <Setter Property="Background" Value="{DynamicResource Brush.Workspace.Sidebar}" />
     </Style>
+    <Style Selector="Grid.WorkspaceBackgroundEnabled.RequestEditor Border.ProjectWorkspaceSidebarCard">
+      <Setter Property="Background" Value="{DynamicResource Brush.Workspace.RequestSidebar}" />
+    </Style>
     <Style Selector="Grid.WorkspaceBackgroundEnabled TextBox.ProjectSidebarSearchBox">
       <Setter Property="Background" Value="Transparent" />
     </Style>
@@ -26,6 +29,8 @@
     <Border x:Name="BackgroundHost" IsVisible="False">
       <views:WorkspaceBackgroundLayer x:Name="ProjectBackground" />
     </Border>
-    <Grid x:Name="HostGrid" Classes.WorkspaceBackgroundEnabled="{Binding #ProjectBackground.IsVisible}" />
+    <Grid x:Name="HostGrid"
+          Classes.WorkspaceBackgroundEnabled="{Binding #ProjectBackground.IsVisible}"
+          Classes.RequestEditor="{Binding Shell.ShowRequestEditorWorkspace}" />
   </Grid>
 </UserControl>
