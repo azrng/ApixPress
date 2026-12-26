@@ -2,6 +2,7 @@
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
+using ApixPress.App.Helpers;
 using ApixPress.App.Messages;
 using ApixPress.App.Models.DTOs;
 using ApixPress.App.Services.Implementations;
@@ -60,7 +61,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     private string _currentHttpDocumentBodyPreview = "{ }";
     private string _currentHttpDocumentCurlSnippet = string.Empty;
     private bool _canGenerateRequestCode;
-    private string _currentResponseValidationResultText = "等待响应";
+    private string _currentResponseValidationResultText = "尚未发送";
 
     internal ProjectRequestEditorViewModel(
         ProjectTabWorkspaceContext workspaceContext,
@@ -631,6 +632,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         if (e.PropertyName is nameof(ResponseSectionViewModel.HasResponse)
             or nameof(ResponseSectionViewModel.StatusText)
             or nameof(ResponseSectionViewModel.CompletedRequest)
+            or nameof(ResponseSectionViewModel.IsLoading)
             or nameof(ResponseSectionViewModel.IsReadingBody)
             or nameof(ResponseSectionViewModel.BodyText))
         {
@@ -642,15 +644,29 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     [NotifyCanExecuteChangedFor(nameof(CopyRequestCodeCommand))]
     private bool canCopyRequestCode = true;
 
-    private void ValidateTemplateQueryKey()
+    private void ValidateRequestTemplates()
     {
         // 代码保留变量占位符，额外检查展开后才出现的同名键，不把变量值带进示例。
-        if (!ConfigTab.HasQueryApiKey || !RequestUrl.Contains("{{") && !CurrentHttpInterfaceBaseUrl.Contains("{{"))
+        var checkQuery = ConfigTab.HasQueryApiKey && (RequestUrl.Contains("{{") || CurrentHttpInterfaceBaseUrl.Contains("{{"));
+        var auth = ConfigTab.AuthPanel?.BuildSnapshot();
+        var checkCookie = auth is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "cookie" };
+        var checkPrefix = CurrentHttpInterfaceBaseUrl.Contains("{{") && !Uri.TryCreate(RequestUrl, UriKind.Absolute, out _);
+        if (!checkQuery && !checkCookie && !checkPrefix)
             return;
 
         var variables = new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
         var baseUrl = RequestExecutionService.ReplaceVariables(CurrentHttpInterfaceBaseUrl, variables);
         if (baseUrl.Length > 0) variables["baseUrl"] = baseUrl;
+        if (checkPrefix && EnvironmentBaseUrl.GetTemplateError(baseUrl) is { Length: > 0 } error)
+            throw new InvalidOperationException(error);
+        if (checkCookie)
+        {
+            var headers = ConfigTab.Headers.Where(item => item.IsEnabled)
+                .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value });
+            RequestAuthResolver.EnsureHeaderKeysAvailable(auth, headers, variables);
+            return;
+        }
+        if (!checkQuery) return;
         var url = RequestExecutionService.ReplaceVariables(RequestUrl, variables);
         var merged = ProjectHttpDocumentFormatter.BuildUrl(url, baseUrl, ConfigTab.PathParameters, ConfigTab.QueryParameters);
         RequestAuthResolver.EnsureQueryKeyAvailable(merged, ConfigTab.AuthPanel!.ApiKeyName.Trim());
@@ -662,7 +678,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         RequestCodeCopiedHint = string.Empty;
         try
         {
-            ValidateTemplateQueryKey();
+            ValidateRequestTemplates();
             RequestCodeCurlCommand = ProjectHttpDocumentFormatter.BuildCurlSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
             RequestCodeWgetCommand = ProjectHttpDocumentFormatter.BuildWgetSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
             RequestCodePowerShellCommand = ProjectHttpDocumentFormatter.BuildPowerShellSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
@@ -829,14 +845,18 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
             : "无", nameof(CurrentHttpDocumentBodyModeText));
         SetComputedProperty(ref _currentHttpDocumentUrl, document?.Url ?? string.Empty, nameof(CurrentHttpDocumentUrl));
 
-        var matches = responseSection.HasResponse && !responseSection.IsReadingBody
+        // 发送期间调试区仍保留上次结果，文档等本次完成或取消后再判断是否匹配。
+        var pending = responseSection.IsLoading || responseSection.IsReadingBody;
+        var matches = !pending && responseSection.HasResponse
             && (!_isHttpDocumentPreviewMode || workspace is not null
                 && responseSection.CompletedRequest?.Matches(workspace, _workspaceContext.GetEnvironment()) == true);
         SetComputedProperty(ref _hasMatchingDocumentResponse, matches, nameof(HasMatchingDocumentResponse));
-        SetComputedProperty(ref _currentResponseValidationResultText, matches
-            ? ResolveCurrentResponseValidationResultText(responseSection) : "等待响应", nameof(CurrentResponseValidationResultText));
-        SetComputedProperty(ref _currentHttpDocumentResponseSummary, matches
-            ? _currentResponseValidationResultText
+        var status = pending ? "等待响应"
+            : matches ? ResolveCurrentResponseValidationResultText(responseSection)
+            : responseSection.HasResponse ? "需重新发送" : "尚未发送";
+        SetComputedProperty(ref _currentResponseValidationResultText, status, nameof(CurrentResponseValidationResultText));
+        SetComputedProperty(ref _currentHttpDocumentResponseSummary, pending || matches
+            ? status
             : responseSection.HasResponse ? "当前请求尚无匹配响应" : "等待调试后生成响应示例", nameof(CurrentHttpDocumentResponseSummary));
         var hasHttpDocumentBodyPreview = matches && !string.IsNullOrWhiteSpace(responseSection.BodyText);
         SetComputedProperty(ref _hasHttpDocumentBodyPreview, hasHttpDocumentBodyPreview, nameof(HasHttpDocumentBodyPreview));
@@ -883,7 +903,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     {
         try
         {
-            ValidateTemplateQueryKey();
+            ValidateRequestTemplates();
             return ProjectHttpDocumentFormatter.BuildDocumentRequest(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
         }
         catch (Exception exception)
@@ -897,7 +917,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     {
         if (string.IsNullOrWhiteSpace(responseSection.StatusText))
         {
-            return "等待响应";
+            return "已收到响应";
         }
 
         if (string.Equals(responseSection.StatusText, "请求失败", StringComparison.OrdinalIgnoreCase))

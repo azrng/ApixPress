@@ -328,13 +328,21 @@ public sealed class RequestExecutionServiceTests
     [InlineData("http://bad..host/{{path}}", false)]
     [InlineData("http://example.test:65536", false)]
     [InlineData("ftp://example.test", false)]
+    [InlineData("https://example.test/anything?tenant=east", false)]
+    [InlineData("{{origin}}/anything#v1", false)]
+    [InlineData("https://example.test/?", false)]
+    [InlineData("https://example.test/#", false)]
+    [InlineData("https://example.test/a%3Fb%23c", true)]
     public void BaseUrl_ShouldAllowTemplatesButRejectInvalidHosts(string prefix, bool valid)
     {
         Assert.Equal(valid, EnvironmentBaseUrl.IsValidTemplate(prefix));
     }
 
-    [Fact]
-    public async Task InvalidEnvironment_ShouldBlockOnlyRelativeRequestsBeforeNetworkAccess()
+    [Theory]
+    [InlineData("http://bad..host:5182")]
+    [InlineData("https://example.test/anything?tenant=east")]
+    [InlineData("https://example.test/anything#v1")]
+    public async Task InvalidEnvironment_ShouldBlockOnlyRelativeRequestsBeforeNetworkAccess(string prefix)
     {
         var handler = new CapturingHttpMessageHandler();
         using var client = new HttpClient(handler);
@@ -342,11 +350,14 @@ public sealed class RequestExecutionServiceTests
             new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
         var environment = new ProjectEnvironmentDto
         {
-            BaseUrl = "http://{{host}}:5182", ExecutionVariables = [new() { Key = "host", Value = "127..0.2" }]
+            BaseUrl = "{{origin}}", ExecutionVariables = [new() { Key = "origin", Value = prefix }]
         };
-        var invalid = await service.SendAsync(new() { Method = "GET", Url = "/items" }, environment, CancellationToken.None);
-        Assert.Equal("environment_base_url_invalid", invalid.Code);
-        Assert.Null(invalid.Data);
+        foreach (var url in new[] { "/items", "{{baseUrl}}/items" })
+        {
+            var invalid = await service.SendAsync(new() { Method = "GET", Url = url }, environment, CancellationToken.None);
+            Assert.Equal("environment_base_url_invalid", invalid.Code);
+            Assert.Null(invalid.Data);
+        }
         var valid = await service.SendAsync(new() { Method = "GET", Url = "https://example.test/items" }, environment, CancellationToken.None);
         Assert.True(valid.IsSuccess);
     }

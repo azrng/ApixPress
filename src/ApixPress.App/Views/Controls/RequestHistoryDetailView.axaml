@@ -154,7 +154,7 @@
                 </ScrollViewer>
               </TabItem>
               <TabItem Header="请求配置">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                   <StackPanel Spacing="{StaticResource Space.2}">
                     <TextBlock Classes="CaptionText" TextWrapping="Wrap"
                                Text="继续请求时会载入以下配置。变量保留原始写法，发送时的地址和参数请查看下方「实际请求」。" />
@@ -162,15 +162,15 @@
                       <Grid ColumnDefinitions="120,*"
                             ColumnSpacing="{StaticResource Space.2}">
                         <TextBlock Text="请求行" />
-                        <StackPanel Grid.Column="1"
-                                    Orientation="Horizontal"
-                                    Spacing="{StaticResource Space.1}">
-                          <TextBlock Classes="HistoryRequestKvValue"
+                        <Grid Grid.Column="1"
+                              ColumnDefinitions="Auto,*"
+                              ColumnSpacing="{StaticResource Space.1}">
+                          <TextBlock Classes="HistoryRequestKvValue" VerticalAlignment="Top"
                                      Text="{Binding HistoryPanel.SelectedHistoryItem.Method}" />
-                          <TextBlock Classes="HistoryRequestKvValue"
-                                     Text="{Binding HistoryPanel.SelectedHistoryItem.Url}"
-                                     TextTrimming="CharacterEllipsis" />
-                        </StackPanel>
+                          <SelectableTextBlock Grid.Column="1"
+                                               Classes="ActualRequestUrlText"
+                                               Text="{Binding HistoryPanel.SelectedHistoryItem.Url}" />
+                        </Grid>
                       </Grid>
                     </Border>
                     <Border Classes="HistoryRequestKeyValueRow">

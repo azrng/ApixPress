@@ -199,8 +199,31 @@ public sealed class ProjectHttpDocumentFormatterTests
         var ps = ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", "/upload", "https://api.example.com", configTab);
 
         // PowerShell 转义不翻倍反斜杠，路径保持原样
-        Assert.Contains("-Form @{", ps);
-        Assert.Contains("\"file\" = (Get-Item \"C:\\temp\\a.txt\")", ps);
+        Assert.Contains("-Form $form", ps);
+        Assert.Contains("$form[\"file\"] = (Get-Item -LiteralPath \"C:\\temp\\a.txt\")", ps);
+    }
+
+    [Fact]
+    public void BuildPowerShellSnippet_ShouldGroupEnabledFormValuesAndFilesInOrder()
+    {
+        var config = CreateConfig(BodyModes.FormData, vm =>
+        {
+            vm.FormFields.Add(new() { Name = "note", Value = "  alpha  " });
+            vm.FormFields.Add(new() { Name = "note", Value = "skip", IsEnabled = false });
+            vm.FormFields.Add(new() { Name = "note", Value = "  beta  " });
+            vm.FormFields.Add(new() { Name = "Note", Value = "case" });
+            var field = new RequestParameterItemViewModel { Name = "upload", FieldType = FormFieldTypes.File };
+            field.Files.Add(new() { Name = "a.txt", Path = @"C:\[a].txt" });
+            field.Files.Add(new() { Name = "b.txt", Path = @"C:\b.txt" });
+            vm.FormFields.Add(field);
+        });
+
+        var ps = ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", "/refund", "https://example.test", config);
+
+        Assert.Contains("$form[\"note\"] = @(\"  alpha  \", \"  beta  \")", ps);
+        Assert.Contains("$form[\"Note\"] = \"case\"", ps);
+        Assert.DoesNotContain("skip", ps);
+        Assert.Contains("$form[\"upload\"] = @((Get-Item -LiteralPath \"C:\\[a].txt\"), (Get-Item -LiteralPath \"C:\\b.txt\"))", ps);
     }
 
     [Fact]

@@ -33,14 +33,15 @@
           <TextBlock Classes="CaptionText"
                      Text="请求 URL" />
           <Border Classes="ActualRequestUrlCard">
-            <StackPanel Orientation="Horizontal"
-                        Spacing="{StaticResource Space.3}">
-               <TextBlock VerticalAlignment="Center"
-                          Text="{Binding ActualRequestMethod}"
-                          iri:ClassHelper.Classes="{Binding ActualRequestMethodBadgeClass}" />
-              <SelectableTextBlock Classes="ActualRequestUrlText"
+            <Grid ColumnDefinitions="Auto,*"
+                  ColumnSpacing="{StaticResource Space.3}">
+              <TextBlock VerticalAlignment="Top"
+                         Text="{Binding ActualRequestMethod}"
+                         iri:ClassHelper.Classes="{Binding ActualRequestMethodBadgeClass}" />
+              <SelectableTextBlock Grid.Column="1"
+                                   Classes="ActualRequestUrlText"
                                    Text="{Binding ActualRequestUrl}" />
-            </StackPanel>
+            </Grid>
           </Border>
         </StackPanel>
 

@@ -36,7 +36,11 @@ public static class ProjectHttpDocumentFormatter
     {
         var path = requestUrl.Trim();
         string resolvedUrl;
-        if (Uri.TryCreate(path, UriKind.Absolute, out _))
+        var absolute = Uri.TryCreate(path, UriKind.Absolute, out _);
+        if (!absolute && EnvironmentBaseUrl.GetTemplateError(currentBaseUrl) is { Length: > 0 } error)
+            throw new InvalidOperationException(error);
+
+        if (absolute || EnvironmentBaseUrl.StartsWithBaseUrl(path))
         {
             resolvedUrl = path;
         }
@@ -240,6 +244,7 @@ public static class ProjectHttpDocumentFormatter
             builder.AppendLine("}");
         }
 
+        var hasForm = configTab.SelectedBodyMode == BodyModes.FormData && AppendPowerShellForm(builder, configTab);
         builder.Append("Invoke-WebRequest `\n")
             .Append("  -Method ")
             .Append(method)
@@ -253,35 +258,9 @@ public static class ProjectHttpDocumentFormatter
             builder.Append(" `\n  -Headers $headers");
         }
 
-        // multipart 走 -Form（PowerShell 6+，文件字段用 Get-Item）；Binary 走 -InFile
-        if (configTab.SelectedBodyMode == BodyModes.FormData
-            && configTab.FormFields.Any(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+        if (hasForm)
         {
-            builder.Append(" `\n  -Form @{");
-            foreach (var field in configTab.FormFields.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
-            {
-                if (field.FieldType == FormFieldTypes.File)
-                {
-                    foreach (var file in field.Files)
-                    {
-                        builder.Append("\n    \"")
-                            .Append(EscapePowerShellDoubleQuotedValue(field.Name.Trim()))
-                            .Append("\" = (Get-Item \"")
-                            .Append(EscapePowerShellDoubleQuotedValue(file.Path))
-                            .Append("\")");
-                    }
-                }
-                else
-                {
-                    builder.Append("\n    \"")
-                        .Append(EscapePowerShellDoubleQuotedValue(field.Name.Trim()))
-                        .Append("\" = \"")
-                        .Append(EscapePowerShellDoubleQuotedValue(field.Value ?? string.Empty))
-                        .Append("\"");
-                }
-            }
-
-            builder.Append("\n  }");
+            builder.Append(" `\n  -Form $form");
             return builder.ToString();
         }
 
@@ -302,6 +281,35 @@ public static class ProjectHttpDocumentFormatter
         }
 
         return builder.ToString();
+    }
+
+    private static bool AppendPowerShellForm(StringBuilder builder, RequestConfigTabViewModel configTab)
+    {
+        // -Form 对集合逐项发送。按原键名分组，保留同名文本和多文件的顺序，避免哈希表重复声明键。
+        var entries = new List<(string Name, string Value)>();
+        foreach (var field in configTab.FormFields.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+        {
+            var name = field.Name.Trim();
+            if (field.FieldType == FormFieldTypes.File)
+            {
+                foreach (var file in field.Files)
+                    entries.Add((name, $"(Get-Item -LiteralPath \"{EscapePowerShellDoubleQuotedValue(file.Path)}\")"));
+            }
+            else
+            {
+                entries.Add((name, $"\"{EscapePowerShellDoubleQuotedValue(field.Value ?? string.Empty)}\""));
+            }
+        }
+        if (entries.Count == 0) return false;
+
+        builder.AppendLine("$form = [System.Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)");
+        foreach (var group in entries.GroupBy(entry => entry.Name, StringComparer.Ordinal))
+        {
+            var values = group.Select(entry => entry.Value).ToArray();
+            var expression = values.Length == 1 ? values[0] : $"@({string.Join(", ", values)})";
+            builder.AppendLine($"$form[\"{EscapePowerShellDoubleQuotedValue(group.Key)}\"] = {expression}");
+        }
+        return true;
     }
 
     public static string BuildCSharpHttpClientSnippet(
@@ -343,16 +351,16 @@ public static class ProjectHttpDocumentFormatter
                 continue;
             }
 
-            builder.Append("if (!request.Headers.TryAddWithoutValidation(\"")
-                .Append(EscapeCSharpString(header.Name.Trim()))
-                .Append("\", \"")
-                .Append(EscapeCSharpString((header.Value ?? string.Empty).Trim()))
-                .AppendLine("\"))");
-            builder.Append("    request.Content?.Headers.TryAddWithoutValidation(\"")
-                .Append(EscapeCSharpString(header.Name.Trim()))
-                .Append("\", \"")
-                .Append(EscapeCSharpString((header.Value ?? string.Empty).Trim()))
-                .AppendLine("\");");
+            var name = EscapeCSharpString(header.Name.Trim());
+            var value = $"\"{EscapeCSharpString((header.Value ?? string.Empty).Trim())}\"";
+            // 自动附加的认证头只有一项。两个写入分支共用同一占位符，复制后只需填一次。
+            if (header.Description.Length > 0)
+            {
+                builder.AppendLine($"const string authHeaderValue = {value};");
+                value = "authHeaderValue";
+            }
+            builder.AppendLine($"if (!request.Headers.TryAddWithoutValidation(\"{name}\", {value}))");
+            builder.AppendLine($"    request.Content?.Headers.TryAddWithoutValidation(\"{name}\", {value});");
         }
 
         builder.AppendLine();
@@ -437,6 +445,10 @@ public static class ProjectHttpDocumentFormatter
     {
         var headers = configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
             .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value }).ToList();
+        var panel = configTab.AuthPanel;
+        var auth = panel?.BuildSnapshot();
+        RequestAuthResolver.EnsureHeaderKeysAvailable(auth, headers);
+
         // 文本正文由工作台按 UTF-8 发送。只保留最后一个有效的显式类型，避免 curl 把 JSON 当表单解析。
         var contentType = headers.LastOrDefault(header => IsContentType(header) && !string.IsNullOrWhiteSpace(header.Value));
         headers.RemoveAll(IsContentType);
@@ -454,8 +466,6 @@ public static class ProjectHttpDocumentFormatter
             headers.Add(contentType);
         }
 
-        var panel = configTab.AuthPanel;
-        var auth = panel?.BuildSnapshot();
         var mode = auth?.Mode == RequestAuthDto.Inherit ? panel?.InheritedMode : auth?.Mode;
         string? name = null;
         string? value = null;

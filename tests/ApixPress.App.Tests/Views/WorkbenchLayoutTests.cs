@@ -940,6 +940,19 @@ public sealed class WorkbenchLayoutTests
         Assert.Contains("ActualRequestPanelView", actual.ToString());
     }
 
+    [Theory]
+    [InlineData("RequestHistoryDetailView.axaml", "{Binding HistoryPanel.SelectedHistoryItem.Url}")]
+    [InlineData("ActualRequestPanelView.axaml", "{Binding ActualRequestUrl}")]
+    public void RequestUrl_ShouldWrapInRemainingWidthAndAllowSelection(string fileName, string binding)
+    {
+        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", fileName));
+        var url = Assert.Single(document.Descendants(), element => element.Name.LocalName == "SelectableTextBlock"
+            && element.Attribute("Text")?.Value == binding);
+        Assert.Equal("Auto,*", url.Parent?.Attribute("ColumnDefinitions")?.Value);
+        Assert.Equal("1", url.Attribute("Grid.Column")?.Value);
+        Assert.Equal("ActualRequestUrlText", url.Attribute("Classes")?.Value);
+    }
+
     [Fact]
     public void ActualRequestPanel_ShouldKeepUrlHeaderBodySections()
     {

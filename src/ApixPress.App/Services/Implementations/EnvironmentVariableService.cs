@@ -39,8 +39,8 @@ public sealed class EnvironmentVariableService : IEnvironmentVariableService, IT
             return ResultModel<ProjectEnvironmentDto>.Failure("环境名称不能为空。", "environment_name_required");
         }
 
-        if (!EnvironmentBaseUrl.IsValidTemplate(environment.BaseUrl))
-            return ResultModel<ProjectEnvironmentDto>.Failure(EnvironmentBaseUrl.Error, "environment_base_url_invalid");
+        if (EnvironmentBaseUrl.GetTemplateError(environment.BaseUrl) is { Length: > 0 } error)
+            return ResultModel<ProjectEnvironmentDto>.Failure(error, "environment_base_url_invalid");
 
         var existingByName = await _projectEnvironmentRepository.GetByNameAsync(environment.ProjectId, environment.Name, cancellationToken);
         if (existingByName is not null && !string.Equals(existingByName.Id, environment.Id, StringComparison.OrdinalIgnoreCase))
@@ -91,8 +91,8 @@ public sealed class EnvironmentVariableService : IEnvironmentVariableService, IT
             return ResultModel<EnvironmentConfigurationDto>.Failure("环境所属项目和名称不能为空。", "environment_required");
         }
 
-        if (!EnvironmentBaseUrl.IsValidTemplate(environment.BaseUrl))
-            return ResultModel<EnvironmentConfigurationDto>.Failure(EnvironmentBaseUrl.Error, "environment_base_url_invalid");
+        if (EnvironmentBaseUrl.GetTemplateError(environment.BaseUrl) is { Length: > 0 } error)
+            return ResultModel<EnvironmentConfigurationDto>.Failure(error, "environment_base_url_invalid");
 
         var existing = string.IsNullOrWhiteSpace(environment.Id)
             ? null : await _projectEnvironmentRepository.GetByIdAsync(environment.Id, cancellationToken);

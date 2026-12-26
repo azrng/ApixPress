@@ -592,16 +592,20 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             value => ReplaceVariables(value, effectiveVariables),
             requireValues: true);
 
-        if (!Uri.TryCreate(url, UriKind.Absolute, out _))
+        var relative = !Uri.TryCreate(url, UriKind.Absolute, out _);
+        if (relative || EnvironmentBaseUrl.StartsWithBaseUrl(request.Url))
         {
             if (string.IsNullOrWhiteSpace(baseUrl))
             {
                 throw new InvalidEnvironmentUrlException("当前环境未配置 BaseUrl，请在环境管理中填写前置 URL 后发送相对路径请求。");
             }
 
-            if (!EnvironmentBaseUrl.IsValidAddress(baseUrl))
-                throw new InvalidEnvironmentUrlException("当前环境的前置 URL 无效，请在环境管理中检查协议、主机名和端口。");
+            if (EnvironmentBaseUrl.GetAddressError(baseUrl) is { Length: > 0 } error)
+                throw new InvalidEnvironmentUrlException(error);
+        }
 
+        if (relative)
+        {
             url = $"{baseUrl.TrimEnd('/')}/{url.TrimStart('/')}";
         }
 

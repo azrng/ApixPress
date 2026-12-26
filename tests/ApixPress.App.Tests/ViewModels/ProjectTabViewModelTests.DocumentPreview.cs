@@ -8,6 +8,51 @@ namespace ApixPress.App.Tests.ViewModels;
 public sealed partial class ProjectTabViewModelTests
 {
     [Theory]
+    [InlineData(0, "API_Key", "old", "Headers")]
+    [InlineData(2, "Cookie", "lang=en; api_key=old", "Cookie")]
+    public async Task ExplicitAuthConflict_ShouldBlockDocumentAndAllCodeUntilDisabled(
+        int location, string header, string value, string conflict)
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService(),
+            dialogService: new ViewModelSharedTestDoubles.FakeDialogService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        editor.RequestUrl = "/anything";
+        var config = project.ConfigTab;
+        var auth = config.AuthPanel!;
+        auth.SelectedMode = RequestAuthPanelViewModel.ApiKey;
+        auth.ApiKeyName = "api_key";
+        auth.Location = location;
+        auth.Credential = "{{access_token}}";
+        var manual = new RequestParameterItemViewModel { Name = header, Value = value };
+        config.Headers.Add(manual);
+        config.Headers.Add(new() { Name = "Cookie", Value = "theme=dark" });
+        editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+        Assert.Contains(conflict, editor.CurrentHttpDocumentCurlSnippet);
+        Assert.DoesNotContain("old", editor.CurrentHttpDocumentCurlSnippet);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        string[] Examples() => [editor.RequestCodeCurlCommand, editor.RequestCodeWgetCommand,
+            editor.RequestCodePowerShellCommand, editor.RequestCodeCSharpCommand];
+        foreach (var code in Examples())
+        {
+            Assert.Contains(conflict, code);
+            Assert.DoesNotContain("old", code);
+        }
+
+        editor.CloseRequestCodeDialogCommand.Execute(null);
+        manual.IsEnabled = false;
+        Assert.Contains("***", editor.CurrentHttpDocumentCurlSnippet);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+        foreach (var code in Examples())
+        {
+            Assert.Equal(2, code.Split("API_KEY").Length);
+            Assert.Contains("theme=dark", code);
+        }
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task CodeDialog_ShouldRejectDuplicateQueryKeyAcrossLanguages(bool inUrl)
@@ -88,6 +133,35 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Contains("未记录实际请求地址", response.ResponseNoticeText);
     }
 
+    [Fact]
+    public void Document_ShouldWaitOnlyWhileSendingAndRestoreStateAfterCancellation()
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        var tab = project.ActiveWorkspaceTab!;
+        tab.RequestUrl = "https://example.test/checkout";
+        tab.ConfigTab.AuthPanel!.SelectedMode = RequestAuthPanelViewModel.None;
+        editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+        var response = tab.ResponseSection;
+        Assert.Equal("尚未发送", editor.CurrentResponseValidationResultText);
+        response.BeginLoading();
+        Assert.Equal("等待响应", editor.CurrentResponseValidationResultText);
+        response.EndLoading(wasCancelled: true);
+        Assert.Equal("尚未发送", editor.CurrentResponseValidationResultText);
+
+        response.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(
+            new() { StatusCode = 200, Content = "previous" }), tab.BuildSnapshot());
+        response.BeginLoading();
+        Assert.Equal("等待响应", editor.CurrentHttpDocumentResponseSummary);
+        Assert.False(editor.HasHttpDocumentBodyPreview);
+        response.BeginReadingBody(new() { StatusCode = 401 });
+        Assert.Equal("等待响应", editor.CurrentResponseValidationResultText);
+        response.EndLoading(wasCancelled: true);
+        Assert.Equal("成功 (200)", editor.CurrentResponseValidationResultText);
+        Assert.Equal("previous", editor.CurrentHttpDocumentBodyPreview);
+    }
+
     [Theory]
     [InlineData("method")]
     [InlineData("address")]
@@ -127,7 +201,7 @@ public sealed partial class ProjectTabViewModelTests
         tab.ResponseSection.EndLoading(wasCancelled: true);
         editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
         Assert.Equal("当前请求尚无匹配响应", editor.CurrentHttpDocumentResponseSummary);
-        Assert.DoesNotContain("200", editor.CurrentResponseValidationResultText);
+        Assert.Equal("需重新发送", editor.CurrentResponseValidationResultText);
         Assert.False(editor.HasHttpDocumentBodyPreview);
         Assert.DoesNotContain("previous", editor.CurrentHttpDocumentBodyPreview);
         Assert.Equal("previous", tab.ResponseSection.BodyText);
