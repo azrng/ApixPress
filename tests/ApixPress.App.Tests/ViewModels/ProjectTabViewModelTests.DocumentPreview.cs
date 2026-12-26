@@ -41,6 +41,50 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal("CREDENTIAL", document.Headers.Single(row => row.Name == "X-Note").Value);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Multipart_ShouldDisableOnlyWgetCopyEvenAfterLanguageSwitch(bool withFile)
+    {
+        var clipboard = new ViewModelSharedTestDoubles.FakeClipboardService();
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), clipboardService: clipboard,
+            dialogService: new ViewModelSharedTestDoubles.FakeDialogService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        editor.RequestUrl = "/upload";
+        var config = editor.ConfigTab;
+        config.SelectedBodyMode = BodyModes.FormData;
+        config.FormFields.Add(new() { Name = "note", Value = "description" });
+        if (withFile)
+        {
+            var row = new RequestParameterItemViewModel { Name = "file", FieldType = FormFieldTypes.File };
+            row.Files.Add(new() { Name = "sample.bin", Path = "sample.bin" });
+            config.FormFields.Add(row);
+        }
+
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.SelectedRequestCodeTab = 1;
+        Assert.Contains("multipart/form-data", editor.ResolveCurrentRequestCodeText());
+        Assert.DoesNotContain("--body", editor.ResolveCurrentRequestCodeText());
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        await editor.CopyRequestCodeCommand.ExecuteAsync(null);
+        Assert.Empty(clipboard.CopiedTexts);
+        editor.ShowCSharpRequestCodeLanguageCommand.Execute(null);
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.ShowShellRequestCodeLanguageCommand.Execute(null);
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.SelectedRequestCodeTab = 2;
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.CloseRequestCodeDialogCommand.Execute(null);
+
+        config.SelectedBodyMode = BodyModes.FormUrlEncoded;
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        editor.SelectedRequestCodeTab = 1;
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+        Assert.Contains("wget --method", editor.ResolveCurrentRequestCodeText());
+    }
+
     [Fact]
     public async Task DocumentError_ShouldKeepConfiguredSectionsAndIdentifyUnresolvedFields()
     {
@@ -66,6 +110,10 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Contains("JSON 正文 缺少变量 missingBody", editor.CurrentHttpDocumentCurlSnippet);
         Assert.Contains("Header X-Other 缺少变量 missingHeader", editor.CurrentHttpDocumentCurlSnippet);
         await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.SelectedRequestCodeTab = 2;
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.ShowCSharpRequestCodeLanguageCommand.Execute(null);
         Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
         editor.CloseRequestCodeDialogCommand.Execute(null);
         config.Headers.Last().IsEnabled = false;

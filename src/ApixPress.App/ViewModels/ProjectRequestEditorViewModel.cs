@@ -669,6 +669,14 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     [NotifyCanExecuteChangedFor(nameof(CopyRequestCodeCommand))]
     private bool canCopyRequestCode = true;
 
+    private bool _requestCodeValid = true;
+
+    private void UpdateRequestCodeCopyState()
+    {
+        var wget = IsShellRequestCodeLanguageSelected && SelectedRequestCodeTab == 1;
+        CanCopyRequestCode = _requestCodeValid && !(wget && ConfigTab.SelectedBodyMode == BodyModes.FormData);
+    }
+
     private IReadOnlyDictionary<string, string> GetExampleVariables() =>
         new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
 
@@ -680,15 +688,16 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         {
             (RequestCodeCurlCommand, RequestCodeWgetCommand, RequestCodePowerShellCommand, RequestCodeCSharpCommand) =
                 ProjectHttpDocumentFormatter.BuildSnippets(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, GetExampleVariables());
-            CanCopyRequestCode = true;
+            _requestCodeValid = true;
         }
         catch (Exception exception)
         {
             // 所有示例共用请求配置。清除上次生成的内容，避免切换语言后仍能复制旧命令。
-            CanCopyRequestCode = false;
+            _requestCodeValid = false;
             RequestCodeCurlCommand = RequestCodeWgetCommand = RequestCodePowerShellCommand = RequestCodeCSharpCommand =
                 $"生成请求代码失败：{exception.Message}";
         }
+        UpdateRequestCodeCopyState();
         OnPropertyChanged(nameof(CurrentRequestCodeTitle));
         OnPropertyChanged(nameof(CurrentRequestCodeLanguageTitle));
         OnPropertyChanged(nameof(CurrentRequestCodeCurlCommand));
@@ -716,6 +725,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
 
     partial void OnSelectedRequestCodeLanguageChanged(int value)
     {
+        UpdateRequestCodeCopyState();
         OnPropertyChanged(nameof(CurrentRequestCodeLanguageTitle));
         OnPropertyChanged(nameof(IsShellRequestCodeLanguageSelected));
         OnPropertyChanged(nameof(IsCSharpRequestCodeLanguageSelected));
@@ -724,6 +734,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
 
     partial void OnSelectedRequestCodeTabChanged(int value)
     {
+        UpdateRequestCodeCopyState();
         RequestCodeCopiedHint = string.Empty;
     }
 

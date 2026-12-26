@@ -144,7 +144,7 @@ public static class ProjectHttpDocumentFormatter
         if (example.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(example.RequestBody))
         {
             builder.Append(" \\\n  --data-binary \"@")
-                .Append(EscapeShellDoubleQuotedValue(example.RequestBody.Trim()))
+                .Append(EscapeShellDoubleQuotedValue(example.RequestBody))
                 .Append('"');
             return builder.ToString();
         }
@@ -220,36 +220,28 @@ public static class ProjectHttpDocumentFormatter
 
     private static string BuildWget(string method, Example example)
     {
+        if (example.BodyMode == BodyModes.FormData)
+            return "wget 不支持直接生成 multipart/form-data 请求，请切换到 cURL、PowerShell 或 C#。";
+
         var builder = new StringBuilder();
         builder.Append("wget --method=")
             .Append(method)
             .Append(" \\\n  -O -");
 
-        foreach (var header in example.Headers)
+        // wget 重复指定同名请求头时只发送最后一条，需在生成命令前按实发规则合并。
+        foreach (var (name, value) in CombineHeaders(example.Headers.Select(header => (header.Name, header.Value.Trim()))))
         {
             builder.Append(" \\\n  --header=\"")
-                .Append(EscapeShellDoubleQuotedValue(header.Name.Trim()))
+                .Append(EscapeShellDoubleQuotedValue(name))
                 .Append(": ")
-                .Append(EscapeShellDoubleQuotedValue((header.Value ?? string.Empty).Trim()))
+                .Append(EscapeShellDoubleQuotedValue(value))
                 .Append('"');
-        }
-
-        // wget 无内建 multipart 表达：含文件字段时给出可读提示而非误导性代码；Binary 走 --body-file
-        if (example.BodyMode == BodyModes.FormData
-            && example.FormFields.Any(item => item.FieldType == FormFieldTypes.File
-                && item.Files.Count > 0))
-        {
-            builder.Append(" \\\n  # wget 不支持 multipart 文件上传，请改用 curl 生成的命令");
-            builder.Append(" \\\n  \"")
-                .Append(EscapeShellDoubleQuotedValue(example.Url))
-                .Append('"');
-            return builder.ToString();
         }
 
         if (example.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(example.RequestBody))
         {
             builder.Append(" \\\n  --body-file=\"")
-                .Append(EscapeShellDoubleQuotedValue(example.RequestBody.Trim()))
+                .Append(EscapeShellDoubleQuotedValue(example.RequestBody))
                 .Append('"');
         }
         else
@@ -301,72 +293,76 @@ public static class ProjectHttpDocumentFormatter
             builder.AppendLine("}");
         }
 
-        var hasForm = example.BodyMode == BodyModes.FormData && AppendPowerShellForm(builder, example);
-        builder.Append("Invoke-WebRequest `\n")
-            .Append("  -Method ")
+        // -Form 按键分组，无法保留交错的同名字段和文件。直接按工作台的顺序逐项添加。
+        var hasForm = example.BodyMode == BodyModes.FormData && example.HasBody;
+        if (hasForm)
+            AppendPowerShellForm(builder, example);
+
+        var nextParameter = hasForm ? " `\n      " : " `\n  ";
+        builder.Append(hasForm ? "    Invoke-WebRequest" : "Invoke-WebRequest")
+            .Append(nextParameter).Append("-Method ")
             .Append(method)
-            .Append(" `\n")
-            .Append("  -Uri \"")
+            .Append(nextParameter).Append("-Uri \"")
             .Append(EscapePowerShellDoubleQuotedValue(example.Url))
             .Append('"');
 
         if (headers.Count > 0)
-        {
-            builder.Append(" `\n  -Headers $headers");
-        }
+            builder.Append(nextParameter).Append("-Headers $headers");
 
         if (hasForm)
         {
-            builder.Append(" `\n  -Form $form");
-            return builder.ToString();
+            builder.Append(nextParameter).AppendLine("-Body $form")
+                .AppendLine("} finally {")
+                .AppendLine("    $form.Dispose()")
+                .Append('}');
         }
-
-        if (example.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(example.RequestBody))
+        else if (!example.HasBody)
         {
-            builder.Append(" `\n  -InFile \"")
-                .Append(EscapePowerShellDoubleQuotedValue(example.RequestBody.Trim()))
-                .Append('"');
-            return builder.ToString();
+            // 不指定时 Invoke-WebRequest 会给空 POST 添加表单类型。
+            if (method.Equals("POST", StringComparison.OrdinalIgnoreCase))
+                builder.Append(nextParameter).Append("-ContentType \"\"");
         }
-
-        var bodyContent = ResolveBodyContent(example);
-        if (example.HasBody)
+        else if (example.BodyMode == BodyModes.Binary)
         {
-            builder.Append(" `\n  -Body \"")
-                .Append(EscapePowerShellDoubleQuotedValue(bodyContent))
+            builder.Append(nextParameter).Append("-InFile ([WildcardPattern]::Escape(\"")
+                .Append(EscapePowerShellDoubleQuotedValue(example.RequestBody))
+                .Append("\"))");
+        }
+        else
+        {
+            builder.Append(nextParameter).Append("-Body \"")
+                .Append(EscapePowerShellDoubleQuotedValue(ResolveBodyContent(example)))
                 .Append('"');
         }
 
         return builder.ToString();
     }
 
-    private static bool AppendPowerShellForm(StringBuilder builder, Example example)
+    private static void AppendPowerShellForm(StringBuilder builder, Example example)
     {
-        // -Form 对集合逐项发送。按原键名分组，保留同名文本和多文件的顺序，避免哈希表重复声明键。
-        var entries = new List<(string Name, string Value)>();
+        builder.AppendLine("$form = [System.Net.Http.MultipartFormDataContent]::new()")
+            .AppendLine("try {");
         foreach (var field in example.FormFields)
         {
-            var name = field.Name;
+            var name = EscapePowerShellDoubleQuotedValue(field.Name);
             if (field.FieldType == FormFieldTypes.File)
             {
                 foreach (var file in field.Files)
-                    entries.Add((name, $"(Get-Item -LiteralPath \"{EscapePowerShellDoubleQuotedValue(file.Path)}\")"));
+                {
+                    var path = EscapePowerShellDoubleQuotedValue(file.Path);
+                    var filename = EscapePowerShellDoubleQuotedValue(file.Name);
+                    builder.AppendLine($"    $file = Get-Item -LiteralPath \"{path}\" -ErrorAction Stop")
+                        .AppendLine("    $part = [System.Net.Http.StreamContent]::new($file.OpenRead())")
+                        .AppendLine("    $part.Headers.ContentType = 'application/octet-stream'")
+                        .AppendLine($"    $form.Add($part, \"{name}\", \"{filename}\")");
+                }
             }
             else
             {
-                entries.Add((name, $"\"{EscapePowerShellDoubleQuotedValue(field.Value)}\""));
+                var value = EscapePowerShellDoubleQuotedValue(field.Value);
+                builder.AppendLine($"    $form.Add([System.Net.Http.StringContent]::new(\"{value}\"), \"{name}\")");
             }
         }
-        if (entries.Count == 0) return false;
-
-        builder.AppendLine("$form = [System.Collections.Specialized.OrderedDictionary]::new([StringComparer]::Ordinal)");
-        foreach (var group in entries.GroupBy(entry => entry.Name, StringComparer.Ordinal))
-        {
-            var values = group.Select(entry => entry.Value).ToArray();
-            var expression = values.Length == 1 ? values[0] : $"@({string.Join(", ", values)})";
-            builder.AppendLine($"$form[\"{EscapePowerShellDoubleQuotedValue(group.Key)}\"] = {expression}");
-        }
-        return true;
     }
 
     public static string BuildCSharpHttpClientSnippet(
@@ -453,10 +449,11 @@ public static class ProjectHttpDocumentFormatter
             return string.Empty;
         }
 
-        if (example.BodyMode is BodyModes.FormData or BodyModes.FormUrlEncoded)
+        if (example.BodyMode == BodyModes.FormUrlEncoded)
         {
-            return EncodeFields(example.FormFields.Where(item => item.FieldType != FormFieldTypes.File)
-                .Select(item => (item.Name, item.Value)));
+            // 与 FormUrlEncodedContent 一致。字面加号在这一步前已经编码为 %2B。
+            return EncodeFields(example.FormFields.Select(item => (item.Name, item.Value)))
+                .Replace("%20", "+", StringComparison.Ordinal);
         }
 
         return example.RequestBody;
@@ -522,7 +519,7 @@ public static class ProjectHttpDocumentFormatter
         var body = mode switch
         {
             BodyModes.RawText or BodyModes.RawJson or BodyModes.RawXml => context.Body(mode, config.RequestBody),
-            BodyModes.Binary => config.RequestBody,
+            BodyModes.Binary => context.Expand(config.RequestBody, "二进制文件路径"),
             _ => string.Empty
         };
         var fields = new List<FormFieldDto>();
@@ -557,6 +554,14 @@ public static class ProjectHttpDocumentFormatter
         var headers = RequestExecutionService.ResolveHeaders(manual.Select(RequestConfigTabViewModel.ToKeyValue),
                 modeName, hasContent, context.Header)
             .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value }).ToList();
+
+        // 这两种类型由 .NET 的内容对象设置，命令行工具缺省时可能改发为其他类型。
+        if (hasContent && modeName is (BodyModes.Binary or BodyModes.FormUrlEncoded)
+            && !headers.Any(header => header.Name.Equals("Content-Type", StringComparison.OrdinalIgnoreCase)))
+        {
+            var type = modeName == BodyModes.Binary ? "application/octet-stream" : "application/x-www-form-urlencoded";
+            headers.Add(new() { Name = "Content-Type", Value = type });
+        }
 
         try
         {
@@ -615,6 +620,9 @@ public static class ProjectHttpDocumentFormatter
     {
         return value.Replace("`", "``", StringComparison.Ordinal)
             .Replace("\"", "`\"", StringComparison.Ordinal)
+            .Replace("“", "`“", StringComparison.Ordinal)
+            .Replace("”", "`”", StringComparison.Ordinal)
+            .Replace("„", "`„", StringComparison.Ordinal)
             .Replace("$", "`$", StringComparison.Ordinal);
     }
 
@@ -624,9 +632,8 @@ public static class ProjectHttpDocumentFormatter
         if (example.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(example.RequestBody))
         {
             builder.Append("request.Content = new StreamContent(File.OpenRead(\"")
-                .Append(EscapeCSharpString(example.RequestBody.Trim()))
+                .Append(EscapeCSharpString(example.RequestBody))
                 .AppendLine("\"));");
-            builder.AppendLine("request.Content.Headers.TryAddWithoutValidation(\"Content-Type\", \"application/octet-stream\");");
             return;
         }
 
@@ -658,6 +665,7 @@ public static class ProjectHttpDocumentFormatter
                 return;
             }
             builder.AppendLine("var formData = new MultipartFormDataContent();");
+            builder.AppendLine("request.Content = formData;");
             foreach (var field in example.FormFields)
             {
                 if (field.FieldType == FormFieldTypes.File)
@@ -667,7 +675,8 @@ public static class ProjectHttpDocumentFormatter
                         // 三参 Add 写入 filename 到 Content-Disposition，与服务端上传识别口径一致
                         builder.Append("formData.Add(new StreamContent(File.OpenRead(\"")
                             .Append(EscapeCSharpString(file.Path))
-                            .Append("\")), \"")
+                            .AppendLine("\"))")
+                            .Append("    { Headers = { ContentType = new(\"application/octet-stream\") } }, \"")
                             .Append(EscapeCSharpString(field.Name))
                             .Append("\", \"")
                             .Append(EscapeCSharpString(file.Name))
@@ -684,7 +693,6 @@ public static class ProjectHttpDocumentFormatter
                 }
             }
 
-            builder.AppendLine("request.Content = formData;");
             return;
         }
 

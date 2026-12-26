@@ -62,12 +62,15 @@ public sealed class ProjectHttpDocumentFormatterTests
         config.FormFields.Add(new() { Name = "password", Value = "{{secretAlias}}" });
         var variables = new Dictionary<string, string> { ["key"] = "note", ["value"] = "  a + b&  ", ["secretAlias"] = "private" };
         var commands = ProjectHttpDocumentFormatter.BuildSnippets("POST", "/orders", "", config, variables);
-        const string encoded = "note=%20%20a%20%2B%20b%26%20%20";
+        const string encoded = "note=++a+%2B+b%26++";
         Assert.Contains(mode == BodyModes.FormData ? "--form-string \"note=  a + b&  \"" : encoded, commands.Curl);
-        Assert.Contains(encoded, commands.Wget);
+        if (mode == BodyModes.FormData)
+            Assert.Contains("wget 不支持", commands.Wget);
+        else
+            Assert.Contains(encoded + "&password=CREDENTIAL", commands.Wget);
         Assert.Contains(mode == BodyModes.FormData ? "\"  a + b&  \"" : encoded, commands.PowerShell);
         Assert.Contains("\"  a + b&  \"", commands.CSharp);
-        foreach (var code in new[] { commands.Curl, commands.Wget, commands.PowerShell, commands.CSharp })
+        foreach (var code in new[] { commands.Curl, commands.PowerShell, commands.CSharp })
         {
             Assert.Contains("CREDENTIAL", code);
             Assert.DoesNotContain("private", code);
@@ -348,12 +351,17 @@ public sealed class ProjectHttpDocumentFormatterTests
     }
 
     [Fact]
-    public void PowerShell_ShouldCombineRepeatedHeadersInInputOrderIgnoringCase()
+    public void ShellExamples_ShouldCombineRepeatedHeadersInInputOrderIgnoringCase()
     {
         using var config = CreateConfig(BodyModes.None);
         config.Headers.Add(new() { Name = "X-Tag", Value = "red" });
         config.Headers.Add(new() { Name = "x-tag", Value = "skip", IsEnabled = false });
         config.Headers.Add(new() { Name = "x-TAG", Value = "blue" });
+        config.Headers.Add(new() { Name = "X-Empty", Value = "" });
+        var wget = ProjectHttpDocumentFormatter.BuildWgetSnippet("POST", "/refund", "https://dev.test", config);
+        Assert.Contains("--header=\"X-Tag: red, blue\"", wget);
+        Assert.Contains("--header=\"X-Empty: \"", wget);
+        Assert.Single(wget.Split('\n'), line => line.Contains("X-Tag", StringComparison.OrdinalIgnoreCase));
         var ps = ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", "/refund", "https://dev.test", config);
         Assert.Contains("\"X-Tag\" = \"red, blue\"", ps);
         Assert.DoesNotContain("skip", ps);
@@ -380,8 +388,8 @@ public sealed class ProjectHttpDocumentFormatterTests
     }
 
     [Theory]
-    [InlineData("  alpha  ", "%20%20alpha%20%20")]
-    [InlineData("   ", "%20%20%20")]
+    [InlineData("  alpha  ", "++alpha++")]
+    [InlineData("   ", "+++")]
     [InlineData("", "")]
     [InlineData("a+b", "a%2Bb")]
     [InlineData("@literal;type=x", "%40literal%3Btype%3Dx")]
@@ -440,6 +448,48 @@ public sealed class ProjectHttpDocumentFormatterTests
         Assert.Contains("--data-raw \"a=1\"", curl);
     }
 
+    [Theory]
+    [InlineData(BodyModes.Binary, "application/octet-stream")]
+    [InlineData(BodyModes.FormUrlEncoded, "application/x-www-form-urlencoded")]
+    public void Examples_ShouldMatchBodyTypeAndRespectManualOverride(string mode, string defaultType)
+    {
+        using var config = CreateConfig(mode);
+        config.RequestBody = "{{upload}}";
+        config.FormFields.Add(new() { Name = "key name", Value = " + %20" });
+        var variables = new Dictionary<string, string> { ["upload"] = "a[1].txt" };
+        var commands = ProjectHttpDocumentFormatter.BuildSnippets("PUT", "/files", "", config, variables);
+        foreach (var command in new[] { commands.Curl, commands.PowerShell, commands.Wget })
+        {
+            Assert.Contains(defaultType, command);
+            Assert.Contains(mode == BodyModes.Binary ? "a[1].txt" : "key+name=+%2B+%2520", command);
+        }
+        if (mode == BodyModes.Binary)
+        {
+            Assert.Contains("a[1].txt", commands.CSharp);
+            Assert.Contains("二进制文件路径 缺少变量 upload", Assert.Throws<InvalidOperationException>(() =>
+                ProjectHttpDocumentFormatter.BuildSnippets("PUT", "/files", "", config, new Dictionary<string, string>())).Message);
+        }
+
+        config.Headers.Add(new() { Name = "content-type", Value = "application/custom" });
+        commands = ProjectHttpDocumentFormatter.BuildSnippets("PUT", "/files", "", config, variables);
+        foreach (var command in new[] { commands.Curl, commands.PowerShell, commands.Wget, commands.CSharp })
+        {
+            Assert.Contains("application/custom", command);
+            Assert.DoesNotContain(defaultType, command);
+        }
+    }
+
+    [Fact]
+    public void PowerShell_ShouldKeepSmartQuotesAndSuppressDefaultFormTypeForEmptyPost()
+    {
+        using var config = CreateConfig(BodyModes.RawText);
+        string Script() => ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", "/test", "", config);
+        Assert.Contains("-ContentType \"\"", Script());
+        config.RequestBody = "“中文”";
+        Assert.Contains("-Body \"`“中文`”\"", Script());
+        Assert.DoesNotContain("-ContentType \"\"", Script());
+    }
+
     [Fact]
     public void BuildWgetSnippet_FormDataWithFiles_ShouldEmitReadableHintInsteadOfBrokenCommand()
     {
@@ -453,7 +503,9 @@ public sealed class ProjectHttpDocumentFormatterTests
         var wget = ProjectHttpDocumentFormatter.BuildWgetSnippet("POST", "/upload", "https://api.example.com", configTab);
 
         // wget 无 multipart 能力，给可读提示而非看似可用实则错误的命令
-        Assert.Contains("wget 不支持 multipart 文件上传", wget);
+        Assert.Contains("multipart/form-data", wget);
+        Assert.DoesNotContain("--method", wget);
+        Assert.DoesNotContain("/upload", wget);
     }
 
     [Fact]
@@ -467,7 +519,7 @@ public sealed class ProjectHttpDocumentFormatterTests
     }
 
     [Fact]
-    public void BuildPowerShellSnippet_FormDataWithFileField_ShouldUseFormWithGetItem()
+    public void BuildPowerShellSnippet_FormDataWithFileField_ShouldUseLiteralPathAndDisposeStream()
     {
         var configTab = CreateConfig(BodyModes.FormData, vm =>
         {
@@ -479,19 +531,23 @@ public sealed class ProjectHttpDocumentFormatterTests
         var ps = ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", "/upload", "https://api.example.com", configTab);
 
         // PowerShell 转义不翻倍反斜杠，路径保持原样
-        Assert.Contains("-Form $form", ps);
-        Assert.Contains("$form[\"file\"] = (Get-Item -LiteralPath \"C:\\temp\\a.txt\")", ps);
+        Assert.Contains("-Body $form", ps);
+        Assert.Contains("Get-Item -LiteralPath \"C:\\temp\\a.txt\" -ErrorAction Stop", ps);
+        Assert.Contains("$form.Add($part, \"file\", \"a.txt\")", ps);
+        Assert.Contains("application/octet-stream", ps);
+        Assert.Contains("finally", ps);
+        Assert.Contains("$form.Dispose()", ps);
     }
 
     [Fact]
-    public void BuildPowerShellSnippet_ShouldGroupEnabledFormValuesAndFilesInOrder()
+    public void BuildPowerShellSnippet_ShouldPreserveInterleavedFormValuesAndFilesInOrder()
     {
         var config = CreateConfig(BodyModes.FormData, vm =>
         {
             vm.FormFields.Add(new() { Name = "note", Value = "  alpha  " });
             vm.FormFields.Add(new() { Name = "note", Value = "skip", IsEnabled = false });
-            vm.FormFields.Add(new() { Name = "note", Value = "  beta  " });
             vm.FormFields.Add(new() { Name = "Note", Value = "case" });
+            vm.FormFields.Add(new() { Name = "note", Value = "  beta  " });
             var field = new RequestParameterItemViewModel { Name = "upload", FieldType = FormFieldTypes.File };
             field.Files.Add(new() { Name = "a.txt", Path = @"C:\[a].txt" });
             field.Files.Add(new() { Name = "b.txt", Path = @"C:\b.txt" });
@@ -500,10 +556,16 @@ public sealed class ProjectHttpDocumentFormatterTests
 
         var ps = ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", "/refund", "https://example.test", config);
 
-        Assert.Contains("$form[\"note\"] = @(\"  alpha  \", \"  beta  \")", ps);
-        Assert.Contains("$form[\"Note\"] = \"case\"", ps);
         Assert.DoesNotContain("skip", ps);
-        Assert.Contains("$form[\"upload\"] = @((Get-Item -LiteralPath \"C:\\[a].txt\"), (Get-Item -LiteralPath \"C:\\b.txt\"))", ps);
+        var parts = ps.Split('\n').Where(line => line.Contains("$form.Add(")).Select(line => line.Trim());
+        Assert.Equal([
+            "$form.Add([System.Net.Http.StringContent]::new(\"  alpha  \"), \"note\")",
+            "$form.Add([System.Net.Http.StringContent]::new(\"case\"), \"Note\")",
+            "$form.Add([System.Net.Http.StringContent]::new(\"  beta  \"), \"note\")",
+            "$form.Add($part, \"upload\", \"a.txt\")",
+            "$form.Add($part, \"upload\", \"b.txt\")"
+        ], parts);
+        Assert.Contains("Get-Item -LiteralPath \"C:\\[a].txt\"", ps);
     }
 
     [Fact]
@@ -513,7 +575,8 @@ public sealed class ProjectHttpDocumentFormatterTests
 
         var ps = ProjectHttpDocumentFormatter.BuildPowerShellSnippet("POST", "/blob", "https://api.example.com", configTab);
 
-        Assert.Contains("-InFile \"C:\\temp\\blob.bin\"", ps);
+        Assert.Contains("-InFile ([WildcardPattern]::Escape(\"C:\\temp\\blob.bin\"))", ps);
+        Assert.Contains("application/octet-stream", ps);
     }
 
     [Fact]
@@ -528,6 +591,7 @@ public sealed class ProjectHttpDocumentFormatterTests
 
         var csharp = ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet("POST", "/upload", "https://api.example.com", configTab);
 
+        Assert.Contains("ContentType = new(\"application/octet-stream\")", csharp);
         // 三参 Add 写入 filename（反斜杠在普通字符串里翻倍转义）；不得把文件字段当空文本发送
         Assert.True(csharp.Contains("File.OpenRead(\"C:\\\\temp\\\\a.txt\")"), $"ACTUAL={csharp}");
         Assert.True(csharp.Contains(", \"file\", \"a.txt\");"), $"ACTUAL2={csharp}");
