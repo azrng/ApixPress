@@ -580,6 +580,9 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
             return;
         }
 
+        // 重试按钮执行当前请求，不能等到预览防抖结束后才移除旧入口。
+        RefreshResponseMatch(ActiveWorkspaceTab);
+
         if (_computedStateDebounceTimer is null)
         {
             // 用 System.Timers 而非 DispatcherTimer：不依赖/不隐式初始化 UI Dispatcher；
@@ -776,6 +779,24 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         }
     }
 
+    private bool RefreshResponseMatch(RequestWorkspaceTabViewModel? workspace)
+    {
+        if (workspace?.ResponseSection is not { HasResponse: true, IsLoading: false, IsReadingBody: false } response)
+            return false;
+
+        var environment = _workspaceContext.GetEnvironment();
+        var displayed = response.DisplayRequest;
+        if (displayed is not null && !displayed.Matches(workspace, environment))
+        {
+            response.Reset(needsResend: true);
+            return false;
+        }
+
+        // 历史载入时的编辑配置只能用来判断是否修改，文档仍以实发记录为准。
+        return response.CompletedRequest is { } sent
+            && (ReferenceEquals(displayed, sent) || sent.Matches(workspace, environment));
+    }
+
     private void RefreshComputedState()
     {
         var workspace = ActiveWorkspaceTab;
@@ -835,18 +856,16 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
 
         // 发送期间调试区仍保留上次结果，文档等本次完成或取消后再判断是否匹配。
         var pending = responseSection.IsLoading || responseSection.IsReadingBody;
-        var matches = !pending && responseSection.HasResponse
-            && workspace is not null
-            && responseSection.CompletedRequest?.Matches(workspace, _workspaceContext.GetEnvironment()) == true;
-        responseSection.SetRequestChanged(!pending && responseSection.HasResponse && !matches);
+        var matches = RefreshResponseMatch(workspace);
+        var needsResend = responseSection.HasResponse || responseSection.NeedsResend;
         SetComputedProperty(ref _hasMatchingDocumentResponse, matches, nameof(HasMatchingDocumentResponse));
         var status = pending ? "等待响应"
             : matches ? ResolveCurrentResponseValidationResultText(responseSection)
-            : responseSection.HasResponse ? "需重新发送" : "尚未发送";
+            : needsResend ? "需重新发送" : "尚未发送";
         SetComputedProperty(ref _currentResponseValidationResultText, status, nameof(CurrentResponseValidationResultText));
         SetComputedProperty(ref _currentHttpDocumentResponseSummary, pending || matches
             ? status
-            : responseSection.HasResponse ? "当前请求尚无匹配响应" : "等待调试后生成响应示例", nameof(CurrentHttpDocumentResponseSummary));
+            : needsResend ? "当前请求尚无匹配响应" : "等待调试后生成响应示例", nameof(CurrentHttpDocumentResponseSummary));
         var hasHttpDocumentBodyPreview = matches && !string.IsNullOrWhiteSpace(responseSection.BodyText);
         SetComputedProperty(ref _hasHttpDocumentBodyPreview, hasHttpDocumentBodyPreview, nameof(HasHttpDocumentBodyPreview));
         SetComputedProperty(ref _currentHttpDocumentBodyPreview, hasHttpDocumentBodyPreview

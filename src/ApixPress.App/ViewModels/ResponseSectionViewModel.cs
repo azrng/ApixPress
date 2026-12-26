@@ -59,14 +59,14 @@ public partial class ResponseSectionViewModel : ViewModelBase
     private string _completedBodyMode = string.Empty;
     private bool _canRetryBeforeLoading;
     private string _previousResponse = string.Empty;
-    private bool _noticeIncludesSource;
-    private bool _requestChanged;
+    internal bool NeedsResend { get; private set; }
+    internal DocumentRequestSnapshot? DisplayRequest { get; private set; }
     // 当前提示的严重度：info / warning / danger，用于横幅左侧色条与标题着色
     private string _noticeSeverity = "info";
 
     public bool IsNoticeDanger => ShowResponseNotice && _noticeSeverity == "danger";
 
-    public bool IsNoticeWarning => ShowResponseNotice ? _noticeSeverity == "warning" : _requestChanged;
+    public bool IsNoticeWarning => ShowResponseNotice && _noticeSeverity == "warning";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ResponseProgressText))]
@@ -174,36 +174,19 @@ public partial class ResponseSectionViewModel : ViewModelBase
     };
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowCompletedResponseNotice), nameof(CompletedNoticeTitle), nameof(CompletedNoticeText))]
+    [NotifyPropertyChangedFor(nameof(ShowCompletedResponseNotice))]
     private bool showResponseNotice;
 
-    // 只叠加来源，不覆盖原有的 HTTP 错误、历史或取消提示。恢复配置后仍能看到原始状态。
-    public bool ShowCompletedResponseNotice => (ShowResponseNotice || _requestChanged) && !IsReadingBody;
-    public string CompletedNoticeTitle => _requestChanged ? "上次响应" : ResponseNoticeTitle;
-    public string CompletedNoticeText => !_requestChanged ? ResponseNoticeText
-        : ShowResponseNotice ? $"{_previousResponse} · {ResponseNoticeTitle} · {ResponseNoticeText}" : _previousResponse;
-
-    internal void SetRequestChanged(bool changed)
-    {
-        var show = changed && !_noticeIncludesSource;
-        if (_requestChanged == show) return;
-        _requestChanged = show;
-        OnPropertyChanged(nameof(ShowCompletedResponseNotice));
-        OnPropertyChanged(nameof(CompletedNoticeTitle));
-        OnPropertyChanged(nameof(CompletedNoticeText));
-        OnPropertyChanged(nameof(IsNoticeWarning));
-    }
+    public bool ShowCompletedResponseNotice => ShowResponseNotice && !IsReadingBody;
 
     /// <summary>失败结果（网络/超时/取消）或 5xx 服务端错误时为 true：横幅显示「重试」按钮一键重发。</summary>
     [ObservableProperty]
     private bool canRetryRequest;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CompletedNoticeTitle), nameof(CompletedNoticeText))]
     private string responseNoticeTitle = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CompletedNoticeText))]
     private string responseNoticeText = string.Empty;
 
     [ObservableProperty]
@@ -267,13 +250,14 @@ public partial class ResponseSectionViewModel : ViewModelBase
             RecordedRequest = recordedAt.HasValue ? result.Data?.ActualRequest : null
         }, recordedAt);
 
-    internal void RestoreHistory(RequestHistoryItemDto history, DocumentRequestSnapshot? sent)
+    internal void RestoreHistory(RequestHistoryItemDto history, DocumentRequestSnapshot? sent,
+        DocumentRequestSnapshot? restoredEditor = null)
     {
         if (history.ResponseSnapshot is not { } response || IsDisposed) return;
 
         var original = sent ?? new DocumentRequestSnapshot(history.RequestSnapshot);
         ApplyCompletedResult(ResultModel<ResponseSnapshotDto>.Success(response),
-            original with { RecordedRequest = response.ActualRequest }, history.Timestamp);
+            original with { RecordedRequest = response.ActualRequest }, history.Timestamp, restoredEditor);
         var source = response.ActualRequest is { Url.Length: > 0 }
             ? _previousResponse : $"{history.Timestamp.ToLocalTime():MM-dd HH:mm:ss} · 未记录实际请求地址";
         if (ShowResponseNotice)
@@ -286,7 +270,8 @@ public partial class ResponseSectionViewModel : ViewModelBase
         }
     }
 
-    internal void ApplyCompletedResult(IResultModel<ResponseSnapshotDto> result, DocumentRequestSnapshot sent, DateTime? recordedAt = null)
+    internal void ApplyCompletedResult(IResultModel<ResponseSnapshotDto> result, DocumentRequestSnapshot sent,
+        DateTime? recordedAt = null, DocumentRequestSnapshot? restoredEditor = null)
     {
         if (IsDisposed)
         {
@@ -294,10 +279,12 @@ public partial class ResponseSectionViewModel : ViewModelBase
             return;
         }
         // 大响应时 BodyText 写入与 JSON 格式化是响应区卡顿的主要来源，整段计时
-        _noticeIncludesSource = recordedAt.HasValue;
-        SetRequestChanged(false);
+        // 渲染中的属性通知会触发编辑器刷新，等结果写完再允许按配置变化清空。
+        DisplayRequest = null;
+        NeedsResend = false;
         CompletedRequest = recordedAt.HasValue && sent.RecordedRequest is null ? null : sent;
         PerfLog.Measure("响应·结果渲染", () => ApplyResultCore(result, sent.Request, recordedAt ?? DateTime.UtcNow));
+        DisplayRequest = recordedAt.HasValue ? restoredEditor : sent;
         OnPropertyChanged(nameof(CompletedRequest));
     }
 
@@ -472,12 +459,17 @@ public partial class ResponseSectionViewModel : ViewModelBase
         SetResponseBodyText(body.Text);
     }
 
-    public void Reset()
+    public void Reset() => Reset(false);
+
+    internal void Reset(bool needsResend)
     {
+        DisplayRequest = null;
+        NeedsResend = needsResend;
+        _canRetryBeforeLoading = false;
         Attachment = null;
         CancelPendingBodyFormat();
-        _noticeIncludesSource = false;
-        SetRequestChanged(false);
+        _previousResponse = string.Empty;
+        _completedBodyMode = string.Empty;
         CompletedRequest = null;
         _completedActualRequest = null;
         _headersBeforeReading = null;
@@ -561,8 +553,6 @@ public partial class ResponseSectionViewModel : ViewModelBase
             return;
         }
 
-        _noticeIncludesSource = true;
-        SetRequestChanged(false);
         _noticeSeverity = "warning";
         ResponseNoticeTitle = title;
         ResponseNoticeText = $"上次响应 · {_previousResponse}";

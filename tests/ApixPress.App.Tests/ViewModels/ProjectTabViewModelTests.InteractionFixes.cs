@@ -307,11 +307,16 @@ public sealed partial class ProjectTabViewModelTests
         await project.LoadHistoryRequestAsync(row);
         var response = project.ActiveWorkspaceTab!.ResponseSection;
         Assert.Equal(badge, response.StatusBadgeClass);
-        project.ActiveWorkspaceTab.RequestUrl = "https://example.test/other";
         response.BeginLoading();
         response.EndLoading(wasCancelled: true);
         Assert.Contains(timestamp.ToLocalTime().ToString("MM-dd HH:mm:ss"), response.ResponseNoticeText);
         Assert.Contains("https://example.test/42", response.ResponseNoticeText);
+
+        project.ActiveWorkspaceTab.RequestUrl = "https://example.test/other";
+        Assert.False(response.HasResponse);
+        Assert.False(response.CanRetryRequest);
+        Assert.Empty(response.ResponseNoticeText);
+        Assert.Equal(status, history.Items.Single().ResponseSnapshot!.StatusCode);
     }
 
     [Theory]
@@ -327,7 +332,9 @@ public sealed partial class ProjectTabViewModelTests
         project.Workspace.OpenQuickRequestWorkspaceCommand.Execute(null);
         var draft = Assert.IsType<RequestWorkspaceTabViewModel>(project.ActiveWorkspaceTab);
         draft.RequestUrl = "https://example.test/a";
-        draft.ResponseSection.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new() { Content = "A 的响应" }), draft.BuildSnapshot());
+        var sent = draft.BuildSnapshot();
+        sent.EnvironmentId = project.EnvironmentPanel.GetSelectedEnvironmentDto()?.Id ?? string.Empty;
+        draft.ResponseSection.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new() { Content = "A 的响应" }), sent);
         await project.Shell.ShowRequestHistoryCommand.ExecuteAsync(null);
         var row = Assert.Single(project.RequestHistory);
 

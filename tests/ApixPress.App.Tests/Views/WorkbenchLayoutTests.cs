@@ -694,7 +694,7 @@ public sealed class WorkbenchLayoutTests
         // 错误文本必须可选中复制（SelectableTextBlock），失败/5xx 横幅挂重试按钮
         var noticeText = banner.Descendants()
             .Single(element => element.Name.LocalName == "SelectableTextBlock" && HasClass(element, "HttpResponseNoticeText"));
-        Assert.Equal("{Binding ResponseSection.CompletedNoticeText}", noticeText.Attribute("Text")?.Value);
+        Assert.Equal("{Binding ResponseSection.ResponseNoticeText}", noticeText.Attribute("Text")?.Value);
 
         var retryButton = banner.Descendants()
             .Single(element => element.Name.LocalName == "Button" && HasClass(element, "HttpResponseNoticeRetryButton"));

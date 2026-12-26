@@ -148,7 +148,12 @@ internal sealed class ProjectTabLifecycleCoordinator
         targetTab.ApplySnapshot(snapshot, useGeneratedName);
         if (detail.ResponseSnapshot is not null)
         {
-            targetTab.ResponseSection.RestoreHistory(detail, item.SentRequest);
+            // 继续请求时允许查看原始历史。只用载入后的配置判断后续编辑，不把它当成历史实发凭据。
+            var environment = _environmentPanel.GetSelectedEnvironmentDto();
+            var restored = targetTab.BuildSnapshot();
+            restored.EnvironmentId = environment?.Id ?? string.Empty;
+            targetTab.ResponseSection.RestoreHistory(detail, item.SentRequest,
+                new DocumentRequestSnapshot(restored, environment, targetTab.ConfigTab.AuthPanel?.CredentialVersion));
         }
 
         // ActivateWorkspaceTab 会切回接口管理分区；载入后直接进入可编辑的请求工作区。

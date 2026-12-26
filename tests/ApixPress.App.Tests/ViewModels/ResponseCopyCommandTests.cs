@@ -113,12 +113,13 @@ public sealed class ResponseCopyCommandTests
     }
 
     [Fact]
-    public async Task CopyResponseCurl_ShouldUseSentSnapshotWhileEditorGeneratesTheDraft()
+    public async Task CopyResponseCurl_ShouldUseHistorySnapshotWhileEditorGeneratesTheDraft()
     {
         var tab = new RequestWorkspaceTabViewModel(new ViewModelSharedTestDoubles.FakeFilePickerService());
         tab.ConfigureAsQuickRequest();
         var snapshot = new RequestSnapshotDto { BodyMode = BodyModes.RawJson };
-        tab.ResponseSection.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new()
+        using var history = new ResponseSectionViewModel();
+        history.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new()
         {
             StatusCode = 200,
             ActualRequest = new()
@@ -132,7 +133,7 @@ public sealed class ResponseCopyCommandTests
         var (editor, clipboard, recorder) = CreateEditor(tab);
         editor.NotifyStateChanged();
 
-        await editor.CopyResponseCurlCommand.ExecuteAsync(tab.ResponseSection);
+        await editor.CopyResponseCurlCommand.ExecuteAsync(history);
         await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
 
         var copied = Assert.Single(clipboard.CopiedTexts);

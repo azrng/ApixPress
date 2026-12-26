@@ -80,7 +80,8 @@ public sealed partial class ProjectTabViewModelTests
     [Theory]
     [InlineData(200)]
     [InlineData(401)]
-    public async Task Debug_ShouldShowPreviousTargetOnlyWhileRequestDiffersAndPreserveStatus(int status)
+    [InlineData(500)]
+    public void Debug_ShouldDiscardPreviousResultWhenRequestChanges(int status)
     {
         using var project = CreateViewModel(new FakeApiWorkspaceService());
         project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
@@ -96,20 +97,29 @@ public sealed partial class ProjectTabViewModelTests
             StatusCode = status, Content = "B-20",
             ActualRequest = new() { Method = "POST", Url = "https://dev.test/regions" }
         }), tab.BuildSnapshot());
-        var title = response.CompletedNoticeTitle;
         config.RequestName = "改名";
-        Assert.NotEqual("上次响应", title);
-        config.RequestBody = """{"order":"C-30"}""";
-        await WaitUntilAsync(() => response.CompletedNoticeTitle == "上次响应");
-        Assert.True(response.ShowCompletedResponseNotice);
-        Assert.Contains("https://dev.test/regions", response.CompletedNoticeText);
-        if (status == 401) Assert.Contains("401", response.CompletedNoticeText);
+        config.RequestDescription = "补充说明";
+        project.Editor.NotifyStateChanged();
         Assert.Equal("B-20", response.BodyText);
+        Assert.Equal(status >= 400, response.ShowCompletedResponseNotice);
+        Assert.Equal(status == 500, response.CanRetryRequest);
+
+        config.RequestBody = """{"order":"C-30"}""";
+        Assert.False(response.CanRetryRequest);
+        Assert.True(response.ShowPlaceholder);
+        Assert.False(response.HasActualRequest);
+        Assert.False(response.HasResponse);
+        Assert.Empty(response.BodyText);
+        Assert.Empty(response.StatusText);
+        Assert.False(response.ShowCompletedResponseNotice);
+        Assert.Null(response.CompletedRequest);
+        Assert.Null(response.BuildResponseCurl(out _));
+
         config.RequestBody = """{"order":"B-20"}""";
-        await WaitUntilAsync(() => response.CompletedNoticeTitle == title);
-        Assert.Equal(status == 401, response.ShowCompletedResponseNotice);
+        project.Editor.NotifyStateChanged();
+        Assert.False(response.HasResponse);
+        Assert.Equal("需重新发送", project.Editor.CurrentResponseValidationResultText);
         tab.RequestUrl = "/returns/void";
-        await WaitUntilAsync(() => response.CompletedNoticeTitle == "上次响应");
         response.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new() { StatusCode = 200, Content = "new" }), tab.BuildSnapshot());
         Assert.False(response.ShowCompletedResponseNotice);
         Assert.Equal("new", response.BodyText);
@@ -346,7 +356,8 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal("需重新发送", editor.CurrentResponseValidationResultText);
         Assert.False(editor.HasHttpDocumentBodyPreview);
         Assert.DoesNotContain("previous", editor.CurrentHttpDocumentBodyPreview);
-        Assert.Equal("previous", tab.ResponseSection.BodyText);
+        Assert.Empty(tab.ResponseSection.BodyText);
+        Assert.False(tab.ResponseSection.HasResponse);
         tab.ResponseSection.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(
             new() { StatusCode = 401, Content = "new" }), tab.BuildSnapshot());
         Assert.Equal("HTTP 401", editor.CurrentHttpDocumentResponseSummary);
