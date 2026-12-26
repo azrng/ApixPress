@@ -115,18 +115,9 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 && (origin.Scheme != target.Scheme || origin.Port != target.Port
                     || !string.Equals(origin.IdnHost, target.IdnHost, StringComparison.OrdinalIgnoreCase)))
             {
-                var sources = new List<string>();
-                if (auth is not null)
-                    sources.Add(auth.Details.Source == "interfaceRoot" ? "接口根认证" : "请求认证");
-                foreach (var header in request.Headers.Where(h => h.IsEnabled))
-                {
-                    var name = header.Name.Trim();
-                    if (name.ToLowerInvariant() is "authorization" or "cookie" or "x-api-key" or "proxy-authorization"
-                        || header.Value.Contains("{{", StringComparison.Ordinal))
-                        sources.Add($"Headers · {name}");
-                }
-                if (sources.Count != 0 && !await confirm(origin.GetLeftPart(UriPartial.Authority),
-                        target.GetLeftPart(UriPartial.Path), string.Join("、", sources)))
+                var sources = CollectCredentialSources(request, activeVariables, target, auth);
+                if (sources.Count != 0 && !await confirm(Origin(origin), DescribeTarget(target, request),
+                        string.Join("、", sources)))
                     return ResultModel<ResponseSnapshotDto>.Failure("已取消跨环境发送。", "request_target_cancelled");
                 cancellationToken.ThrowIfCancellationRequested();
             }
@@ -435,8 +426,8 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             }
         }
 
-        // 字段解码为空（例如手工清空）时保持旧行为：按 URL 编码串兜底组装，不发出空 multipart
-        if (!hasPart)
+        // 仅旧格式解码为空时兜底，避免从正文重新发出已禁用的表单字段。
+        if (!hasPart && fields.Count == 0)
         {
             foreach (var pair in ParseKeyValuePairs(encodedBodyContent))
             {

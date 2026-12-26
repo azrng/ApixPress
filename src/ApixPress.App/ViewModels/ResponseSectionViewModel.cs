@@ -227,37 +227,20 @@ public partial class ResponseSectionViewModel : ViewModelBase
 
     public bool HasCopyableHeaders => !string.IsNullOrWhiteSpace(HeadersText);
 
-    public string StatusBadgeClass
+    public string StatusBadgeClass => StatusText.StartsWith("HTTP ", StringComparison.OrdinalIgnoreCase)
+        && int.TryParse(StatusText.AsSpan(5), out var code)
+            ? GetStatusBadgeClass(code)
+            : IsNoticeDanger ? "HttpStatusError" : "HttpStatusInfo";
+
+    internal static string GetStatusBadgeClass(int code) => code switch
     {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(StatusText))
-            {
-                return "Light Secondary";
-            }
+        >= 200 and < 300 => "HttpStatusSuccess",
+        >= 300 and < 400 => "HttpStatusInfo",
+        >= 400 and < 500 => "HttpStatusWarning",
+        _ => "HttpStatusError"
+    };
 
-            if (StatusText == "请求失败")
-            {
-                return "Light Danger";
-            }
-
-            if (StatusText.StartsWith("HTTP ", StringComparison.OrdinalIgnoreCase) &&
-                int.TryParse(StatusText["HTTP ".Length..], out var code))
-            {
-                return code switch
-                {
-                    >= 200 and < 300 => "Light Success",
-                    >= 300 and < 400 => "Light Secondary",
-                    >= 400 and < 500 => "Light Warning",
-                    _ => "Light Danger"
-                };
-            }
-
-            return "Light Primary";
-        }
-    }
-
-    public void ApplyResult(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request)
+    public void ApplyResult(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request, DateTime? recordedAt = null)
     {
         if (IsDisposed)
         {
@@ -265,16 +248,18 @@ public partial class ResponseSectionViewModel : ViewModelBase
             return;
         }
         // 大响应时 BodyText 写入与 JSON 格式化是响应区卡顿的主要来源，整段计时
-        PerfLog.Measure("响应·结果渲染", () => ApplyResultCore(result, request));
+        PerfLog.Measure("响应·结果渲染", () => ApplyResultCore(result, request, recordedAt ?? DateTime.UtcNow));
     }
 
-    private void ApplyResultCore(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request)
+    private void ApplyResultCore(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request, DateTime recordedAt)
     {
         CancelPendingBodyFormat();
         Attachment = null;
         _completedActualRequest = result.Data?.ActualRequest;
         _completedBodyMode = request.BodyMode;
-        _previousResponse = $"{DateTime.Now:MM-dd HH:mm:ss} · {_completedActualRequest?.Url ?? request.Url}";
+        // 恢复历史时沿用记录时间，当前编辑器里的新地址不能替换历史实际目标。
+        var address = string.IsNullOrWhiteSpace(_completedActualRequest?.Url) ? request.Url : _completedActualRequest.Url;
+        _previousResponse = $"{recordedAt.ToLocalTime():MM-dd HH:mm:ss} · {address}";
         _headersBeforeReading = null;
         IsLoading = false;
         HasResponse = true;

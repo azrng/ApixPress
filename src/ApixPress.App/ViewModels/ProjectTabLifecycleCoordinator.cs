@@ -145,7 +145,7 @@ internal sealed class ProjectTabLifecycleCoordinator
         targetTab.ApplySnapshot(snapshot);
         if (detail.ResponseSnapshot is not null)
         {
-            targetTab.ResponseSection.ApplyResult(Azrng.Core.Results.ResultModel<ResponseSnapshotDto>.Success(detail.ResponseSnapshot), snapshot);
+            targetTab.ResponseSection.ApplyResult(Azrng.Core.Results.ResultModel<ResponseSnapshotDto>.Success(detail.ResponseSnapshot), snapshot, detail.Timestamp);
         }
 
         // ActivateWorkspaceTab 会切回接口管理分区；载入后直接进入可编辑的请求工作区。

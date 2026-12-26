@@ -105,6 +105,40 @@ public sealed partial class ProjectTabViewModelTests
     }
 
     [Theory]
+    [InlineData(200, "HttpStatusSuccess")]
+    [InlineData(302, "HttpStatusInfo")]
+    [InlineData(401, "HttpStatusWarning")]
+    [InlineData(503, "HttpStatusError")]
+    public async Task RestoringHistory_ShouldKeepRecordedTimeAndActualUrlWhenCancelled(int status, string badge)
+    {
+        var timestamp = new DateTime(2024, 7, 16, 8, 9, 10, DateTimeKind.Utc);
+        var history = new FakeRequestHistoryService();
+        history.Items.Add(new RequestHistoryItemDto
+        {
+            Id = "b", Timestamp = timestamp, HasResponse = true, StatusCode = status,
+            RequestSnapshot = new() { Method = "GET", Url = "https://example.test/{id}" },
+            ResponseSnapshot = new()
+            {
+                StatusCode = status,
+                ActualRequest = new() { Method = "GET", Url = "https://example.test/42" }
+            }
+        });
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), requestHistoryService: history);
+        await project.InitializeAsync();
+        await project.Shell.ShowRequestHistoryCommand.ExecuteAsync(null);
+        var row = Assert.Single(project.RequestHistory);
+        Assert.Equal(badge, row.StatusBadgeClass);
+        await project.LoadHistoryRequestAsync(row);
+        var response = project.ActiveWorkspaceTab!.ResponseSection;
+        Assert.Equal(badge, response.StatusBadgeClass);
+        project.ActiveWorkspaceTab.RequestUrl = "https://example.test/other";
+        response.BeginLoading();
+        response.EndLoading(wasCancelled: true);
+        Assert.Contains(timestamp.ToLocalTime().ToString("MM-dd HH:mm:ss"), response.ResponseNoticeText);
+        Assert.Contains("https://example.test/42", response.ResponseNoticeText);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task OpeningHistory_ShouldKeepOriginalTabAndSendOnlyWhenRequested(bool resend)

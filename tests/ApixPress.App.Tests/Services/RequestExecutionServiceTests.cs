@@ -84,6 +84,104 @@ public sealed class RequestExecutionServiceTests
         Assert.Equal(crossOrigin, result.Code == "request_target_cancelled");
     }
 
+    [Theory]
+    [InlineData("/get?access_token=qa-marker", "URL · access_token")]
+    [InlineData("/get?other={{access_token}}", "URL · access_token")]
+    [InlineData("/{{access_token}}", "URL · access_token")]
+    [InlineData("/{id}", "Path · access_token")]
+    [InlineData("/get?x={{access_token}}", null)]
+    [InlineData("/get?limit={{page}}", null)]
+    [InlineData("/get#access_token={{access_token}}", null)]
+    public async Task CrossOriginUrl_ShouldCheckOnlyOutboundParameters(string path, string? expectedSource)
+    {
+        await CheckCrossOriginAsync(new RequestSnapshotDto
+        {
+            Method = "GET", Url = "https://dev.test" + path,
+            PathParameters = [new() { Name = "id", Value = "{{access_token}}" }],
+            QueryParameters = [new() { Name = "x", Value = "{{page}}", ReplaceExisting = true }]
+        }, expectedSource);
+    }
+
+    [Theory]
+    [InlineData(BodyModes.RawJson, """{"items":[{"pass\u0077ord":"qa-marker"}]}""", "JSON · password")]
+    [InlineData(BodyModes.RawJson, """{"alias":"{{access_token}}"}""", "JSON · access_token")]
+    [InlineData(BodyModes.RawJson, """{"page":{{page}}}""", null)]
+    [InlineData(BodyModes.RawXml, "<data><secret>qa-marker</secret></data>", "正文 · secret")]
+    [InlineData(BodyModes.RawText, "key={{access_token}}", "正文 · access_token")]
+    [InlineData(BodyModes.FormData, "apiKey=qa-marker", "表单 · apiKey")]
+    [InlineData(BodyModes.FormUrlEncoded, "key=%7B%7Baccess_token%7D%7D", "表单 · access_token")]
+    public async Task CrossOriginBody_ShouldCheckCredentialFieldsAndVariables(string mode, string content, string? expectedSource)
+    {
+        await CheckCrossOriginAsync(new RequestSnapshotDto
+        {
+            Method = "POST", Url = "https://dev.test/post", BodyMode = mode, BodyContent = content
+        }, expectedSource);
+    }
+
+    [Theory]
+    [InlineData(true, "Query · api_key、Headers · access_token、表单 · secret")]
+    [InlineData(false, null)]
+    public async Task CrossOriginRows_ShouldIgnoreDisabledCredentialsAndOrdinaryVariables(bool enabled, string? expectedSource)
+    {
+        await CheckCrossOriginAsync(new RequestSnapshotDto
+        {
+            Method = "POST", Url = "https://dev.test/post",
+            QueryParameters = [new() { Name = "api_key", Value = "qa-marker", IsEnabled = enabled }],
+            Headers =
+            [
+                new() { Name = "X-Page", Value = "{{page}}" },
+                new() { Name = "X-Other", Value = "{{access_token}}", IsEnabled = enabled }
+            ],
+            BodyMode = BodyModes.FormData, BodyContent = "secret=qa-marker",
+            FormFields = [new() { Name = "secret", Value = "qa-marker", IsEnabled = enabled }]
+        }, expectedSource);
+    }
+
+    private static async Task CheckCrossOriginAsync(RequestSnapshotDto request, string? expectedSource)
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
+        var environment = new ProjectEnvironmentDto
+        {
+            BaseUrl = "https://qa.test",
+            ExecutionVariables =
+            [
+                new() { Key = "access_token", Value = "qa-marker", IsEnabled = true },
+                new() { Key = "page", Value = "2", IsEnabled = true }
+            ]
+        };
+        string? prompt = null;
+        string? destination = null;
+        var context = new RequestAuthExecutionContext
+        {
+            ConfirmCredentialTargetAsync = (origin, target, source) =>
+            {
+                prompt = source;
+                destination = origin + " → " + target;
+                return Task.FromResult(false);
+            }
+        };
+        var result = await service.SendAsync(request, environment, context, null, CancellationToken.None);
+        Assert.Equal(expectedSource, prompt);
+        if (expectedSource is null)
+        {
+            Assert.True(result.IsSuccess, result.Message);
+            Assert.NotNull(handler.LastRequest);
+            // Uri 保留片段，HTTP 请求行只发送路径和查询串。
+            Assert.DoesNotContain("qa-marker", handler.LastRequest.RequestUri!.PathAndQuery);
+            Assert.DoesNotContain("qa-marker", handler.LastBodyText ?? string.Empty);
+        }
+        else
+        {
+            Assert.Equal("request_target_cancelled", result.Code);
+            Assert.Null(handler.LastRequest);
+            Assert.StartsWith("https://qa.test → https://dev.test", destination);
+            Assert.DoesNotContain("qa-marker", destination);
+        }
+    }
+
     [Fact]
     public void BuildUrl_ShouldReplaceVariablesAndAppendParameters()
     {

@@ -73,15 +73,9 @@ public partial class RequestHistoryItemViewModel : ViewModelBase
         _ => "HttpMethodTextLabel HttpMethodOther"
     };
 
-    public string StatusBadgeClass =>
-        !HasResponse ? "Light Danger" :
-        int.TryParse(StatusText, out var code) ? code switch
-        {
-            >= 200 and < 300 => "Light Success",
-            >= 300 and < 400 => "Light Secondary",
-            >= 400 and < 500 => "Light Warning",
-            _ => "Light Danger"
-        } : "Light Danger";
+    public string StatusBadgeClass => HasResponse && int.TryParse(StatusText, out var code)
+        ? ResponseSectionViewModel.GetStatusBadgeClass(code)
+        : "HttpStatusError";
 
     public string TimestampText => Timestamp.ToLocalTime().ToString("MM-dd HH:mm");
 

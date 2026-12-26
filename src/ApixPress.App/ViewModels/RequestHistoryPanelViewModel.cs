@@ -350,7 +350,7 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
 
         SelectedResponseSection.ApplyResult(
             ResultModel<ResponseSnapshotDto>.Success(detail.ResponseSnapshot),
-            detail.RequestSnapshot);
+            detail.RequestSnapshot, detail.Timestamp);
     }
 
     partial void OnSearchTextChanged(string? oldValue, string newValue)

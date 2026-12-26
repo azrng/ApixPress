@@ -1,5 +1,32 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:u="https://irihi.tech/ursa">
+  <!-- 响应与历史的状态码共用主题色对，其他元数据徽标保留组件原样式。 -->
+  <Style Selector="u|Badge.HttpStatusSuccess /template/ Border#PART_BadgeContainer">
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Success.Background}" />
+  </Style>
+  <Style Selector="u|Badge.HttpStatusSuccess /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Success.Text}" />
+  </Style>
+  <Style Selector="u|Badge.HttpStatusWarning /template/ Border#PART_BadgeContainer">
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Warning.Background}" />
+  </Style>
+  <Style Selector="u|Badge.HttpStatusWarning /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Warning.Text}" />
+  </Style>
+  <Style Selector="u|Badge.HttpStatusError /template/ Border#PART_BadgeContainer">
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Error.Background}" />
+  </Style>
+  <Style Selector="u|Badge.HttpStatusError /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Error.Text}" />
+  </Style>
+  <Style Selector="u|Badge.HttpStatusInfo /template/ Border#PART_BadgeContainer">
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Info.Background}" />
+  </Style>
+  <Style Selector="u|Badge.HttpStatusInfo /template/ ContentPresenter#PART_HeaderPresenter">
+    <Setter Property="Foreground" Value="{StaticResource Brush.Status.Info.Text}" />
+  </Style>
+
   <Style Selector="Border.HttpDocumentHeroCard">
     <Setter Property="Padding" Value="{StaticResource Pad.5}" />
   </Style>
