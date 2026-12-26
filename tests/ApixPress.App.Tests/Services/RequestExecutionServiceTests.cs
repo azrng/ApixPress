@@ -305,6 +305,7 @@ public sealed class RequestExecutionServiceTests
         var config = new RequestConfigTabViewModel { SelectedBodyMode = BodyModes.FormUrlEncoded };
         config.FormFields.Add(new RequestParameterItemViewModel { Name = "client", Value = "{{baseUrl}}" });
         config.FormFields.Add(new RequestParameterItemViewModel { Name = "tag", Value = "~! +" });
+        config.FormFields.Add(new() { Name = "spaces", Value = "   " });
         var snapshot = config.BuildRequestSnapshot("", "POST", "https://api.example.com/token");
         if (!hasFields) snapshot.FormFields.Clear();
 
@@ -312,9 +313,42 @@ public sealed class RequestExecutionServiceTests
             new ProjectEnvironmentDto { Id = "env-1", BaseUrl = "https://example.com/a?x=1&y=2" }, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("client=https%3A%2F%2Fexample.com%2Fa%3Fx%3D1%26y%3D2&tag=~%21+%2B", handler.LastBodyText);
+        Assert.Equal("client=https%3A%2F%2Fexample.com%2Fa%3Fx%3D1%26y%3D2&tag=~%21+%2B&spaces=+++", handler.LastBodyText);
         Assert.Equal(handler.LastBodyText, result.Data!.ActualRequest!.BodyText);
         Assert.False(result.Data.ActualRequest.IsBodyTruncated);
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("http://[::1]:5180", true)]
+    [InlineData("{{origin}}/api", true)]
+    [InlineData("{{scheme}}://{{host}}:{{port}}/api", true)]
+    [InlineData("https://{{region}}.example.test", true)]
+    [InlineData("http://127..0.2:5182", false)]
+    [InlineData("http://bad..host/{{path}}", false)]
+    [InlineData("http://example.test:65536", false)]
+    [InlineData("ftp://example.test", false)]
+    public void BaseUrl_ShouldAllowTemplatesButRejectInvalidHosts(string prefix, bool valid)
+    {
+        Assert.Equal(valid, EnvironmentBaseUrl.IsValidTemplate(prefix));
+    }
+
+    [Fact]
+    public async Task InvalidEnvironment_ShouldBlockOnlyRelativeRequestsBeforeNetworkAccess()
+    {
+        var handler = new CapturingHttpMessageHandler();
+        using var client = new HttpClient(handler);
+        var service = new RequestExecutionService(new ViewModelSharedTestDoubles.FakeEnvironmentVariableService(),
+            new FakeAppShellSettingsService(), serializer: null!, (_, _, _) => client);
+        var environment = new ProjectEnvironmentDto
+        {
+            BaseUrl = "http://{{host}}:5182", ExecutionVariables = [new() { Key = "host", Value = "127..0.2" }]
+        };
+        var invalid = await service.SendAsync(new() { Method = "GET", Url = "/items" }, environment, CancellationToken.None);
+        Assert.Equal("environment_base_url_invalid", invalid.Code);
+        Assert.Null(invalid.Data);
+        var valid = await service.SendAsync(new() { Method = "GET", Url = "https://example.test/items" }, environment, CancellationToken.None);
+        Assert.True(valid.IsSuccess);
     }
 
     [Fact]

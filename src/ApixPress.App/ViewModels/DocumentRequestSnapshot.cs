@@ -1,4 +1,5 @@
 using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Implementations;
 
 namespace ApixPress.App.ViewModels;
 
@@ -9,6 +10,9 @@ internal sealed record DocumentRequestSnapshot(
     long? TemporaryCredentialVersion = null,
     DateTime? InheritedAuthUpdatedAt = null)
 {
+    // 恢复的历史只能使用原实发记录作为证据，不能把当前环境当作发送时的环境。
+    internal ActualRequestSnapshotDto? RecordedRequest { get; init; }
+
     public bool Matches(RequestWorkspaceTabViewModel tab, ProjectEnvironmentDto? currentEnvironment)
     {
         var config = tab.ConfigTab;
@@ -20,6 +24,9 @@ internal sealed record DocumentRequestSnapshot(
         // 环境重载可能替换列表实例，按启用变量的实际内容判断。
         if (Environment is not null && (Environment.BaseUrl != (currentEnvironment?.BaseUrl ?? string.Empty)
             || !Variables(Environment).SequenceEqual(Variables(currentEnvironment))))
+            return false;
+
+        if (RecordedRequest is not null && !MatchesHistory(tab, currentEnvironment))
             return false;
 
         var auth = config.AuthPanel;
@@ -39,6 +46,42 @@ internal sealed record DocumentRequestSnapshot(
             && Fields(Request.PathParameters).SequenceEqual(Fields(current.PathParameters))
             && Fields(Request.QueryParameters).SequenceEqual(Fields(current.QueryParameters))
             && Fields(Request.Headers).SequenceEqual(Fields(current.Headers));
+    }
+
+    private bool MatchesHistory(RequestWorkspaceTabViewModel tab, ProjectEnvironmentDto? environment)
+    {
+        var actual = RecordedRequest!;
+        if (TemporaryCredentialVersion is not null || string.IsNullOrWhiteSpace(actual.Url)
+            || !string.Equals(actual.Method, Request.Method, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        // 当次会话的历史行共享发送时快照，沿用上面的环境和下方的根认证版本校验。
+        if (Environment is not null) return true;
+
+        // 重载后的历史没有原变量表。掩码认证、动态正文与动态头不能仅凭 URL 断言一致。
+        if (actual.AppliedAuth is not null || Request.Auth?.Mode is RequestAuthDto.Basic or RequestAuthDto.Bearer or RequestAuthDto.ApiKey
+            || Request.BodyContent.Contains("{{", StringComparison.Ordinal)
+            || Request.FormFields.Any(f => f.IsEnabled && (f.Value.Contains("{{") || f.Name.Contains("{{")))
+            || Request.Headers.Any(h => h.IsEnabled && h.Value.Contains("{{")))
+            return false;
+
+        if (tab.ConfigTab.AuthPanel is { IsInherited: true } auth
+            && !Request.Headers.Any(h => h.IsEnabled && h.Name.Trim().Equals("Authorization", StringComparison.OrdinalIgnoreCase))
+            && (auth.InheritedAuthUpdatedAt is null || auth.InheritedMode is not null))
+            return false;
+
+        var variables = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in Variables(environment))
+            variables[key] = value;
+        var baseUrl = RequestExecutionService.ReplaceVariables(environment?.BaseUrl ?? string.Empty, variables);
+        try
+        {
+            return RequestExecutionService.BuildUrl(Request, baseUrl, variables) == actual.Url;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static IEnumerable<(string, string)> Variables(ProjectEnvironmentDto? environment) =>

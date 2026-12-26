@@ -231,20 +231,26 @@ public partial class ProjectRequestWorkflowViewModel : ViewModelBase
                 cancellationTokenSource.Cancel();
                 return;
             }
+            if (result.Code == "environment_base_url_invalid")
+            {
+                workspaceTab.UrlValidationMessage = result.Message;
+                _hostContext.Messenger.Send(new StatusMessageRequest(result.Message));
+                return;
+            }
             if (result.Code is "request_auth_invalid" or "request_auth_key_invalid")
             {
                 ShowAuthError(workspaceTab, result.Message, result.Code == "request_auth_key_invalid");
                 return;
             }
-            workspaceTab.ResponseSection.ApplyCompletedResult(result,
-                new DocumentRequestSnapshot(snapshot, environment, credentialVersion, root?.UpdatedAt));
+            var sent = new DocumentRequestSnapshot(snapshot, environment, credentialVersion, root?.UpdatedAt);
+            workspaceTab.ResponseSection.ApplyCompletedResult(result, sent);
 
             // 无 HTTP 响应的网络失败同样保留请求和错误，方便追溯与重发。
             var historyResponse = result.Data ?? new ResponseSnapshotDto { ErrorMessage = result.Message };
             var historyResult = await _requestHistoryService.AddAsync(_projectId, snapshot, historyResponse, cancellationToken);
             if (historyResult.IsSuccess && historyResult.Data is not null)
             {
-                _historyPanel.PrependHistoryItem(historyResult.Data);
+                _historyPanel.PrependHistoryItem(historyResult.Data, sent);
             }
 
             _hostContext.Messenger.Send(new StatusMessageRequest(result.IsSuccess

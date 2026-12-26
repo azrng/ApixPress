@@ -427,6 +427,7 @@
                  Padding="12,2"
                  VerticalContentAlignment="Center"
                  PlaceholderText="搜索方法、URL 或状态码"
+                 ToolTip.Tip="URL 搜索包含请求配置和实际发送的地址。"
                  Text="{Binding HistoryPanel.SearchText, Mode=TwoWay}"
                  IsVisible="{Binding HistoryPanel.ShowHistorySearchBox}">
           <TextBox.KeyBindings>

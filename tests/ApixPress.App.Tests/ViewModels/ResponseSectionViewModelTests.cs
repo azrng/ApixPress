@@ -338,7 +338,7 @@ public sealed class ResponseSectionViewModelTests
     }
 
     [Fact]
-    public void ApplyResult_ShouldBuildFallbackActualRequest_WhenFailureHasNoResponseData()
+    public void ApplyResult_ShouldNotShowTemplateAsActualRequest_WhenFailureHasNoResponseData()
     {
         var viewModel = new ResponseSectionViewModel();
 
@@ -356,12 +356,10 @@ public sealed class ResponseSectionViewModelTests
                 ]
             });
 
-        Assert.True(viewModel.HasActualRequest);
-        Assert.Equal("POST", viewModel.ActualRequestMethod);
-        Assert.Equal("https://api.example.com/orders", viewModel.ActualRequestUrl);
-        Assert.Contains(viewModel.ActualRequestHeaderRows, row => row.Name == "X-Trace");
-        Assert.Equal("application/json", viewModel.ActualRequestBodyContentType);
-        Assert.Contains("中文", viewModel.ActualRequestBodyText);
+        Assert.False(viewModel.HasActualRequest);
+        Assert.Empty(viewModel.ActualRequestUrl);
+        Assert.Empty(viewModel.ActualRequestHeaderRows);
+        Assert.Empty(viewModel.ActualRequestBodyText);
     }
 
     [Fact]

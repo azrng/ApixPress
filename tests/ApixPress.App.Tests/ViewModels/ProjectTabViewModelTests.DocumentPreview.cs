@@ -1,4 +1,5 @@
 using ApixPress.App.Models.DTOs;
+using ApixPress.App.Services.Interfaces;
 using ApixPress.App.ViewModels;
 using Azrng.Core.Results;
 
@@ -6,6 +7,87 @@ namespace ApixPress.App.Tests.ViewModels;
 
 public sealed partial class ProjectTabViewModelTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CodeDialog_ShouldRejectDuplicateQueryKeyAcrossLanguages(bool inUrl)
+    {
+        var clipboard = new ViewModelSharedTestDoubles.FakeClipboardService();
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), clipboardService: clipboard,
+            dialogService: new ViewModelSharedTestDoubles.FakeDialogService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        editor.RequestUrl = inUrl ? "/orders?%61pi_key=old#end" : "/orders";
+        var config = project.ConfigTab;
+        if (!inUrl) config.QueryParameters.Add(new() { Name = "api_key", Value = "old" });
+        var auth = config.AuthPanel!;
+        auth.SelectedMode = RequestAuthPanelViewModel.ApiKey;
+        auth.ApiKeyName = "api_key";
+        auth.Location = 1;
+        auth.Credential = "private-marker";
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        foreach (var code in new[] { editor.RequestCodeCurlCommand, editor.RequestCodeWgetCommand,
+                     editor.RequestCodePowerShellCommand, editor.RequestCodeCSharpCommand })
+        {
+            Assert.Contains("已使用 api_key", code);
+            Assert.DoesNotContain("old", code);
+        }
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        await editor.CopyRequestCodeCommand.ExecuteAsync(null);
+        Assert.Empty(clipboard.CopiedTexts);
+        editor.CloseRequestCodeDialogCommand.Execute(null);
+        editor.RequestUrl = "/orders#?api_key=ignored";
+        if (!inUrl) config.QueryParameters.Single().IsEnabled = false;
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+        await editor.CopyRequestCodeCommand.ExecuteAsync(null);
+        var curl = Assert.Single(clipboard.CopiedTexts);
+        Assert.Contains("?api_key=API_KEY#", curl);
+        Assert.DoesNotContain(auth.Credential, curl);
+    }
+
+    [Fact]
+    public void RestoredHistory_ShouldVerifyActualUrlAndKeepDebugSourceWhenConfigurationChanges()
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var tab = project.ActiveWorkspaceTab!;
+        tab.RequestUrl = "/items?region={{region}}";
+        tab.ConfigTab.AuthPanel!.SelectedMode = RequestAuthPanelViewModel.None;
+        var request = tab.BuildSnapshot();
+        request.EnvironmentId = "same";
+        static ProjectEnvironmentDto Environment(string host, string region) => new()
+        {
+            Id = "same", BaseUrl = host, ExecutionVariables = [new() { Key = "region", Value = region }]
+        };
+        var current = Environment("https://dev.test", "east");
+        var history = new RequestHistoryItemDto
+        {
+            Id = "history", RequestSnapshot = request, Timestamp = DateTime.UtcNow,
+            ResponseSnapshot = new()
+            {
+                StatusCode = 200, Content = "dev",
+                ActualRequest = new() { Method = request.Method, Url = "https://dev.test/items?region=east" }
+            }
+        };
+        var response = tab.ResponseSection;
+        response.RestoreHistory(history, null);
+        Assert.True(response.CompletedRequest!.Matches(tab, current));
+        Assert.False(response.CompletedRequest.Matches(tab, Environment("https://qa.test", "east")));
+        Assert.False(response.CompletedRequest.Matches(tab, Environment("https://dev.test", "west")));
+        Assert.Equal("历史响应", response.ResponseNoticeTitle);
+        Assert.Contains("dev.test", response.ResponseNoticeText);
+        Assert.Equal("dev", response.BodyText);
+        response.RestoreHistory(history, new DocumentRequestSnapshot(request, current, 1));
+        Assert.False(response.CompletedRequest!.Matches(tab, current));
+        response.RestoreHistory(new RequestHistoryItemDto
+        {
+            Id = "old", RequestSnapshot = request, ResponseSnapshot = new() { StatusCode = 200 }
+        }, null);
+        Assert.Null(response.CompletedRequest);
+        Assert.Contains("未记录实际请求地址", response.ResponseNoticeText);
+    }
+
     [Theory]
     [InlineData("method")]
     [InlineData("address")]

@@ -61,6 +61,9 @@ public partial class RequestHistoryItemViewModel : ViewModelBase
     [ObservableProperty]
     private ResponseSnapshotDto? responseSnapshot;
 
+    // 只共享当前会话已有的发送上下文，历史序列化不增加环境值或凭据。
+    internal DocumentRequestSnapshot? SentRequest { get; set; }
+
     public bool HasLoadedDetail { get; private set; }
 
     public string MethodBadgeClass => Method switch
@@ -122,6 +125,7 @@ public partial class RequestHistoryItemViewModel : ViewModelBase
         RequestSnapshot = detail.RequestSnapshot;
         ResponseSnapshot = detail.ResponseSnapshot;
         HasLoadedDetail = true;
+        OnPropertyChanged(nameof(HasLoadedDetail));
         OnPropertyChanged(nameof(RequestSnapshot));
         OnPropertyChanged(nameof(SentEnvironmentText));
         OnPropertyChanged(nameof(HasQueryParameters));

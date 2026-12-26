@@ -20,6 +20,7 @@ internal sealed partial class EnvironmentManagerViewModel : ObservableObject, ID
     public bool ShowEmptyState => !IsLoading && !HasEditingEnvironment;
 
     public event EventHandler<object?>? RequestClose;
+    internal event Action? FocusBaseUrlRequested;
 
     [RelayCommand]
     public void Close()
@@ -109,6 +110,7 @@ internal sealed partial class EnvironmentManagerViewModel : ObservableObject, ID
         if (!Validate(item))
         {
             Status = "请修正标出的字段后保存。";
+            if (item.BaseUrlError.Length > 0) FocusBaseUrlRequested?.Invoke();
             return;
         }
 
@@ -160,6 +162,7 @@ internal sealed partial class EnvironmentManagerViewModel : ObservableObject, ID
 
             EditingEnvironment = firstUnsaved;
             Validate(firstUnsaved);
+            if (firstUnsaved.BaseUrlError.Length > 0) FocusBaseUrlRequested?.Invoke();
             Status = $"已保存 {savedCount} 个环境，{drafts.Length - savedCount} 个环境仍有未保存修改。";
         }
         finally
@@ -243,6 +246,6 @@ internal sealed partial class EnvironmentManagerViewModel : ObservableObject, ID
             };
         }
 
-        return NameError.Length == 0 && item.Variables.All(variable => variable.KeyError.Length == 0);
+        return NameError.Length == 0 && item.BaseUrlError.Length == 0 && item.Variables.All(variable => variable.KeyError.Length == 0);
     }
 }

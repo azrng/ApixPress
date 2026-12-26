@@ -96,10 +96,11 @@ public static class ProjectHttpDocumentFormatter
                 }
                 else
                 {
-                    builder.Append(" \\\n  --form \"")
+                    // --form 会解析 @、< 和分号选项，文本字段使用原样发送模式。
+                    builder.Append(" \\\n  --form-string \"")
                         .Append(EscapeShellDoubleQuotedValue(field.Name.Trim()))
                         .Append('=')
-                        .Append(EscapeShellDoubleQuotedValue((field.Value ?? string.Empty).Trim()))
+                        .Append(EscapeShellDoubleQuotedValue(field.Value ?? string.Empty))
                         .Append('"');
                 }
             }
@@ -275,7 +276,7 @@ public static class ProjectHttpDocumentFormatter
                     builder.Append("\n    \"")
                         .Append(EscapePowerShellDoubleQuotedValue(field.Name.Trim()))
                         .Append("\" = \"")
-                        .Append(EscapePowerShellDoubleQuotedValue((field.Value ?? string.Empty).Trim()))
+                        .Append(EscapePowerShellDoubleQuotedValue(field.Value ?? string.Empty))
                         .Append("\"");
                 }
             }
@@ -374,7 +375,7 @@ public static class ProjectHttpDocumentFormatter
             return string.Join("&", configTab.FormFields
                 .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name) && item.FieldType != FormFieldTypes.File)
                 .Select(item =>
-                    $"{Uri.EscapeDataString(item.Name.Trim())}={Uri.EscapeDataString((item.Value ?? string.Empty).Trim())}"));
+                    $"{Uri.EscapeDataString(item.Name.Trim())}={Uri.EscapeDataString(item.Value ?? string.Empty)}"));
         }
 
         return configTab.HasBodyContent ? configTab.RequestBody : string.Empty;
@@ -403,8 +404,7 @@ public static class ProjectHttpDocumentFormatter
 
         if (config.AuthPanel?.BuildSnapshot() is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 } auth)
         {
-            if (query.Any(item => item.Name == auth.ApiKeyName))
-                throw new InvalidOperationException($"URL 或 Query 已使用 {auth.ApiKeyName}，请停用或改名。");
+            RequestAuthResolver.EnsureQueryKeyAvailable(url, auth.ApiKeyName);
             url = RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, "***");
             query.Add(new RequestKeyValueDto { Name = auth.ApiKeyName, Value = "***", Description = "Auth · API Key" });
         }
@@ -426,9 +426,11 @@ public static class ProjectHttpDocumentFormatter
     {
         var url = BuildUrlCore(requestUrl, currentBaseUrl, configTab.PathParameters, configTab.QueryParameters, showBaseUrlHint: false);
         var auth = configTab.AuthPanel?.BuildSnapshot();
-        return auth is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 }
-            ? RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, "API_KEY")
-            : url;
+        if (auth is not { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 })
+            return url;
+
+        RequestAuthResolver.EnsureQueryKeyAvailable(url, auth.ApiKeyName);
+        return RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, "API_KEY");
     }
 
     private static List<RequestKeyValueDto> ResolveSnippetHeaders(RequestConfigTabViewModel configTab, bool document = false)
@@ -539,7 +541,7 @@ public static class ProjectHttpDocumentFormatter
                 builder.Append("    new(\"")
                     .Append(EscapeCSharpString(field.Name.Trim()))
                     .Append("\", \"")
-                    .Append(EscapeCSharpString((field.Value ?? string.Empty).Trim()))
+                    .Append(EscapeCSharpString(field.Value ?? string.Empty))
                     .AppendLine("\"),");
             }
 
@@ -573,7 +575,7 @@ public static class ProjectHttpDocumentFormatter
                 else
                 {
                     builder.Append("formData.Add(new StringContent(\"")
-                        .Append(EscapeCSharpString((field.Value ?? string.Empty).Trim()))
+                        .Append(EscapeCSharpString(field.Value ?? string.Empty))
                         .Append("\"), \"")
                         .Append(EscapeCSharpString(field.Name.Trim()))
                         .AppendLine("\");");

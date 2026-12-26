@@ -259,9 +259,12 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
     }
 
     /// <summary>把新记录加入浏览列表，同时更新当前搜索中的匹配行。</summary>
-    public void PrependHistoryItem(RequestHistoryItemDto item)
+    public void PrependHistoryItem(RequestHistoryItemDto item) => PrependHistoryItem(item, null);
+
+    internal void PrependHistoryItem(RequestHistoryItemDto item, DocumentRequestSnapshot? sentRequest)
     {
         var viewModel = CreateHistoryItem(item);
+        viewModel.SentRequest = sentRequest;
         PerfLog.Measure("历史·前置插入", () =>
         {
             RemoveById(HistoryItems, item.Id);
@@ -269,7 +272,8 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
             if (HasSearchText)
             {
                 RemoveById(_search.Items, item.Id);
-                if (MatchesSearch(viewModel, SearchText.Trim())) _search.Items.Insert(0, viewModel);
+                if (MatchesSearch(viewModel, item.ResponseSnapshot?.ActualRequest?.Url, SearchText.Trim()))
+                    _search.Items.Insert(0, viewModel);
             }
             RefreshVisibleHistoryItems();
             RestartPendingPage();
@@ -621,15 +625,16 @@ public partial class RequestHistoryPanelViewModel : ViewModelBase
         OnPropertyChanged(nameof(HasHistoryLoadMoreError));
     }
 
-    private static bool MatchesSearch(RequestHistoryItemViewModel item, string keyword)
+    private static bool MatchesSearch(RequestHistoryItemViewModel item, string? actualUrl, string keyword)
     {
         return Contains(item.Method, keyword)
             || Contains(item.Url, keyword)
+            || Contains(actualUrl, keyword)
             || Contains(item.StatusText, keyword)
             || Contains(item.TimestampText, keyword);
     }
 
-    private static bool Contains(string value, string keyword)
+    private static bool Contains(string? value, string keyword)
     {
         return !string.IsNullOrWhiteSpace(value)
             && value.Contains(keyword, StringComparison.OrdinalIgnoreCase);

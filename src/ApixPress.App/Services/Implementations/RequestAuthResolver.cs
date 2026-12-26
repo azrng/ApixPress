@@ -75,8 +75,7 @@ internal static partial class RequestAuthResolver
                 CheckHeaderConflict(request, name, focusApiKeyName: true);
                 break;
             case "query":
-                if (HasQueryKey(url, name))
-                    throw new RequestAuthValidationException($"URL 或 Query 已使用 {name}，请停用或改名。", focusApiKeyName: true);
+                EnsureQueryKeyAvailable(url, name);
                 break;
             case "cookie":
                 var cookies = request.Headers.Where(item => item.IsEnabled && string.Equals(item.Name?.Trim(), "Cookie", StringComparison.OrdinalIgnoreCase));
@@ -121,8 +120,15 @@ internal static partial class RequestAuthResolver
             throw new RequestAuthValidationException($"Headers 已启用 {name}，请停用对应请求头或切换认证方式。", focusApiKeyName);
     }
 
-    private static bool HasQueryKey(string url, string key) => new Uri(url).Query.TrimStart('?').Split('&')
-        .Any(part => string.Equals(Uri.UnescapeDataString(part.Split('=', 2)[0].Replace('+', ' ')), key, StringComparison.Ordinal));
+    // 示例可能只有相对路径。与实发共用解码和大小写规则，忽略片段中的问号。
+    internal static void EnsureQueryKeyAvailable(string url, string name)
+    {
+        var address = url.Split('#', 2)[0];
+        var start = address.IndexOf('?');
+        if (start >= 0 && address[(start + 1)..].Split('&')
+            .Any(pair => System.Net.WebUtility.UrlDecode(pair.Split('=', 2)[0]) == name))
+            throw new RequestAuthValidationException($"URL 或 Query 已使用 {name}，请停用或改名。", focusApiKeyName: true);
+    }
 
     private static bool HasCookieKey(string cookies, string key) => cookies.Split(';').Any(part =>
         string.Equals(part.Split('=', 2)[0].Trim(), key, StringComparison.Ordinal));

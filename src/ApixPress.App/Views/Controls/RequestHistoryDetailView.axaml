@@ -153,10 +153,11 @@
                   </StackPanel>
                 </ScrollViewer>
               </TabItem>
-              <TabItem Header="实际请求">
-                <!-- 实际发出的请求快照（对齐原型「实际请求」tab） -->
+              <TabItem Header="请求配置">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                   <StackPanel Spacing="{StaticResource Space.2}">
+                    <TextBlock Classes="CaptionText" TextWrapping="Wrap"
+                               Text="继续请求时会载入以下配置。变量保留原始写法，发送时的地址和参数请查看下方「实际请求」。" />
                     <Border Classes="HistoryRequestKeyValueRow">
                       <Grid ColumnDefinitions="120,*"
                             ColumnSpacing="{StaticResource Space.2}">
@@ -288,7 +289,10 @@
                         VerticalAlignment="Center"
                         Spacing="{StaticResource Space.2}">
               <TextBlock Classes="SubtleText"
-                         Text="选择左侧历史记录后，可在这里查看响应内容。" />
+                         Text="选择左侧历史记录后，可在这里查看响应内容。"
+                         IsVisible="{Binding !HistoryPanel.HasSelectedHistory}" />
+              <TextBlock Classes="CaptionText" Text="这条历史没有记录响应或实际请求。"
+                         IsVisible="{Binding HistoryPanel.SelectedHistoryItem.HasLoadedDetail}" />
             </StackPanel>
 
             <Grid IsVisible="{Binding HistoryPanel.SelectedResponseSection.HasResponse}"

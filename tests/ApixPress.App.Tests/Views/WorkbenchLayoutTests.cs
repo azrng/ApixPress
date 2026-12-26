@@ -930,6 +930,17 @@ public sealed class WorkbenchLayoutTests
     }
 
     [Fact]
+    public void HistoryDetail_ShouldSeparateOriginalConfigurationFromActualRequest()
+    {
+        var document = XDocument.Load(FindSourceFile("src", "ApixPress.App", "Views", "Controls", "RequestHistoryDetailView.axaml"));
+        var tabs = document.Descendants().Where(element => element.Name.LocalName == "TabItem").ToList();
+        var config = Assert.Single(tabs, tab => tab.Attribute("Header")?.Value == "请求配置");
+        Assert.Contains("SelectedHistoryItem.Url", config.ToString());
+        var actual = Assert.Single(tabs, tab => tab.Attribute("Header")?.Value == "实际请求");
+        Assert.Contains("ActualRequestPanelView", actual.ToString());
+    }
+
+    [Fact]
     public void ActualRequestPanel_ShouldKeepUrlHeaderBodySections()
     {
         var document = XDocument.Load(FindSourceFile(

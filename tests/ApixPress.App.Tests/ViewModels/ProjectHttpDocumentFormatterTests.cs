@@ -99,6 +99,25 @@ public sealed class ProjectHttpDocumentFormatterTests
         Assert.True(cs.IndexOf("request.Content =", StringComparison.Ordinal) < cs.IndexOf("Content-Language", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("  alpha  ", "%20%20alpha%20%20")]
+    [InlineData("   ", "%20%20%20")]
+    [InlineData("", "")]
+    [InlineData("a+b", "a%2Bb")]
+    [InlineData("@literal;type=x", "%40literal%3Btype%3Dx")]
+    public void Curl_ShouldPreserveLiteralFormValues(string value, string encoded)
+    {
+        foreach (var mode in new[] { BodyModes.FormUrlEncoded, BodyModes.FormData })
+        {
+            using var config = CreateConfig(mode);
+            config.FormFields.Add(new() { Name = "note", Value = value });
+            var curl = ProjectHttpDocumentFormatter.BuildCurlSnippet("POST", "/submit", "", config);
+            Assert.Contains(mode == BodyModes.FormData
+                ? $"--form-string \"note={value}\"" : $"--data-raw \"note={encoded}\"", curl);
+            Assert.Equal(curl, ProjectHttpDocumentFormatter.BuildDocumentRequest("POST", "/submit", "", config).Curl);
+        }
+    }
+
     [Fact]
     public void BuildCurlSnippet_FormDataWithFileField_ShouldUseFormUploadSyntax()
     {
@@ -113,7 +132,7 @@ public sealed class ProjectHttpDocumentFormatterTests
         var curl = ProjectHttpDocumentFormatter.BuildCurlSnippet("POST", "/upload", "https://api.example.com", configTab);
 
         // 文件字段走 -F 上传口径（shell 双引号内反斜杠按既有口径翻倍）；含 -F 时不再输出误导性的 --data-raw 空值
-        Assert.Contains("--form \"title=hello\"", curl);
+        Assert.Contains("--form-string \"title=hello\"", curl);
         Assert.Contains("--form \"file=@C:\\\\temp\\\\a.txt\"", curl);
         Assert.DoesNotContain("--data-raw", curl);
     }

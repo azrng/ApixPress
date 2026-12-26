@@ -89,6 +89,11 @@ public sealed class RequestHistoryRepository : IRequestHistoryRepository, ITrans
                              and (@Keyword = ''
                                   or history_contains(RequestMethod, @Keyword)
                                   or history_contains(RequestUrl, @Keyword)
+                                  -- 仅搜索时读取已保存的实际地址，不将响应正文投影到列表。
+                                  or history_contains(case when json_valid(response_snapshot_json)
+                                      then coalesce(json_extract(response_snapshot_json, '$.actualRequest.url'),
+                                                    json_extract(response_snapshot_json, '$.ActualRequest.Url'), '')
+                                      else '' end, @Keyword)
                                   or instr(coalesce(cast(StatusCode as text), '-'), @Keyword) > 0
                                   or instr(strftime('%m-%d %H:%M', timestamp, 'localtime'), @Keyword) > 0)
                            order by timestamp desc, id desc

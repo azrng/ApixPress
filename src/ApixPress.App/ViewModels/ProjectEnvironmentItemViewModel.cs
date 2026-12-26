@@ -35,7 +35,10 @@ public partial class ProjectEnvironmentItemViewModel : ViewModelBase
     private string name = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BaseUrlError))]
     private string baseUrl = string.Empty;
+
+    public string BaseUrlError => EnvironmentBaseUrl.IsValidTemplate(BaseUrl) ? string.Empty : EnvironmentBaseUrl.Error;
 
     [ObservableProperty]
     private bool isActive;

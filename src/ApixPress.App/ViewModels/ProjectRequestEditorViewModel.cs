@@ -288,11 +288,11 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     private string requestCodeCopiedHint = string.Empty;
 
     /// <summary>复制当前选中语言与页签的生成代码到剪贴板，结果以底栏提示反馈。</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanCopyRequestCode))]
     private async Task CopyRequestCodeAsync()
     {
         var code = ResolveCurrentRequestCodeText();
-        if (string.IsNullOrEmpty(code))
+        if (!CanCopyRequestCode || string.IsNullOrEmpty(code))
         {
             return;
         }
@@ -638,87 +638,50 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         }
     }
 
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyRequestCodeCommand))]
+    private bool canCopyRequestCode = true;
+
+    private void ValidateTemplateQueryKey()
+    {
+        // 代码保留变量占位符，额外检查展开后才出现的同名键，不把变量值带进示例。
+        if (!ConfigTab.HasQueryApiKey || !RequestUrl.Contains("{{") && !CurrentHttpInterfaceBaseUrl.Contains("{{"))
+            return;
+
+        var variables = new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
+        var baseUrl = RequestExecutionService.ReplaceVariables(CurrentHttpInterfaceBaseUrl, variables);
+        if (baseUrl.Length > 0) variables["baseUrl"] = baseUrl;
+        var url = RequestExecutionService.ReplaceVariables(RequestUrl, variables);
+        var merged = ProjectHttpDocumentFormatter.BuildUrl(url, baseUrl, ConfigTab.PathParameters, ConfigTab.QueryParameters);
+        RequestAuthResolver.EnsureQueryKeyAvailable(merged, ConfigTab.AuthPanel!.ApiKeyName.Trim());
+    }
+
     private void RefreshRequestCodeDialogContent()
     {
         RequestCodeTitle = "生成代码";
-        RequestCodeCurlCommand = BuildRequestCodeCurlCommand();
-        RequestCodeWgetCommand = BuildRequestCodeWgetCommand();
-        RequestCodePowerShellCommand = BuildRequestCodePowerShellCommand();
-        RequestCodeCSharpCommand = BuildRequestCodeCSharpCommand();
+        RequestCodeCopiedHint = string.Empty;
+        try
+        {
+            ValidateTemplateQueryKey();
+            RequestCodeCurlCommand = ProjectHttpDocumentFormatter.BuildCurlSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
+            RequestCodeWgetCommand = ProjectHttpDocumentFormatter.BuildWgetSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
+            RequestCodePowerShellCommand = ProjectHttpDocumentFormatter.BuildPowerShellSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
+            RequestCodeCSharpCommand = ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
+            CanCopyRequestCode = true;
+        }
+        catch (Exception exception)
+        {
+            // 所有示例共用请求配置。清除上次生成的内容，避免切换语言后仍能复制旧命令。
+            CanCopyRequestCode = false;
+            RequestCodeCurlCommand = RequestCodeWgetCommand = RequestCodePowerShellCommand = RequestCodeCSharpCommand =
+                $"生成请求代码失败：{exception.Message}";
+        }
         OnPropertyChanged(nameof(CurrentRequestCodeTitle));
         OnPropertyChanged(nameof(CurrentRequestCodeLanguageTitle));
         OnPropertyChanged(nameof(CurrentRequestCodeCurlCommand));
         OnPropertyChanged(nameof(CurrentRequestCodeWgetCommand));
         OnPropertyChanged(nameof(CurrentRequestCodePowerShellCommand));
         OnPropertyChanged(nameof(CurrentRequestCodeCSharpCommand));
-    }
-
-    private string BuildRequestCodeCurlCommand()
-    {
-        if (!CanGenerateRequestCode)
-        {
-            return "请先打开一个 HTTP 接口或快捷请求标签。";
-        }
-
-        try
-        {
-            return ProjectHttpDocumentFormatter.BuildCurlSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
-        }
-        catch (Exception exception)
-        {
-            return $"生成请求代码失败：{exception.Message}";
-        }
-    }
-
-    private string BuildRequestCodeWgetCommand()
-    {
-        if (!CanGenerateRequestCode)
-        {
-            return "请先打开一个 HTTP 接口或快捷请求标签。";
-        }
-
-        try
-        {
-            return ProjectHttpDocumentFormatter.BuildWgetSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
-        }
-        catch (Exception exception)
-        {
-            return $"生成 wget 代码失败：{exception.Message}";
-        }
-    }
-
-    private string BuildRequestCodePowerShellCommand()
-    {
-        if (!CanGenerateRequestCode)
-        {
-            return "请先打开一个 HTTP 接口或快捷请求标签。";
-        }
-
-        try
-        {
-            return ProjectHttpDocumentFormatter.BuildPowerShellSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
-        }
-        catch (Exception exception)
-        {
-            return $"生成 PowerShell 代码失败：{exception.Message}";
-        }
-    }
-
-    private string BuildRequestCodeCSharpCommand()
-    {
-        if (!CanGenerateRequestCode)
-        {
-            return "请先打开一个 HTTP 接口或快捷请求标签。";
-        }
-
-        try
-        {
-            return ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
-        }
-        catch (Exception exception)
-        {
-            return $"生成 C# 代码失败：{exception.Message}";
-        }
     }
 
     private void ClearRequestCodeDialogContent()
@@ -920,6 +883,7 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     {
         try
         {
+            ValidateTemplateQueryKey();
             return ProjectHttpDocumentFormatter.BuildDocumentRequest(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab);
         }
         catch (Exception exception)

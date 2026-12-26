@@ -242,7 +242,29 @@ public partial class ResponseSectionViewModel : ViewModelBase
     };
 
     public void ApplyResult(IResultModel<ResponseSnapshotDto> result, RequestSnapshotDto request, DateTime? recordedAt = null) =>
-        ApplyCompletedResult(result, new DocumentRequestSnapshot(request), recordedAt);
+        ApplyCompletedResult(result, new DocumentRequestSnapshot(request)
+        {
+            RecordedRequest = recordedAt.HasValue ? result.Data?.ActualRequest : null
+        }, recordedAt);
+
+    internal void RestoreHistory(RequestHistoryItemDto history, DocumentRequestSnapshot? sent)
+    {
+        if (history.ResponseSnapshot is not { } response || IsDisposed) return;
+
+        var original = sent ?? new DocumentRequestSnapshot(history.RequestSnapshot);
+        ApplyCompletedResult(ResultModel<ResponseSnapshotDto>.Success(response),
+            original with { RecordedRequest = response.ActualRequest }, history.Timestamp);
+        var source = response.ActualRequest is { Url.Length: > 0 }
+            ? _previousResponse : $"{history.Timestamp.ToLocalTime():MM-dd HH:mm:ss} · 未记录实际请求地址";
+        if (ShowResponseNotice)
+            ResponseNoticeText = $"历史响应 · {source} · {ResponseNoticeText}";
+        else
+        {
+            ResponseNoticeTitle = "历史响应";
+            ResponseNoticeText = source;
+            ShowResponseNotice = true;
+        }
+    }
 
     internal void ApplyCompletedResult(IResultModel<ResponseSnapshotDto> result, DocumentRequestSnapshot sent, DateTime? recordedAt = null)
     {
@@ -252,7 +274,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
             return;
         }
         // 大响应时 BodyText 写入与 JSON 格式化是响应区卡顿的主要来源，整段计时
-        CompletedRequest = sent;
+        CompletedRequest = recordedAt.HasValue && sent.RecordedRequest is null ? null : sent;
         PerfLog.Measure("响应·结果渲染", () => ApplyResultCore(result, sent.Request, recordedAt ?? DateTime.UtcNow));
         OnPropertyChanged(nameof(CompletedRequest));
     }
@@ -290,7 +312,7 @@ public partial class ResponseSectionViewModel : ViewModelBase
             SizeText = string.Empty;
             IsBodyPreviewTruncated = false;
             SetResponseBodyText(error);
-            ApplyActualRequest(result.Data?.ActualRequest ?? BuildFallbackActualRequest(request));
+            ApplyActualRequest(result.Data?.ActualRequest);
             IsReadingBody = false;
             return;
         }
@@ -705,47 +727,6 @@ public partial class ResponseSectionViewModel : ViewModelBase
         SetActualRequestHeaderRows(actualRequest.Headers
             .Select(h => new ResponseHeaderRowViewModel(h.Name, h.Value))
             .ToArray());
-    }
-
-    private static ActualRequestSnapshotDto? BuildFallbackActualRequest(RequestSnapshotDto request)
-    {
-        if (string.IsNullOrWhiteSpace(request.Method) && string.IsNullOrWhiteSpace(request.Url))
-        {
-            return null;
-        }
-
-        var headers = request.Headers
-            .Where(header => header.IsEnabled && !string.IsNullOrWhiteSpace(header.Name))
-            .Select(header => new ResponseHeaderDto
-            {
-                Name = header.Name,
-                Value = header.Value
-            })
-            .ToList();
-
-        var bodyContentType = request.BodyMode switch
-        {
-            BodyModes.RawJson => "application/json",
-            BodyModes.RawXml => "application/xml",
-            BodyModes.RawText => "text/plain",
-            BodyModes.FormUrlEncoded => "application/x-www-form-urlencoded",
-            BodyModes.FormData => "multipart/form-data",
-            BodyModes.Binary => "application/octet-stream",
-            _ => string.Empty
-        };
-
-        return new ActualRequestSnapshotDto
-        {
-            Method = request.Method.ToUpperInvariant(),
-            Url = request.Url,
-            Headers = headers,
-            BodyContentType = bodyContentType,
-            BodyText = request.BodyMode == BodyModes.Binary
-                ? $"[二进制文件] {request.BodyContent}"
-                : request.BodyContent,
-            HasBody = request.BodyMode != BodyModes.None
-                       && (!string.IsNullOrWhiteSpace(request.BodyContent) || request.FormFields.Count > 0)
-        };
     }
 
     private void ClearActualRequest()

@@ -16,7 +16,7 @@
                 VerticalAlignment="Center"
                 IsVisible="{Binding !HasActualRequest}">
       <TextBlock Classes="SubtleText"
-                 Text="暂无实际请求数据" />
+                 Text="暂无实际请求数据。请求可能未发出，或这条记录未保存实发快照。" TextWrapping="Wrap" />
     </StackPanel>
 
     <ScrollViewer Grid.Row="0"

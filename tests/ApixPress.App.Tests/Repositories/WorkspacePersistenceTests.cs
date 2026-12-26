@@ -47,7 +47,16 @@ public sealed partial class WorkspacePersistenceTests
         Assert.False(qa.HasUnsavedChanges);
         Assert.Equal(initial.Id, panel.GetSelectedEnvironmentDto()?.Id);
 
+        qa.BaseUrl = "http://127..0.2:5182";
+        await manager.SaveCommand.ExecuteAsync(null);
+        Assert.Contains("主机名", qa.BaseUrlError);
+        await manager.SaveAllCommand.ExecuteAsync(null);
+        Assert.Same(qa, manager.EditingEnvironment);
+        Assert.True(qa.HasUnsavedChanges);
+        var stored = await environmentService.GetEnvironmentsAsync(project.Id, CancellationToken.None);
+        Assert.Equal("https://qa.example.test", stored.Single(item => item.Id == qa.Id).BaseUrl);
         qa.BaseUrl = "https://draft.example.test";
+        Assert.Empty(qa.BaseUrlError);
         token.Value = "unsaved-fixture";
         manager.CloseCommand.Execute(null);
         manager.PrepareToOpen();
@@ -500,6 +509,7 @@ public sealed partial class WorkspacePersistenceTests
             StatusCode = 201,
             DurationMs = 128,
             SizeBytes = 2048,
+            ActualRequest = new() { Url = "http://example.test:5180/users?region=east" },
             Content = "{\"id\":1}"
         }, CancellationToken.None);
 
@@ -514,6 +524,14 @@ public sealed partial class WorkspacePersistenceTests
         Assert.Equal(2048, item.SizeBytes);
         // 摘要投影不携带响应快照原文（单条可达 MB 级，列表场景不使用），详情走单条查询
         Assert.Equal(string.Empty, item.ResponseSnapshotJson);
+
+        foreach (var keyword in new[] { "/users", "EXAMPLE.test:5180", "region=east" })
+        {
+            var page = await requestHistoryService.GetHistoryPageAsync(project.Id, null, null, CancellationToken.None, keyword);
+            Assert.Equal(item.Id, Assert.Single(page.Items).Id);
+        }
+        var bodySearch = await requestHistoryService.GetHistoryPageAsync(project.Id, null, null, CancellationToken.None, "\"id\":1");
+        Assert.Empty(bodySearch.Items);
     }
 
     [Fact]

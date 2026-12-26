@@ -259,6 +259,10 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         {
             return BuildFailureResult("请求已取消。", "request_cancelled", actualRequest);
         }
+        catch (InvalidEnvironmentUrlException exception)
+        {
+            return ResultModel<ResponseSnapshotDto>.Failure(exception.Message, "environment_base_url_invalid");
+        }
         catch (RequestAuthValidationException exception)
         {
             return ResultModel<ResponseSnapshotDto>.Failure(exception.Message,
@@ -365,6 +369,10 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         };
     }
 
+    // 纯空格也是表单数据，不能按空配置处理。
+    private static string ResolveFormValue(string value, IReadOnlyDictionary<string, string> variables) =>
+        string.IsNullOrWhiteSpace(value) ? value ?? string.Empty : ReplaceVariables(value, variables);
+
     /// <summary>组装 URL 编码表单，按字段替换环境变量后再编码。</summary>
     private static HttpContent BuildFormUrlEncodedContent(
         RequestSnapshotDto request, string encodedBodyContent, IReadOnlyDictionary<string, string> activeVariables)
@@ -384,7 +392,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 .Select(field => new KeyValuePair<string, string>(field.Name, field.Value))
             : ParseKeyValuePairs(encodedBodyContent);
         return fields.Select(field => new KeyValuePair<string, string>(
-            ReplaceVariables(field.Key, activeVariables), ReplaceVariables(field.Value, activeVariables))).ToList();
+            ReplaceVariables(field.Key, activeVariables), ResolveFormValue(field.Value, activeVariables))).ToList();
     }
 
     /// <summary>
@@ -418,7 +426,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
             }
             else
             {
-                var fieldValue = ReplaceVariables(field.Value, activeVariables);
+                var fieldValue = ResolveFormValue(field.Value, activeVariables);
                 textBodyBytes = checked(textBodyBytes + Encoding.UTF8.GetByteCount(fieldValue));
                 EnsureTextRequestBodySize(textBodyBytes);
                 content.Add(new StringContent(fieldValue), field.Name);
@@ -535,7 +543,7 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
                 .Where(field => field.IsEnabled && !string.IsNullOrWhiteSpace(field.Name))
                 .Select(field => field.FieldType == FormFieldTypes.File
                     ? $"{field.Name}={string.Join(", ", field.Files.Select(file => file.Name))}（文件）"
-                    : $"{field.Name}={ReplaceVariables(field.Value, activeVariables)}");
+                    : $"{field.Name}={ResolveFormValue(field.Value, activeVariables)}");
             return string.Join("\n", lines);
         }
 
@@ -567,6 +575,8 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         }
     }
 
+    private sealed class InvalidEnvironmentUrlException(string message) : InvalidOperationException(message);
+
     public static string BuildUrl(RequestSnapshotDto request, string baseUrl, IReadOnlyDictionary<string, string> variables)
     {
         var effectiveVariables = new Dictionary<string, string>(variables, StringComparer.OrdinalIgnoreCase);
@@ -586,8 +596,11 @@ public sealed partial class RequestExecutionService : IRequestExecutionService, 
         {
             if (string.IsNullOrWhiteSpace(baseUrl))
             {
-                throw new InvalidOperationException("当前环境未配置 BaseUrl，无法发送相对路径请求。");
+                throw new InvalidEnvironmentUrlException("当前环境未配置 BaseUrl，请在环境管理中填写前置 URL 后发送相对路径请求。");
             }
+
+            if (!EnvironmentBaseUrl.IsValidAddress(baseUrl))
+                throw new InvalidEnvironmentUrlException("当前环境的前置 URL 无效，请在环境管理中检查协议、主机名和端口。");
 
             url = $"{baseUrl.TrimEnd('/')}/{url.TrimStart('/')}";
         }

@@ -116,8 +116,10 @@
               </Grid>
               <StackPanel Spacing="{StaticResource Space.1}">
                 <TextBlock Classes="CaptionText" Text="前置 URL" />
-                <TextBox Classes="SectionInput" AutomationProperties.Name="前置 URL"
+                <TextBox x:Name="BaseUrlInput" Classes="SectionInput" AutomationProperties.Name="前置 URL"
                          PlaceholderText="https://api.example.test" Text="{Binding EditingEnvironment.BaseUrl, Mode=TwoWay}" />
+                <TextBlock Classes="EnvironmentError" Text="{Binding EditingEnvironment.BaseUrlError}"
+                           IsVisible="{Binding EditingEnvironment.BaseUrlError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
               </StackPanel>
 
               <Separator />
