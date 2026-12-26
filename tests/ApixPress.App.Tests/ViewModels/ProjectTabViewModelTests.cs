@@ -1723,10 +1723,10 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Equal("生成代码", viewModel.Editor.CurrentRequestCodeTitle);
         Assert.Contains("curl --request POST", viewModel.Editor.CurrentRequestCodeCurlCommand);
         Assert.Contains("https://demo.local/orders", viewModel.Editor.CurrentRequestCodeCurlCommand);
-        Assert.Contains("--header \"Authorization: Bearer token\"", viewModel.Editor.CurrentRequestCodeCurlCommand);
+        Assert.Contains("--header \"Authorization: Bearer CREDENTIAL\"", viewModel.Editor.CurrentRequestCodeCurlCommand);
         Assert.Contains("--data-raw \"{\\\"name\\\":\\\"test\\\"}\"", viewModel.Editor.CurrentRequestCodeCurlCommand);
         Assert.Contains("wget --method=POST", viewModel.Editor.CurrentRequestCodeWgetCommand);
-        Assert.Contains("--header=\"Authorization: Bearer token\"", viewModel.Editor.CurrentRequestCodeWgetCommand);
+        Assert.Contains("--header=\"Authorization: Bearer CREDENTIAL\"", viewModel.Editor.CurrentRequestCodeWgetCommand);
         Assert.Contains("--body-data=\"{\\\"name\\\":\\\"test\\\"}\"", viewModel.Editor.CurrentRequestCodeWgetCommand);
         Assert.Contains("Invoke-WebRequest", viewModel.Editor.CurrentRequestCodePowerShellCommand);
         Assert.Contains("-Method POST", viewModel.Editor.CurrentRequestCodePowerShellCommand);
@@ -1734,7 +1734,7 @@ public sealed partial class ProjectTabViewModelTests
         Assert.Contains("-Body \"{`\"name`\":`\"test`\"}\"", viewModel.Editor.CurrentRequestCodePowerShellCommand);
         Assert.Contains("using var httpClient = new HttpClient();", viewModel.Editor.CurrentRequestCodeCSharpCommand);
         Assert.Contains("new HttpRequestMessage(HttpMethod.Post, \"https://demo.local/orders\")", viewModel.Editor.CurrentRequestCodeCSharpCommand);
-        Assert.Contains("request.Headers.TryAddWithoutValidation(\"Authorization\", \"Bearer token\")", viewModel.Editor.CurrentRequestCodeCSharpCommand);
+        Assert.Contains("request.Headers.TryAddWithoutValidation(\"Authorization\", \"Bearer CREDENTIAL\")", viewModel.Editor.CurrentRequestCodeCSharpCommand);
         Assert.Contains("new StringContent(\"{\\\"name\\\":\\\"test\\\"}\", Encoding.UTF8, \"application/json\")", viewModel.Editor.CurrentRequestCodeCSharpCommand);
 
         viewModel.Editor.ShowCSharpRequestCodeLanguageCommand.Execute(null);

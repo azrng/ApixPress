@@ -16,6 +16,89 @@ public sealed class ProjectHttpDocumentFormatterTests
     }
 
     [Theory]
+    [InlineData(BodyModes.RawJson, """{"area":"{{region}}","other":[{"password":"{{alias}}"}]}""")]
+    [InlineData(BodyModes.RawXml, "<area>{{region}}</area><password>{{alias}}</password>")]
+    [InlineData(BodyModes.RawText, "area={{region}}&password={{alias}}")]
+    public void Examples_ShouldResolveHeadersAndBodyWithoutWritingBack(string mode, string template)
+    {
+        using var config = CreateConfig(mode);
+        config.RequestBody = template;
+        config.Headers.Add(new() { Name = "X-Region", Value = "{{region}}" });
+        config.Headers.Add(new() { Name = "X-Off", Value = "{{undefined}}", IsEnabled = false });
+        config.Headers.Add(new() { Name = "X-Api-Key", Value = "{{alias}}" });
+        config.Headers.Add(new() { Name = "X-Other", Value = "{{access_token}}" });
+        config.Headers.Add(new() { Name = "Content-Type", Value = "{{ignored}}" });
+        config.Headers.Add(new() { Name = "Content-Type", Value = "{{type}}" });
+        var values = new Dictionary<string, string>
+        {
+            ["region"] = "east", ["alias"] = "private-value", ["access_token"] = "private-token", ["type"] = "application/custom"
+        };
+        const string url = "/regions?area={{region}}";
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("POST", url, "", config, values);
+        Assert.Equal("east", document.Headers.Single(row => row.Name == "X-Region").Value);
+        var examples = ProjectHttpDocumentFormatter.BuildSnippets("POST", url, "", config, values);
+        foreach (var code in new[] { document.Curl, examples.Curl, examples.Wget, examples.PowerShell, examples.CSharp })
+        {
+            Assert.Contains("area=east", code);
+            Assert.True(code.Split("east").Length >= 4);
+            Assert.Contains("application/custom", code);
+            Assert.DoesNotContain("private-", code);
+            Assert.Contains("CREDENTIAL", code);
+            Assert.DoesNotContain("{{", code);
+        }
+        Assert.Equal(template, config.RequestBody);
+        Assert.Equal("{{region}}", config.Headers.First().Value);
+    }
+
+    [Theory]
+    [InlineData(BodyModes.FormUrlEncoded)]
+    [InlineData(BodyModes.FormData)]
+    public void Examples_ShouldExpandOnlyEnabledTextFieldsBeforeEncoding(string mode)
+    {
+        using var config = CreateConfig(mode);
+        config.FormFields.Add(new() { Name = mode == BodyModes.FormUrlEncoded ? "{{key}}" : "note", Value = "{{value}}" });
+        config.FormFields.Add(new() { Name = "region", Value = "{{off}}", IsEnabled = false });
+        config.FormFields.Add(new() { Name = "password", Value = "{{secretAlias}}" });
+        var variables = new Dictionary<string, string> { ["key"] = "note", ["value"] = "  a + b&  ", ["secretAlias"] = "private" };
+        var commands = ProjectHttpDocumentFormatter.BuildSnippets("POST", "/orders", "", config, variables);
+        const string encoded = "note=%20%20a%20%2B%20b%26%20%20";
+        Assert.Contains(mode == BodyModes.FormData ? "--form-string \"note=  a + b&  \"" : encoded, commands.Curl);
+        Assert.Contains(encoded, commands.Wget);
+        Assert.Contains(mode == BodyModes.FormData ? "\"  a + b&  \"" : encoded, commands.PowerShell);
+        Assert.Contains("\"  a + b&  \"", commands.CSharp);
+        foreach (var code in new[] { commands.Curl, commands.Wget, commands.PowerShell, commands.CSharp })
+        {
+            Assert.Contains("CREDENTIAL", code);
+            Assert.DoesNotContain("private", code);
+            Assert.DoesNotContain("{{", code);
+        }
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, false)]
+    [InlineData(true, false, false)]
+    public void ReplacedQuery_ShouldValidateMissingValuesOnlyAfterMerge(bool replace, bool enabled, bool valid)
+    {
+        using var config = CreateConfig(BodyModes.None);
+        config.QueryParameters.Add(new() { Name = "mode", Value = "lite", ReplaceExisting = replace, IsEnabled = enabled });
+        const string url = "https://dev.test/regions?m%6Fde={{legacyMode}}&fixed=ok&mode={{legacyMode}}#{{fragment}}";
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("GET", url, "", config);
+        if (valid)
+        {
+            Assert.Equal("https://dev.test/regions?fixed=ok&mode=lite", document.Url);
+            Assert.Empty(document.Error);
+            Assert.Equal(document.Curl, ProjectHttpDocumentFormatter.BuildCurlSnippet("GET", url, "", config));
+        }
+        else
+        {
+            Assert.Contains("Query 缺少变量 legacyMode", document.Error);
+            Assert.DoesNotContain("fragment", document.Error);
+            Assert.Throws<InvalidOperationException>(() => ProjectHttpDocumentFormatter.BuildCurlSnippet("GET", url, "", config));
+        }
+    }
+
+    [Theory]
     [InlineData(BodyModes.RawJson, "application/json")]
     [InlineData(BodyModes.RawXml, "application/xml")]
     [InlineData(BodyModes.RawText, "text/plain")]

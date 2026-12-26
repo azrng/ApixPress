@@ -8,6 +8,114 @@ namespace ApixPress.App.Tests.ViewModels;
 public sealed partial class ProjectTabViewModelTests
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Examples_ShouldProtectCustomCredentialReferences(bool inherited)
+    {
+        var settings = new ViewModelSharedTestDoubles.FakeProjectHttpSettingsService
+        {
+            CurrentSettings = new ProjectHttpAuthSettingsDto
+            {
+                ProjectId = "project-1", AuthMode = ProjectHttpAuthSettingsDto.ModeBearer, BearerToken = "{{custom}}"
+            }
+        };
+        using var project = CreateViewModel(new FakeApiWorkspaceService(), projectHttpSettingsService: settings);
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var config = project.ConfigTab;
+        var auth = config.AuthPanel!;
+        if (inherited)
+            await auth.RefreshInheritanceAsync();
+        else
+        {
+            auth.SelectedMode = RequestAuthPanelViewModel.Bearer;
+            auth.Credential = "{{custom}}";
+        }
+        config.SelectedBodyMode = BodyModes.RawJson;
+        config.RequestBody = """{"note":"{{custom}}","password":"{{alias}}"}""";
+        config.Headers.Add(new() { Name = "X-Note", Value = "{{custom}}" });
+        var values = new Dictionary<string, string> { ["custom"] = "private", ["alias"] = "a\"private" };
+        var document = ProjectHttpDocumentFormatter.BuildDocumentRequest("POST", "/?tag={{custom}}", "", config, values);
+        Assert.Empty(document.Error);
+        Assert.DoesNotContain("private", document.Curl);
+        Assert.Contains("CREDENTIAL", document.Url);
+        Assert.Equal("CREDENTIAL", document.Headers.Single(row => row.Name == "X-Note").Value);
+    }
+
+    [Fact]
+    public async Task DocumentError_ShouldKeepConfiguredSectionsAndIdentifyUnresolvedFields()
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService(),
+            dialogService: new ViewModelSharedTestDoubles.FakeDialogService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var editor = project.Editor;
+        editor.RequestUrl = "/regions?mode={{legacyMode}}";
+        var config = project.ConfigTab;
+        config.SelectedBodyMode = BodyModes.RawJson;
+        config.RequestBody = """{"area":"{{missingBody}}"}""";
+        config.Headers.Add(new() { Name = "X-Region", Value = "east" });
+        config.Headers.Add(new() { Name = "X-Other", Value = "{{missingHeader}}" });
+        editor.ShowHttpDocumentPreviewModeCommand.Execute(null);
+
+        Assert.Contains("/regions?mode={{legacyMode}}", editor.CurrentHttpDocumentUrl);
+        Assert.DoesNotContain("失败", editor.CurrentHttpDocumentUrl);
+        Assert.Equal("JSON", editor.CurrentHttpDocumentBodyModeText);
+        Assert.True(editor.HasDocumentExampleError);
+        Assert.False(editor.ShowHttpDocumentRequestEmpty);
+        Assert.Equal("{{legacyMode}}", Assert.Single(editor.DocumentQuery).Value);
+        Assert.Contains(editor.DocumentHeaders, item => item.Name == "X-Region" && item.Value == "east");
+        Assert.Contains("JSON 正文 缺少变量 missingBody", editor.CurrentHttpDocumentCurlSnippet);
+        Assert.Contains("Header X-Other 缺少变量 missingHeader", editor.CurrentHttpDocumentCurlSnippet);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.False(editor.CopyRequestCodeCommand.CanExecute(null));
+        editor.CloseRequestCodeDialogCommand.Execute(null);
+        config.Headers.Last().IsEnabled = false;
+        config.RequestBody = "{}";
+        config.QueryParameters.Add(new() { Name = "mode", Value = "lite", ReplaceExisting = true });
+        Assert.False(editor.HasDocumentExampleError);
+        Assert.EndsWith("?mode=lite", editor.CurrentHttpDocumentUrl);
+        await editor.OpenRequestCodeDialogCommand.ExecuteAsync(null);
+        Assert.True(editor.CopyRequestCodeCommand.CanExecute(null));
+    }
+
+    [Theory]
+    [InlineData(200)]
+    [InlineData(401)]
+    public async Task Debug_ShouldShowPreviousTargetOnlyWhileRequestDiffersAndPreserveStatus(int status)
+    {
+        using var project = CreateViewModel(new FakeApiWorkspaceService());
+        project.Workspace.OpenHttpInterfaceWorkspaceCommand.Execute(null);
+        var tab = project.ActiveWorkspaceTab!;
+        tab.RequestUrl = "/regions";
+        var config = tab.ConfigTab;
+        config.AuthPanel!.SelectedMode = RequestAuthPanelViewModel.None;
+        config.SelectedBodyMode = BodyModes.RawJson;
+        config.RequestBody = """{"order":"B-20"}""";
+        var response = tab.ResponseSection;
+        response.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new()
+        {
+            StatusCode = status, Content = "B-20",
+            ActualRequest = new() { Method = "POST", Url = "https://dev.test/regions" }
+        }), tab.BuildSnapshot());
+        var title = response.CompletedNoticeTitle;
+        config.RequestName = "改名";
+        Assert.NotEqual("上次响应", title);
+        config.RequestBody = """{"order":"C-30"}""";
+        await WaitUntilAsync(() => response.CompletedNoticeTitle == "上次响应");
+        Assert.True(response.ShowCompletedResponseNotice);
+        Assert.Contains("https://dev.test/regions", response.CompletedNoticeText);
+        if (status == 401) Assert.Contains("401", response.CompletedNoticeText);
+        Assert.Equal("B-20", response.BodyText);
+        config.RequestBody = """{"order":"B-20"}""";
+        await WaitUntilAsync(() => response.CompletedNoticeTitle == title);
+        Assert.Equal(status == 401, response.ShowCompletedResponseNotice);
+        tab.RequestUrl = "/returns/void";
+        await WaitUntilAsync(() => response.CompletedNoticeTitle == "上次响应");
+        response.ApplyResult(ResultModel<ResponseSnapshotDto>.Success(new() { StatusCode = 200, Content = "new" }), tab.BuildSnapshot());
+        Assert.False(response.ShowCompletedResponseNotice);
+        Assert.Equal("new", response.BodyText);
+    }
+
+    [Theory]
     [InlineData(0, "API_Key", "old", "Headers")]
     [InlineData(2, "Cookie", "lang=en; api_key=old", "Cookie")]
     public async Task ExplicitAuthConflict_ShouldBlockDocumentAndAllCodeUntilDisabled(
@@ -48,7 +156,7 @@ public sealed partial class ProjectTabViewModelTests
         foreach (var code in Examples())
         {
             Assert.Equal(2, code.Split("API_KEY").Length);
-            Assert.Contains("theme=dark", code);
+            Assert.Contains("theme=CREDENTIAL", code);
         }
     }
 

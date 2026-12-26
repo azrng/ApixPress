@@ -19,7 +19,7 @@
                  Text="暂无实际请求数据。请求可能未发出，或这条记录未保存实发快照。" TextWrapping="Wrap" />
     </StackPanel>
 
-    <ScrollViewer Grid.Row="0"
+    <ScrollViewer x:Name="RequestScroll" Grid.Row="0"
                   IsVisible="{Binding HasActualRequest}"
                   HorizontalScrollBarVisibility="Disabled"
                   VerticalScrollBarVisibility="Auto">
@@ -102,7 +102,9 @@
                                 IsVisible="{Binding HasActualRequestBody}">
                   <ContentControl.ContentTemplate>
                     <DataTemplate x:DataType="vm:ResponseSectionViewModel">
-                      <views:ResponseBodyEditor Text="{Binding ActualRequestBodyText}" />
+                      <views:ResponseBodyEditor Text="{Binding ActualRequestBodyText}"
+                                                Loaded="OnBodyLoaded"
+                                                TextChanged="OnBodyLayoutChanged" />
                     </DataTemplate>
                   </ContentControl.ContentTemplate>
                 </ContentControl>

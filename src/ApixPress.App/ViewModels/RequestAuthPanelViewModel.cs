@@ -37,6 +37,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     public IAsyncRelayCommand OpenRootCommand { get; }
     internal long CredentialVersion { get; private set; }
     internal DateTime? InheritedAuthUpdatedAt { get; private set; }
+    internal IReadOnlyList<string> InheritedCredentialVariables { get; private set; } = [];
     internal string? InheritedMode { get; private set; }
 
     [ObservableProperty]
@@ -200,16 +201,22 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     {
         var request = ++_inheritanceRequest;
         InheritedMode = null;
+        InheritedCredentialVariables = [];
         InheritedAuthUpdatedAt = null;
         RootStatus = "正在读取接口根认证…";
         string status;
         string? mode = null;
         DateTime? updatedAt = null;
+        string[] credentialVariables = [];
         try
         {
             var settings = await ReadRootAsync(CancellationToken.None);
             updatedAt = settings.UpdatedAt;
             mode = settings.IsBearerEnabled ? RequestAuthDto.Bearer : settings.IsBasicEnabled ? RequestAuthDto.Basic : null;
+            // 示例只需要认证引用的变量名，避免把自定义名称的根凭据展开到其他字段。
+            var secret = settings.IsBearerEnabled ? settings.BearerToken : settings.IsBasicEnabled ? settings.BasicPassword : "";
+            credentialVariables = RequestExecutionService.VariableRegex().Matches(secret ?? "")
+                .Select(match => match.Groups[1].Value).ToArray();
             status = mode switch
             {
                 RequestAuthDto.Bearer => "接口根 · Bearer Token",
@@ -224,6 +231,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
 
         if (request == _inheritanceRequest)
         {
+            InheritedCredentialVariables = credentialVariables;
             InheritedMode = mode;
             InheritedAuthUpdatedAt = updatedAt;
             RootStatus = status;

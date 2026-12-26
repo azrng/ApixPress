@@ -197,7 +197,11 @@
             <StackPanel Spacing="{StaticResource Space.3}">
               <TextBlock Classes="SectionTitle"
                          Text="请求示例" />
-              <Border Classes="HttpDocumentPreviewCodeCard HttpDocumentCodeCardLow">
+              <TextBlock Classes="CaptionText" TextWrapping="Wrap"
+                         IsVisible="{Binding Editor.HasDocumentExampleError}"
+                         Text="{Binding Editor.CurrentHttpDocumentCurlSnippet}" />
+              <Border Classes="HttpDocumentPreviewCodeCard HttpDocumentCodeCardLow"
+                      IsVisible="{Binding !Editor.HasDocumentExampleError}">
                 <views:ResponseBodyEditor Text="{Binding Editor.CurrentHttpDocumentCurlSnippet}" />
               </Border>
             </StackPanel>

@@ -232,11 +232,11 @@
                   IsVisible="{Binding ResponseSection.ShowCompletedResponseNotice}">
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="{StaticResource Space.2}">
               <TextBlock Classes="HttpResponseNoticeTitle"
-                         Text="{Binding ResponseSection.ResponseNoticeTitle}" />
+                         Text="{Binding ResponseSection.CompletedNoticeTitle}" />
               <ScrollViewer Grid.Column="1" MaxHeight="64" VerticalAlignment="Center"
                             HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                 <SelectableTextBlock Classes="CaptionText HttpResponseNoticeText" TextWrapping="Wrap"
-                                     Text="{Binding ResponseSection.ResponseNoticeText}" />
+                                     Text="{Binding ResponseSection.CompletedNoticeText}" />
               </ScrollViewer>
               <Button Grid.Column="2" Classes="HttpResponseNoticeRetryButton"
                       Content="重试"

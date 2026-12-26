@@ -46,6 +46,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     private string _currentEditorBaseUrlCaption = string.Empty;
     private bool _hasResolvedRequestPreview;
     private string _resolvedRequestPreviewText = string.Empty;
+    private bool _hasDocumentExampleError;
+    public bool HasDocumentExampleError => _hasDocumentExampleError;
     private string _queryCountHint = string.Empty;
     private string _headerCountHint = string.Empty;
     private IReadOnlyList<RequestKeyValueDto> _documentQuery = [];
@@ -647,20 +649,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
     [NotifyCanExecuteChangedFor(nameof(CopyRequestCodeCommand))]
     private bool canCopyRequestCode = true;
 
-    private IReadOnlyDictionary<string, string> GetExampleVariables()
-    {
-        var variables = new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
-        if (ConfigTab.AuthPanel?.BuildSnapshot() is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "cookie" } auth)
-        {
-            // Cookie 只展开用于冲突检查，示例中的请求头保留原始模板。
-            var baseUrl = RequestExecutionService.ReplaceVariables(CurrentHttpInterfaceBaseUrl, variables);
-            if (baseUrl.Length > 0) variables["baseUrl"] = baseUrl;
-            var headers = ConfigTab.Headers.Where(item => item.IsEnabled)
-                .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value });
-            RequestAuthResolver.EnsureHeaderKeysAvailable(auth, headers, variables);
-        }
-        return variables;
-    }
+    private IReadOnlyDictionary<string, string> GetExampleVariables() =>
+        new Dictionary<string, string>(_workspaceContext.GetActiveVariables(), StringComparer.OrdinalIgnoreCase);
 
     private void RefreshRequestCodeDialogContent()
     {
@@ -668,11 +658,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         RequestCodeCopiedHint = string.Empty;
         try
         {
-            var variables = GetExampleVariables();
-            RequestCodeCurlCommand = ProjectHttpDocumentFormatter.BuildCurlSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
-            RequestCodeWgetCommand = ProjectHttpDocumentFormatter.BuildWgetSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
-            RequestCodePowerShellCommand = ProjectHttpDocumentFormatter.BuildPowerShellSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
-            RequestCodeCSharpCommand = ProjectHttpDocumentFormatter.BuildCSharpHttpClientSnippet(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
+            (RequestCodeCurlCommand, RequestCodeWgetCommand, RequestCodePowerShellCommand, RequestCodeCSharpCommand) =
+                ProjectHttpDocumentFormatter.BuildSnippets(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, GetExampleVariables());
             CanCopyRequestCode = true;
         }
         catch (Exception exception)
@@ -839,7 +826,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         SetComputedProperty(ref _hasHttpDocumentParameters, hasHttpDocumentParameters, nameof(HasHttpDocumentParameters));
         SetComputedProperty(ref _hasHttpDocumentHeaders, hasHttpDocumentHeaders, nameof(HasHttpDocumentHeaders));
         SetComputedProperty(ref _hasHttpDocumentRequestDetails, hasHttpDocumentRequestDetails, nameof(HasHttpDocumentRequestDetails));
-        SetComputedProperty(ref _showHttpDocumentRequestEmpty, !hasHttpDocumentRequestDetails, nameof(ShowHttpDocumentRequestEmpty));
+        SetComputedProperty(ref _hasDocumentExampleError, document?.Error.Length > 0, nameof(HasDocumentExampleError));
+        SetComputedProperty(ref _showHttpDocumentRequestEmpty, !hasHttpDocumentRequestDetails && !_hasDocumentExampleError, nameof(ShowHttpDocumentRequestEmpty));
         SetComputedProperty(ref _currentHttpDocumentBodyModeText, hasBody
             ? (configTab.SelectedBodyModeOption?.DisplayName ?? configTab.SelectedBodyMode)
             : "无", nameof(CurrentHttpDocumentBodyModeText));
@@ -848,8 +836,9 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         // 发送期间调试区仍保留上次结果，文档等本次完成或取消后再判断是否匹配。
         var pending = responseSection.IsLoading || responseSection.IsReadingBody;
         var matches = !pending && responseSection.HasResponse
-            && (!_isHttpDocumentPreviewMode || workspace is not null
-                && responseSection.CompletedRequest?.Matches(workspace, _workspaceContext.GetEnvironment()) == true);
+            && workspace is not null
+            && responseSection.CompletedRequest?.Matches(workspace, _workspaceContext.GetEnvironment()) == true;
+        responseSection.SetRequestChanged(!pending && responseSection.HasResponse && !matches);
         SetComputedProperty(ref _hasMatchingDocumentResponse, matches, nameof(HasMatchingDocumentResponse));
         var status = pending ? "等待响应"
             : matches ? ResolveCurrentResponseValidationResultText(responseSection)
@@ -907,19 +896,8 @@ public partial class ProjectRequestEditorViewModel : ViewModelBase, IDialogConte
         return _isQuickRequestEditor ? "完整地址" : string.Empty;
     }
 
-    private HttpDocumentRequest ResolveDocumentRequest()
-    {
-        try
-        {
-            var variables = GetExampleVariables();
-            return ProjectHttpDocumentFormatter.BuildDocumentRequest(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, variables);
-        }
-        catch (Exception exception)
-        {
-            var error = $"请求示例生成失败：{exception.Message}";
-            return new HttpDocumentRequest(error, [], [], error, false);
-        }
-    }
+    private HttpDocumentRequest ResolveDocumentRequest() =>
+        ProjectHttpDocumentFormatter.BuildDocumentRequest(SelectedMethod, RequestUrl, CurrentHttpInterfaceBaseUrl, ConfigTab, GetExampleVariables());
 
     private static string ResolveCurrentResponseValidationResultText(ResponseSectionViewModel responseSection)
     {

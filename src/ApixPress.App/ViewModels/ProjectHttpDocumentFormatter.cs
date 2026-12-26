@@ -6,7 +6,7 @@ using ApixPress.App.Services.Implementations;
 namespace ApixPress.App.ViewModels;
 
 internal sealed record HttpDocumentRequest(string Url, IReadOnlyList<RequestKeyValueDto> Query,
-    IReadOnlyList<RequestKeyValueDto> Headers, string Curl, bool HasBody);
+    IReadOnlyList<RequestKeyValueDto> Headers, string Curl, bool HasBody, string Error);
 
 public static class ProjectHttpDocumentFormatter
 {
@@ -24,7 +24,10 @@ public static class ProjectHttpDocumentFormatter
         IEnumerable<RequestParameterItemViewModel> pathParameters,
         IEnumerable<RequestParameterItemViewModel> queryParameters)
     {
-        return BuildUrlCore(requestUrl, currentBaseUrl, pathParameters, queryParameters, showBaseUrlHint: true);
+        var variables = new RequestExampleVariables(null, currentBaseUrl);
+        var url = BuildUrlCore(requestUrl, currentBaseUrl, pathParameters, queryParameters, variables, showBaseUrlHint: true);
+        variables.ThrowIfInvalid();
+        return url;
     }
 
     private static string BuildUrlCore(
@@ -32,42 +35,19 @@ public static class ProjectHttpDocumentFormatter
         string currentBaseUrl,
         IEnumerable<RequestParameterItemViewModel> pathParameters,
         IEnumerable<RequestParameterItemViewModel> queryParameters,
-        bool showBaseUrlHint,
-        IReadOnlyDictionary<string, string>? variables = null, string? credentialVariable = null)
+        RequestExampleVariables variables,
+        bool showBaseUrlHint = false)
     {
         // 先展开再判断地址类型，避免给环境变量中的完整 URL 再拼一个主机。
-        string Expand(string input, bool allowBaseUrl = true)
-        {
-            return RequestExecutionService.VariableRegex().Replace(input, match =>
-            {
-                var key = match.Groups[1].Value;
-                if (allowBaseUrl && key.Equals("baseUrl", StringComparison.OrdinalIgnoreCase)
-                    && !string.IsNullOrWhiteSpace(currentBaseUrl))
-                    return ResolvePrefix();
-                if (variables is null || !variables.TryGetValue(key, out var value))
-                    throw new InvalidOperationException($"当前环境缺少变量 {key}，请补充后再生成示例。");
-                if (RequestExecutionService.IsCredentialName(key) || key.Equals(credentialVariable, StringComparison.OrdinalIgnoreCase))
-                    return "CREDENTIAL";
-                return value;
-            });
-        }
-
-        string ResolvePrefix()
-        {
-            var prefix = Expand(currentBaseUrl, allowBaseUrl: false);
-            if (EnvironmentBaseUrl.GetAddressError(prefix) is { Length: > 0 } error)
-                throw new InvalidOperationException(error);
-            return prefix;
-        }
-
-        var path = RequestExecutionService.WithoutFragment(Expand(RequestExecutionService.WithoutFragment(requestUrl.Trim())));
+        var template = RequestExecutionService.WithoutFragment(requestUrl.Trim());
+        var path = RequestExecutionService.WithoutFragment(variables.Expand(template, "请求地址", deferMissing: true));
         var url = RequestPathParameterTemplate.ReplaceValues(path,
             pathParameters.Select(item => (item.Name, (string?)(RequestExecutionService.IsCredentialName(item.Name)
-                ? "CREDENTIAL" : item.Value))), value => Expand(value));
+                ? "CREDENTIAL" : item.Value))), value => variables.Expand(value, "路径参数"));
         if (!Uri.TryCreate(url, UriKind.Absolute, out _))
         {
             if (!string.IsNullOrWhiteSpace(currentBaseUrl))
-                url = $"{ResolvePrefix().TrimEnd('/')}/{url.TrimStart('/')}";
+                url = $"{variables.Prefix().TrimEnd('/')}/{url.TrimStart('/')}";
             else if (showBaseUrlHint)
                 url = $"未配置 BaseUrl {(url.Length == 0 ? "/ 未填写路径" : url)}";
         }
@@ -75,7 +55,8 @@ public static class ProjectHttpDocumentFormatter
         // Query 表格只在合并时编码一次，URL 自带项保留原始编码。
         url = RequestExecutionService.MergeQuery(url, queryParameters
             .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
-            .Select(item => (item.Name, Expand(item.Value), item.ReplaceExisting)));
+            .Select(item => (item.Name, variables.Expand(item.Value, $"Query {item.Name}"), item.ReplaceExisting)));
+        variables.CheckMergedUrl(url);
         return MaskUrlCredentials(url);
     }
 
@@ -99,6 +80,15 @@ public static class ProjectHttpDocumentFormatter
         return url[..(queryStart + 1)] + string.Join('&', pairs);
     }
 
+    // 各种语言只负责转义和输出，共用一份已解析请求，避免各自处理变量、认证与表单。
+    internal static (string Curl, string Wget, string PowerShell, string CSharp) BuildSnippets(
+        string method, string url, string baseUrl, RequestConfigTabViewModel config, IReadOnlyDictionary<string, string> variables)
+    {
+        var example = ResolveExample(url, baseUrl, config, variables);
+        return (BuildCurl(method, example), BuildWget(method, example),
+            BuildPowerShell(method, example), BuildCSharp(method, example));
+    }
+
     public static string BuildCurlSnippet(
         string method,
         string requestUrl,
@@ -106,28 +96,25 @@ public static class ProjectHttpDocumentFormatter
         RequestConfigTabViewModel configTab,
         IReadOnlyDictionary<string, string>? variables = null)
     {
-        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab, variables);
-
-        return BuildCurl(method, resolvedUrl, configTab, ResolveSnippetHeaders(configTab));
+        return BuildCurl(method, ResolveExample(requestUrl, currentBaseUrl, configTab, variables));
     }
 
-    private static string BuildCurl(string method, string resolvedUrl, RequestConfigTabViewModel configTab,
-        IEnumerable<RequestKeyValueDto> headers)
+    private static string BuildCurl(string method, Example example)
     {
-        var builder = StartCurlSnippet(method, resolvedUrl, headers
+        var builder = StartCurlSnippet(method, example.Url, example.Headers
             .Select(header => (header.Name.Trim(), (header.Value ?? string.Empty).Trim())));
 
         // multipart 用 -F 表达（文件字段带 @ 路径）；Binary 用 --data-binary 携带文件
-        if (configTab.SelectedBodyMode == BodyModes.FormData)
+        if (example.BodyMode == BodyModes.FormData)
         {
-            foreach (var field in configTab.FormFields.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+            foreach (var field in example.FormFields)
             {
                 if (field.FieldType == FormFieldTypes.File)
                 {
                     foreach (var file in field.Files)
                     {
                         builder.Append(" \\\n  --form \"")
-                            .Append(EscapeShellDoubleQuotedValue(field.Name.Trim()))
+                            .Append(EscapeShellDoubleQuotedValue(field.Name))
                             .Append("=@")
                             .Append(EscapeShellDoubleQuotedValue(file.Path))
                             .Append('"');
@@ -137,9 +124,9 @@ public static class ProjectHttpDocumentFormatter
                 {
                     // --form 会解析 @、< 和分号选项，文本字段使用原样发送模式。
                     builder.Append(" \\\n  --form-string \"")
-                        .Append(EscapeShellDoubleQuotedValue(field.Name.Trim()))
+                        .Append(EscapeShellDoubleQuotedValue(field.Name))
                         .Append('=')
-                        .Append(EscapeShellDoubleQuotedValue(field.Value ?? string.Empty))
+                        .Append(EscapeShellDoubleQuotedValue(field.Value))
                         .Append('"');
                 }
             }
@@ -147,15 +134,15 @@ public static class ProjectHttpDocumentFormatter
             return builder.ToString();
         }
 
-        if (configTab.SelectedBodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(configTab.RequestBody))
+        if (example.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(example.RequestBody))
         {
             builder.Append(" \\\n  --data-binary \"@")
-                .Append(EscapeShellDoubleQuotedValue(configTab.RequestBody.Trim()))
+                .Append(EscapeShellDoubleQuotedValue(example.RequestBody.Trim()))
                 .Append('"');
             return builder.ToString();
         }
 
-        var bodyContent = ResolveBodyContent(configTab);
+        var bodyContent = ResolveBodyContent(example);
         if (!string.IsNullOrWhiteSpace(bodyContent))
         {
             builder.Append(" \\\n  --data-raw \"")
@@ -203,13 +190,17 @@ public static class ProjectHttpDocumentFormatter
         RequestConfigTabViewModel configTab,
         IReadOnlyDictionary<string, string>? variables = null)
     {
-        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab, variables);
+        return BuildWget(method, ResolveExample(requestUrl, currentBaseUrl, configTab, variables));
+    }
+
+    private static string BuildWget(string method, Example example)
+    {
         var builder = new StringBuilder();
         builder.Append("wget --method=")
             .Append(method)
             .Append(" \\\n  -O -");
 
-        foreach (var header in ResolveSnippetHeaders(configTab))
+        foreach (var header in example.Headers)
         {
             builder.Append(" \\\n  --header=\"")
                 .Append(EscapeShellDoubleQuotedValue(header.Name.Trim()))
@@ -219,27 +210,26 @@ public static class ProjectHttpDocumentFormatter
         }
 
         // wget 无内建 multipart 表达：含文件字段时给出可读提示而非误导性代码；Binary 走 --body-file
-        if (configTab.SelectedBodyMode == BodyModes.FormData
-            && configTab.FormFields.Any(item => item.IsEnabled
-                && item.FieldType == FormFieldTypes.File
+        if (example.BodyMode == BodyModes.FormData
+            && example.FormFields.Any(item => item.FieldType == FormFieldTypes.File
                 && item.Files.Count > 0))
         {
             builder.Append(" \\\n  # wget 不支持 multipart 文件上传，请改用 curl 生成的命令");
             builder.Append(" \\\n  \"")
-                .Append(EscapeShellDoubleQuotedValue(resolvedUrl))
+                .Append(EscapeShellDoubleQuotedValue(example.Url))
                 .Append('"');
             return builder.ToString();
         }
 
-        if (configTab.SelectedBodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(configTab.RequestBody))
+        if (example.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(example.RequestBody))
         {
             builder.Append(" \\\n  --body-file=\"")
-                .Append(EscapeShellDoubleQuotedValue(configTab.RequestBody.Trim()))
+                .Append(EscapeShellDoubleQuotedValue(example.RequestBody.Trim()))
                 .Append('"');
         }
         else
         {
-            var bodyContent = ResolveBodyContent(configTab);
+            var bodyContent = ResolveBodyContent(example);
             if (!string.IsNullOrWhiteSpace(bodyContent))
             {
                 builder.Append(" \\\n  --body-data=\"")
@@ -249,7 +239,7 @@ public static class ProjectHttpDocumentFormatter
         }
 
         builder.Append(" \\\n  \"")
-            .Append(EscapeShellDoubleQuotedValue(resolvedUrl))
+            .Append(EscapeShellDoubleQuotedValue(example.Url))
             .Append('"');
 
         return builder.ToString();
@@ -262,8 +252,12 @@ public static class ProjectHttpDocumentFormatter
         RequestConfigTabViewModel configTab,
         IReadOnlyDictionary<string, string>? variables = null)
     {
-        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab, variables);
-        var headers = ResolveSnippetHeaders(configTab);
+        return BuildPowerShell(method, ResolveExample(requestUrl, currentBaseUrl, configTab, variables));
+    }
+
+    private static string BuildPowerShell(string method, Example example)
+    {
+        var headers = example.Headers;
         var builder = new StringBuilder();
 
         if (headers.Count > 0)
@@ -285,13 +279,13 @@ public static class ProjectHttpDocumentFormatter
             builder.AppendLine("}");
         }
 
-        var hasForm = configTab.SelectedBodyMode == BodyModes.FormData && AppendPowerShellForm(builder, configTab);
+        var hasForm = example.BodyMode == BodyModes.FormData && AppendPowerShellForm(builder, example);
         builder.Append("Invoke-WebRequest `\n")
             .Append("  -Method ")
             .Append(method)
             .Append(" `\n")
             .Append("  -Uri \"")
-            .Append(EscapePowerShellDoubleQuotedValue(resolvedUrl))
+            .Append(EscapePowerShellDoubleQuotedValue(example.Url))
             .Append('"');
 
         if (headers.Count > 0)
@@ -305,15 +299,15 @@ public static class ProjectHttpDocumentFormatter
             return builder.ToString();
         }
 
-        if (configTab.SelectedBodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(configTab.RequestBody))
+        if (example.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(example.RequestBody))
         {
             builder.Append(" `\n  -InFile \"")
-                .Append(EscapePowerShellDoubleQuotedValue(configTab.RequestBody.Trim()))
+                .Append(EscapePowerShellDoubleQuotedValue(example.RequestBody.Trim()))
                 .Append('"');
             return builder.ToString();
         }
 
-        var bodyContent = ResolveBodyContent(configTab);
+        var bodyContent = ResolveBodyContent(example);
         if (!string.IsNullOrWhiteSpace(bodyContent))
         {
             builder.Append(" `\n  -Body \"")
@@ -324,13 +318,13 @@ public static class ProjectHttpDocumentFormatter
         return builder.ToString();
     }
 
-    private static bool AppendPowerShellForm(StringBuilder builder, RequestConfigTabViewModel configTab)
+    private static bool AppendPowerShellForm(StringBuilder builder, Example example)
     {
         // -Form 对集合逐项发送。按原键名分组，保留同名文本和多文件的顺序，避免哈希表重复声明键。
         var entries = new List<(string Name, string Value)>();
-        foreach (var field in configTab.FormFields.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+        foreach (var field in example.FormFields)
         {
-            var name = field.Name.Trim();
+            var name = field.Name;
             if (field.FieldType == FormFieldTypes.File)
             {
                 foreach (var file in field.Files)
@@ -338,7 +332,7 @@ public static class ProjectHttpDocumentFormatter
             }
             else
             {
-                entries.Add((name, $"\"{EscapePowerShellDoubleQuotedValue(field.Value ?? string.Empty)}\""));
+                entries.Add((name, $"\"{EscapePowerShellDoubleQuotedValue(field.Value)}\""));
             }
         }
         if (entries.Count == 0) return false;
@@ -360,7 +354,11 @@ public static class ProjectHttpDocumentFormatter
         RequestConfigTabViewModel configTab,
         IReadOnlyDictionary<string, string>? variables = null)
     {
-        var resolvedUrl = ResolveSnippetUrl(requestUrl, currentBaseUrl, configTab, variables);
+        return BuildCSharp(method, ResolveExample(requestUrl, currentBaseUrl, configTab, variables));
+    }
+
+    private static string BuildCSharp(string method, Example example)
+    {
         var builder = new StringBuilder();
         builder.AppendLine("using System.Collections.Generic;");
         builder.AppendLine("using System.IO;");
@@ -371,16 +369,16 @@ public static class ProjectHttpDocumentFormatter
         builder.Append("using var request = new HttpRequestMessage(HttpMethod.")
             .Append(ToHttpMethodProperty(method))
             .Append(", \"")
-            .Append(EscapeCSharpString(resolvedUrl))
+            .Append(EscapeCSharpString(example.Url))
             .AppendLine("\");");
 
-        AppendCSharpContent(builder, configTab);
+        AppendCSharpContent(builder, example);
 
-        foreach (var header in ResolveSnippetHeaders(configTab))
+        foreach (var header in example.Headers)
         {
             if (string.Equals(header.Name.Trim(), "Content-Type", StringComparison.OrdinalIgnoreCase))
             {
-                if (configTab.SelectedBodyMode != BodyModes.FormData && !string.IsNullOrWhiteSpace(header.Value))
+                if (example.BodyMode != BodyModes.FormData && !string.IsNullOrWhiteSpace(header.Value))
                 {
                     builder.AppendLine("if (request.Content != null)");
                     builder.AppendLine("{");
@@ -412,31 +410,42 @@ public static class ProjectHttpDocumentFormatter
         return builder.ToString().TrimEnd();
     }
 
-    public static string ResolveBodyContent(RequestConfigTabViewModel configTab)
+    // 单独读取正文时不解析无关的 URL、请求头或认证配置。
+    public static string ResolveBodyContent(RequestConfigTabViewModel configTab) => configTab.SelectedBodyMode switch
+    {
+        BodyModes.FormData or BodyModes.FormUrlEncoded => EncodeFields(configTab.FormFields
+            .Where(item => item.IsEnabled && !item.IsFileField && !string.IsNullOrWhiteSpace(item.Name))
+            .Select(item => (item.Name, item.Value))),
+        BodyModes.RawText or BodyModes.RawJson or BodyModes.RawXml => configTab.RequestBody,
+        _ => string.Empty
+    };
+
+    private static string EncodeFields(IEnumerable<(string Name, string Value)> fields) =>
+        string.Join("&", fields.Select(item => $"{Uri.EscapeDataString(item.Name)}={Uri.EscapeDataString(item.Value)}"));
+
+    private static string ResolveBodyContent(Example example)
     {
         // Binary 的请求体是文件路径，正文口径由各生成器以文件参数单独表达，不作为文本正文返回
-        if (configTab.SelectedBodyMode is BodyModes.Binary)
+        if (example.BodyMode is BodyModes.Binary)
         {
             return string.Empty;
         }
 
-        if (configTab.SelectedBodyMode is BodyModes.FormData or BodyModes.FormUrlEncoded)
+        if (example.BodyMode is BodyModes.FormData or BodyModes.FormUrlEncoded)
         {
-            return string.Join("&", configTab.FormFields
-                .Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name) && item.FieldType != FormFieldTypes.File)
-                .Select(item =>
-                    $"{Uri.EscapeDataString(item.Name.Trim())}={Uri.EscapeDataString(item.Value ?? string.Empty)}"));
+            return EncodeFields(example.FormFields.Where(item => item.FieldType != FormFieldTypes.File)
+                .Select(item => (item.Name, item.Value)));
         }
 
-        return configTab.HasBodyContent ? configTab.RequestBody : string.Empty;
+        return example.RequestBody;
     }
 
     internal static HttpDocumentRequest BuildDocumentRequest(string method, string requestUrl,
         string currentBaseUrl, RequestConfigTabViewModel config, IReadOnlyDictionary<string, string>? variables = null)
     {
         // 先按实发顺序合并，表格从合并结果读取，保留 URL 重复项及被替换项的实际顺序。
-        var url = BuildUrlCore(requestUrl, currentBaseUrl, config.PathParameters, config.QueryParameters, showBaseUrlHint: false,
-            variables, config.AuthPanel?.BuildSnapshot()?.CredentialVariable);
+        var example = ResolveExample(requestUrl, currentBaseUrl, config, variables, document: true);
+        var url = example.Url;
         var query = new List<RequestKeyValueDto>();
         var address = url.Split('#', 2)[0];
         var start = address.IndexOf('?');
@@ -453,62 +462,100 @@ public static class ProjectHttpDocumentFormatter
             }
         }
 
-        if (config.AuthPanel?.BuildSnapshot() is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 } auth)
-        {
-            RequestAuthResolver.EnsureQueryKeyAvailable(url, auth.ApiKeyName);
-            url = RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, "***");
-            query.Add(new RequestKeyValueDto { Name = auth.ApiKeyName, Value = "***", Description = "Auth · API Key" });
-        }
+        if (example.QueryAuthApplied)
+            query[^1] = new RequestKeyValueDto { Name = query[^1].Name, Value = "***", Description = "Auth · API Key" };
 
-        var headers = ResolveSnippetHeaders(config, document: true);
-        var hasBody = config.SelectedBodyMode is BodyModes.FormData or BodyModes.FormUrlEncoded
-            ? config.FormFields.Any(field => field.IsEnabled && !string.IsNullOrWhiteSpace(field.Name)
-                && (!field.IsFileField || config.SelectedBodyMode == BodyModes.FormData && field.Files.Count > 0))
-            : config.HasBodyContent && !string.IsNullOrWhiteSpace(config.RequestBody);
         var displayUrl = string.IsNullOrWhiteSpace(currentBaseUrl) && !Uri.TryCreate(url, UriKind.Absolute, out _)
             ? $"未配置 BaseUrl {(url.Length == 0 ? "/ 未填写路径" : url)}" : url;
-        return new HttpDocumentRequest(displayUrl, query, headers, BuildCurl(method, url, config, headers), hasBody);
+        var curl = example.Error.Length > 0 ? $"请求示例生成失败：{example.Error}" : BuildCurl(method, example);
+        return new HttpDocumentRequest(displayUrl, query, example.Headers, curl, example.HasBody, example.Error);
     }
 
-    private static string ResolveSnippetUrl(
-        string requestUrl,
-        string currentBaseUrl,
-        RequestConfigTabViewModel configTab,
-        IReadOnlyDictionary<string, string>? variables)
+    private sealed record ExampleField(string Name, string Value, string FieldType, IReadOnlyList<FormFieldFileViewModel> Files);
+    private sealed record Example(string Url, List<RequestKeyValueDto> Headers, string BodyMode, string RequestBody,
+        List<ExampleField> FormFields, bool QueryAuthApplied, string Error)
     {
-        var auth = configTab.AuthPanel?.BuildSnapshot();
-        var url = BuildUrlCore(requestUrl, currentBaseUrl, configTab.PathParameters, configTab.QueryParameters, showBaseUrlHint: false,
-            variables, auth?.CredentialVariable);
-        if (auth is not { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 })
-            return url;
-
-        RequestAuthResolver.EnsureQueryKeyAvailable(url, auth.ApiKeyName);
-        return RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, "API_KEY");
+        public bool HasBody => FormFields.Count > 0 || !string.IsNullOrWhiteSpace(RequestBody);
     }
 
-    private static List<RequestKeyValueDto> ResolveSnippetHeaders(RequestConfigTabViewModel configTab, bool document = false)
+    private static Example ResolveExample(string requestUrl, string currentBaseUrl, RequestConfigTabViewModel config,
+        IReadOnlyDictionary<string, string>? variables, bool document = false)
     {
-        var headers = configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name))
-            .Select(item => new RequestKeyValueDto { Name = item.Name, Value = item.Value }).ToList();
-        var panel = configTab.AuthPanel;
-        var auth = panel?.BuildSnapshot();
-        RequestAuthResolver.EnsureHeaderKeysAvailable(auth, headers);
-
-        // 文本正文由工作台按 UTF-8 发送。只保留最后一个有效的显式类型，避免 curl 把 JSON 当表单解析。
-        var contentType = headers.LastOrDefault(header => IsContentType(header) && !string.IsNullOrWhiteSpace(header.Value));
-        headers.RemoveAll(IsContentType);
-        if (configTab.SelectedBodyMode is BodyModes.RawJson or BodyModes.RawXml or BodyModes.RawText
-            && !string.IsNullOrWhiteSpace(configTab.RequestBody))
+        var context = new RequestExampleVariables(variables, currentBaseUrl, config.AuthPanel);
+        var url = BuildUrlCore(requestUrl, currentBaseUrl, config.PathParameters, config.QueryParameters, context);
+        var queryAuthApplied = false;
+        if (context.Auth is { Mode: RequestAuthDto.ApiKey, ApiKeyLocation: "query", ApiKeyName.Length: > 0 } auth)
         {
-            headers.Add(contentType ?? new RequestKeyValueDto
+            try
             {
-                Name = "Content-Type",
-                Value = $"{TextMediaType(configTab.SelectedBodyMode)}; charset=utf-8"
-            });
+                RequestAuthResolver.EnsureQueryKeyAvailable(url, auth.ApiKeyName);
+                url = RequestAuthResolver.AppendQuery(url, auth.ApiKeyName, document ? "***" : "API_KEY");
+                queryAuthApplied = true;
+            }
+            catch (RequestAuthValidationException error)
+            {
+                context.Report(error.Message);
+            }
         }
-        else if (contentType is not null && configTab.SelectedBodyMode is BodyModes.Binary or BodyModes.FormUrlEncoded)
+
+        var mode = config.SelectedBodyMode;
+        var body = mode switch
         {
-            headers.Add(contentType);
+            BodyModes.RawText or BodyModes.RawJson or BodyModes.RawXml => context.Body(mode, config.RequestBody),
+            BodyModes.Binary => config.RequestBody,
+            _ => string.Empty
+        };
+        var fields = new List<ExampleField>();
+        if (mode is BodyModes.FormData or BodyModes.FormUrlEncoded)
+        {
+            foreach (var field in config.FormFields.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+            {
+                // multipart 字段名及文件路径按实发保留，只有 URL 编码表单需要展开字段名。
+                if (field.IsFileField && (mode != BodyModes.FormData || field.Files.Count == 0)) continue;
+                var name = mode == BodyModes.FormUrlEncoded ? context.Expand(field.Name, "表单字段名") : field.Name;
+                var value = field.IsFileField ? string.Empty : RequestExecutionService.IsCredentialName(name)
+                    ? "CREDENTIAL" : context.Expand(field.Value, $"表单 {field.Name}");
+                fields.Add(new ExampleField(name, value, field.FieldType, field.Files));
+            }
+        }
+
+        var headers = ResolveSnippetHeaders(config, context, body, document);
+        if (!document)
+            context.ThrowIfInvalid();
+        return new Example(url, headers, mode, body, fields, queryAuthApplied, context.Error);
+    }
+
+    private static List<RequestKeyValueDto> ResolveSnippetHeaders(RequestConfigTabViewModel configTab,
+        RequestExampleVariables context, string body, bool document)
+    {
+        var panel = configTab.AuthPanel;
+        var auth = context.Auth;
+        var manual = configTab.Headers.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name));
+        var headers = manual.Where(item => !string.Equals(item.Name.Trim(), "Content-Type", StringComparison.OrdinalIgnoreCase))
+            .Select(item => new RequestKeyValueDto { Name = item.Name, Value = context.Header(item.Name, item.Value) }).ToList();
+
+        // 只展开最终会发送的 Content-Type，前面的同名行已被覆盖，multipart 会自动带上分隔符。
+        var modeName = configTab.SelectedBodyMode;
+        var raw = modeName is BodyModes.RawJson or BodyModes.RawXml or BodyModes.RawText;
+        if ((raw && !string.IsNullOrWhiteSpace(body)) || modeName is BodyModes.Binary or BodyModes.FormUrlEncoded)
+        {
+            var contentType = manual.Reverse().Where(item => item.Name.Trim().Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                .Select(item => new RequestKeyValueDto { Name = item.Name, Value = context.Expand(item.Value, "Header Content-Type") })
+                .FirstOrDefault(item => !string.IsNullOrWhiteSpace(item.Value));
+            if (contentType is not null)
+                headers.Add(contentType);
+            else if (raw)
+                headers.Add(new RequestKeyValueDto { Name = "Content-Type", Value = $"{TextMediaType(modeName)}; charset=utf-8" });
+        }
+
+        try
+        {
+            context.ValidateHeaderKeys(manual);
+        }
+        catch (RequestAuthValidationException error)
+        {
+            context.Report(error.Message);
+            return headers;
         }
 
         var mode = auth?.Mode == RequestAuthDto.Inherit ? panel?.InheritedMode : auth?.Mode;
@@ -546,9 +593,6 @@ public static class ProjectHttpDocumentFormatter
         return headers;
     }
 
-    private static bool IsContentType(RequestKeyValueDto header) =>
-        string.Equals(header.Name.Trim(), "Content-Type", StringComparison.OrdinalIgnoreCase);
-
     private static string TextMediaType(string mode) => mode switch
     {
         BodyModes.RawJson => "application/json",
@@ -571,32 +615,32 @@ public static class ProjectHttpDocumentFormatter
             .Replace("$", "`$", StringComparison.Ordinal);
     }
 
-    private static void AppendCSharpContent(StringBuilder builder, RequestConfigTabViewModel configTab)
+    private static void AppendCSharpContent(StringBuilder builder, Example example)
     {
         // Binary 模式：请求体是文件流而非文本（路径经 EscapeCSharpString 翻倍反斜杠，须放普通字符串而非 verbatim）
-        if (configTab.SelectedBodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(configTab.RequestBody))
+        if (example.BodyMode == BodyModes.Binary && !string.IsNullOrWhiteSpace(example.RequestBody))
         {
             builder.Append("request.Content = new StreamContent(File.OpenRead(\"")
-                .Append(EscapeCSharpString(configTab.RequestBody.Trim()))
+                .Append(EscapeCSharpString(example.RequestBody.Trim()))
                 .AppendLine("\"));");
             builder.AppendLine("request.Content.Headers.TryAddWithoutValidation(\"Content-Type\", \"application/octet-stream\");");
             return;
         }
 
-        if (configTab.SelectedBodyMode is BodyModes.FormUrlEncoded)
+        if (example.BodyMode is BodyModes.FormUrlEncoded)
         {
-            if (!configTab.FormFields.Any(item => item.IsEnabled && item.FieldType != FormFieldTypes.File && !string.IsNullOrWhiteSpace(item.Name)))
+            if (example.FormFields.Count == 0)
             {
                 return;
             }
             builder.AppendLine("request.Content = new FormUrlEncodedContent(new List<KeyValuePair<string, string>>");
             builder.AppendLine("{");
-            foreach (var field in configTab.FormFields.Where(item => item.IsEnabled && item.FieldType != FormFieldTypes.File && !string.IsNullOrWhiteSpace(item.Name)))
+            foreach (var field in example.FormFields)
             {
                 builder.Append("    new(\"")
-                    .Append(EscapeCSharpString(field.Name.Trim()))
+                    .Append(EscapeCSharpString(field.Name))
                     .Append("\", \"")
-                    .Append(EscapeCSharpString(field.Value ?? string.Empty))
+                    .Append(EscapeCSharpString(field.Value))
                     .AppendLine("\"),");
             }
 
@@ -604,14 +648,14 @@ public static class ProjectHttpDocumentFormatter
             return;
         }
 
-        if (configTab.SelectedBodyMode is BodyModes.FormData)
+        if (example.BodyMode is BodyModes.FormData)
         {
-            if (!configTab.FormFields.Any(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+            if (example.FormFields.Count == 0)
             {
                 return;
             }
             builder.AppendLine("var formData = new MultipartFormDataContent();");
-            foreach (var field in configTab.FormFields.Where(item => item.IsEnabled && !string.IsNullOrWhiteSpace(item.Name)))
+            foreach (var field in example.FormFields)
             {
                 if (field.FieldType == FormFieldTypes.File)
                 {
@@ -621,7 +665,7 @@ public static class ProjectHttpDocumentFormatter
                         builder.Append("formData.Add(new StreamContent(File.OpenRead(\"")
                             .Append(EscapeCSharpString(file.Path))
                             .Append("\")), \"")
-                            .Append(EscapeCSharpString(field.Name.Trim()))
+                            .Append(EscapeCSharpString(field.Name))
                             .Append("\", \"")
                             .Append(EscapeCSharpString(file.Name))
                             .AppendLine("\");");
@@ -630,9 +674,9 @@ public static class ProjectHttpDocumentFormatter
                 else
                 {
                     builder.Append("formData.Add(new StringContent(\"")
-                        .Append(EscapeCSharpString(field.Value ?? string.Empty))
+                        .Append(EscapeCSharpString(field.Value))
                         .Append("\"), \"")
-                        .Append(EscapeCSharpString(field.Name.Trim()))
+                        .Append(EscapeCSharpString(field.Name))
                         .AppendLine("\");");
                 }
             }
@@ -641,13 +685,13 @@ public static class ProjectHttpDocumentFormatter
             return;
         }
 
-        var bodyContent = ResolveBodyContent(configTab);
+        var bodyContent = ResolveBodyContent(example);
         if (string.IsNullOrWhiteSpace(bodyContent))
         {
             return;
         }
 
-        var mediaType = TextMediaType(configTab.SelectedBodyMode);
+        var mediaType = TextMediaType(example.BodyMode);
 
         builder.Append("request.Content = new StringContent(\"")
             .Append(EscapeCSharpString(bodyContent))
