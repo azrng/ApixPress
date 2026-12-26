@@ -33,13 +33,13 @@ Params  Query  Body  Headers  Auth    Params  Query  Body  Headers  Auth
 
 选择 API Key 后                        选择 Bearer Token 后
 认证方式  [API Key           ▾]        认证方式  [Bearer Token    ▾]
-键名      [X-API-Key           ]       Token     [{{access_token}} ] [显隐]
+键名      [X-API-Key           ]       Token     [{{access_token}}        ]
 位置      [Header            ▾]                  当前环境缺少变量 access_token
 键值      [{{api_key}}         ] [显隐]
 ```
 
 - 根认证加载中显示「正在读取接口根认证」，加载完成后展示来源和方式。无根认证时显示「接口根未配置认证」。
-- Basic 按用户名、密码排列。无自动认证时只保留方式选择。Bearer Token 默认可见，Basic 密码和 API Key 键值默认隐藏。「显示」复选框提供可读名称与键盘焦点。保存当前请求后保留手动隐藏 Token 的选择。临时凭据首次输入时提示保存边界。
+- Basic 按用户名、密码排列。无自动认证时只保留方式选择。Bearer Token 使用整行明文输入框。仅 Basic 密码和 API Key 键值提供「显示」复选框，默认隐藏内容，复选框提供可读名称与键盘焦点。临时凭据首次输入时提示保存边界。
 - 请求认证失败时切到 Auth 并聚焦首个出错字段。冲突提示指明 Headers、URL、Query 或 Cookie 的对应项。发送中应用现有编辑锁定，取消沿用工作台入口。
 
 ## 发送与保存

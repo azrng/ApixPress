@@ -1857,29 +1857,30 @@ public sealed partial class ProjectTabViewModelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void RequestAuth_ShouldRevealOnlyBearerByDefaultAndKeepItHiddenOnSave(bool isHttpInterface)
+    public void RequestAuth_ShouldOnlyOfferVisibilityToggleForBasicAndApiKey(bool isHttpInterface)
     {
         var panel = new RequestAuthPanelViewModel(
             new FakeProjectHttpSettingsService(), "project-1", () => Task.CompletedTask, isHttpInterface);
 
         panel.SelectedMode = RequestAuthPanelViewModel.Bearer;
-        Assert.True(panel.ShowCredential);
+        Assert.False(panel.CanToggleCredentialVisibility);
         panel.Credential = "temporary-token";
-        panel.ShowCredential = false;
         var snapshot = panel.BuildSnapshot();
         Assert.Null(snapshot.CredentialVariable);
         panel.ApplySnapshot(snapshot, isHttpInterface, keepTemporaryCredential: true);
-        Assert.False(panel.ShowCredential);
+        Assert.False(panel.CanToggleCredentialVisibility);
         Assert.Equal("temporary-token", panel.Credential);
 
         panel.ApplySnapshot(new RequestAuthDto { Mode = RequestAuthDto.Bearer, CredentialVariable = "access_token" }, isHttpInterface);
-        Assert.True(panel.ShowCredential);
+        Assert.False(panel.CanToggleCredentialVisibility);
         Assert.Equal("{{access_token}}", panel.Credential);
 
         panel.SelectedMode = RequestAuthPanelViewModel.Basic;
+        Assert.True(panel.CanToggleCredentialVisibility);
         Assert.False(panel.ShowCredential);
         panel.ShowCredential = true;
         panel.SelectedMode = RequestAuthPanelViewModel.ApiKey;
+        Assert.True(panel.CanToggleCredentialVisibility);
         Assert.False(panel.ShowCredential);
     }
 

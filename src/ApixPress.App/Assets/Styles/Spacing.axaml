@@ -47,6 +47,7 @@
   <Thickness x:Key="Pad.Top2">0,8,0,0</Thickness>
   <Thickness x:Key="Pad.Top3">0,12,0,0</Thickness>
   <Thickness x:Key="Pad.Bottom3">0,0,0,12</Thickness>
+  <Thickness x:Key="Pad.Left2">8,0,0,0</Thickness>
   <Thickness x:Key="Pad.Right1">0,0,4,0</Thickness>
   <Thickness x:Key="Pad.RightHalf">0,0,2,0</Thickness>
   <Thickness x:Key="Pad.TabSheet">8,4,8,8</Thickness>

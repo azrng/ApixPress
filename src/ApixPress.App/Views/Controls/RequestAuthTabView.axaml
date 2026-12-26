@@ -3,6 +3,11 @@
              xmlns:vm="using:ApixPress.App.ViewModels"
              x:Class="ApixPress.App.Views.Controls.RequestAuthTabView"
              x:DataType="vm:ProjectTabViewModel">
+  <UserControl.Styles>
+    <Style Selector="TextBox.MaskedCredential">
+      <Setter Property="PasswordChar" Value="•" />
+    </Style>
+  </UserControl.Styles>
   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                 IsEnabled="{Binding !ResponseSection.IsLoading}">
     <ContentControl Content="{Binding ConfigTab.AuthPanel}" HorizontalContentAlignment="Stretch">
@@ -49,11 +54,12 @@
 
             <StackPanel Spacing="{StaticResource Space.1}" IsVisible="{Binding HasCredential}">
               <TextBlock Classes="CaptionText" Text="{Binding CredentialLabel}" />
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource Space.2}">
-                <TextBox Name="CredentialInput" Classes="SectionInput" PasswordChar="•"
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Name="CredentialInput" Classes="SectionInput" Classes.MaskedCredential="{Binding CanToggleCredentialVisibility}"
                          AutomationProperties.Name="{Binding CredentialLabel}" PlaceholderText="{Binding CredentialPlaceholder}"
                          RevealPassword="{Binding ShowCredential}" Text="{Binding Credential}" />
                 <CheckBox Grid.Column="1" Content="显示" AutomationProperties.Name="显示凭据"
+                          IsVisible="{Binding CanToggleCredentialVisibility}" Margin="{StaticResource Pad.Left2}"
                           VerticalAlignment="Center" IsChecked="{Binding ShowCredential}" />
               </Grid>
               <TextBlock Classes="CaptionText" Text="临时凭据仅在当前标签可用。" IsVisible="{Binding HasTemporaryCredential}" />

@@ -39,7 +39,8 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInherited), nameof(IsBasic), nameof(IsApiKey), nameof(HasCredential),
-        nameof(CredentialLabel), nameof(CredentialPlaceholder), nameof(Credential), nameof(HasTemporaryCredential))]
+        nameof(CredentialLabel), nameof(CredentialPlaceholder), nameof(Credential), nameof(HasTemporaryCredential),
+        nameof(CanToggleCredentialVisibility))]
     private int selectedMode;
 
     [ObservableProperty]
@@ -65,6 +66,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
     public bool IsBasic => SelectedMode == Basic;
     public bool IsApiKey => SelectedMode == ApiKey;
     public bool HasCredential => SelectedMode is Bearer or Basic or ApiKey;
+    public bool CanToggleCredentialVisibility => IsBasic || IsApiKey;
     public bool HasApiKeyNameError => FocusApiKeyName && ValidationMessage.Length > 0;
     public bool HasCredentialError => !FocusApiKeyName && ValidationMessage.Length > 0;
     public bool HasModeError => !HasCredential && ValidationMessage.Length > 0;
@@ -99,11 +101,9 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
         }
     }
 
-    internal void ResetCredentialVisibility() => ShowCredential = SelectedMode == Bearer;
-
     partial void OnSelectedModeChanged(int value)
     {
-        ResetCredentialVisibility();
+        ShowCredential = false;
         ValidationMessage = string.Empty;
         if (_loadingSnapshot)
             return;
@@ -141,9 +141,7 @@ public sealed partial class RequestAuthPanelViewModel : ObservableObject
             Location = auth?.ApiKeyLocation switch { "query" => 1, "cookie" => 2, _ => 0 };
             Credential = auth?.CredentialVariable is { Length: > 0 } name ? $"{{{{{name}}}}}"
                 : SelectedMode == previousMode ? temporary : string.Empty;
-            // 保存当前请求后回填时，保留用户手动隐藏 Token 的选择。
-            if (!keepTemporaryCredential || SelectedMode != Bearer)
-                ResetCredentialVisibility();
+            ShowCredential = false;
             _unsupportedAuth = SelectedMode < 0 ? auth : null;
             ValidationMessage = _unsupportedAuth is null ? string.Empty : "此请求使用了当前版本不支持的认证方式，请重新选择。";
             OnPropertyChanged(nameof(Credential));
