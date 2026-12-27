@@ -30,6 +30,7 @@ src/ApixPress.App      桌面主程序（视图、ViewModel、服务、仓储、
 src/ApixPress.Core     与 UI 无关的模型、消息与仓储契约
 tests/ApixPress.App.Tests  应用层单元测试
 tools/ApixPress.TestApi    本地全格式 HTTP 测试服务器（联调用，端点参考 httpbin）
+tools/EchoDiff             对拍，核对 ApixPress 与生成代码实际发出的 HTTP 请求
 doc/                   需求、设计、契约与联调手册
 tasks/                 任务交接档案
 ```
@@ -55,6 +56,12 @@ dotnet run --project tools/ApixPress.TestApi
 ```
 
 完整回归步骤见 `doc/ApixPress-TestApi-联调测试流程.md`。
+
+验证生成代码时，可独立运行 [EchoDiff 对拍](tools/EchoDiff/README.md)（Windows x64，需 Edge WebView2 Runtime）。在临时环境中把前置 URL 设为窗口顶部的本机地址，先用 ApixPress 发送请求，再运行生成的代码，即可查看差异。工具单独发布。
+
+```powershell
+dotnet run --project tools/EchoDiff
+```
 
 ## 使用说明
 

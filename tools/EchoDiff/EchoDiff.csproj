@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <ApplicationIcon>EchoDiff.ico</ApplicationIcon>
+    <AssemblyTitle>对拍 · EchoDiff</AssemblyTitle>
+    <IsPackable>false</IsPackable>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.864.35" ExcludeAssets="build;buildTransitive"/>
+    <EmbeddedResource Include="index.html;app.js;style.css"/>
+  </ItemGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Smoke'">
+    <StartupObject>Smoke</StartupObject>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Smoke'">
+    <Compile Remove="Checks/Smoke.cs" />
+  </ItemGroup>
+</Project>

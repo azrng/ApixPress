@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>对拍 · EchoDiff</title>
+<style>/*样式*/</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="34" height="32" viewBox="0 0 34 32" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path stroke="#78aeff" d="M13 6 4 16l9 10"/><path stroke="#ff8957" d="m21 6 9 10-9 10"/></svg>EchoDiff<span>对拍</span></div>
+  <div id="live"></div>
+  <button id="address" class="mono" title="复制本机接收地址"></button>
+  <button id="pause" class="icon"></button>
+  <div class="spacer"></div>
+  <button id="settings"></button>
+  <button id="help" title="使用指南  F1" class="icon"></button>
+</header>
+<div id="workspace">
+<aside>
+  <div class="title"><h2>请求记录</h2><span id="count"></span><div class="spacer"></div><button class="icon" id="clear" title="清空本次捕获"></button></div>
+  <div id="mode"><button id="real">实时捕获</button><button id="demo">示例体验</button></div>
+  <label class="search"><i data-icon="search"></i><input id="search" placeholder="搜索路径、方法或客户端" type="search" autocomplete="off"><kbd>/</kbd></label>
+  <div id="timeline"></div>
+  <div class="asidefoot" id="asidefoot"></div>
+</aside>
+<main>
+  <div class="title">
+    <h1>请求对比</h1><span id="tag">示例</span><div class="spacer"></div>
+    <label class="toggle" title="接收新请求时固定 A，自动更新 B"><input type="checkbox" id="follow" checked><span></span>跟随最新</label>
+    <button id="batch" title="查看所有记录与 A 的差异"><i data-icon="batch"></i>批量对比</button>
+    <button id="report"><i data-icon="copy"></i>复制报告</button>
+  </div>
+  <div id="pair"></div>
+  <section>
+    <div id="verdict"></div>
+    <div class="toolbar">
+      <nav id="tabs"></nav>
+      <div class="spacer"></div>
+      <label class="check" title="连续切换时仍保留选择"><input type="checkbox" id="diffOnly" checked>只看差异</label>
+      <label class="check" title="勾选后同时比较客户端、传输头、multipart 边界与正文原始字节"><input type="checkbox" id="strict">严格模式</label>
+    </div>
+    <div id="table"></div>
+    <div id="hint"></div>
+  </section>
+</main>
+</div>
+<dialog id="dialog"><div class="title"><h2 id="heading"></h2><div class="spacer"></div><button class="icon" id="close" title="关闭"></button></div><div id="content"></div></dialog>
+<div id="toast" role="status"></div>
+<script>/*程序*/</script>
+</body></html>
